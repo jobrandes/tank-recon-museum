@@ -1,0 +1,46 @@
+# Dependencies & build outputs
+node_modules/
+game/node_modules/
+dist/
+game/dist/
+.vite/
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.log*
+
+# Local environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# macOS & editor files
+.DS_Store
+.AppleDouble
+.LSOverride
+.vscode/
+.idea/
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Blender auto-backups
+*.blend1
+*.blend2
+*.blend@
+
+# Rendered lookdev previews & turntables
+renders/
+
+# Large immutable source downloads & heavy working .blend files
+# (If you want these backed up in GitHub too, track them with Git LFS.)
+assets/raw/
+assets/blender/
+
+# NOTE: game/public/assets/ (~36 MB total, largest file 9.1 MB) and
+# assets/exported_glb/ (9.1 MB) stay tracked so a fresh clone runs
+# immediately with `npm --prefix game install && npm --prefix game run dev`.

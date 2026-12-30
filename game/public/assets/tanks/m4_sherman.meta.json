@@ -1,0 +1,33 @@
+{
+  "id": "m4_sherman",
+  "display_name": "M4A3E8 Sherman \"Easy Eight\"",
+  "era": "WWII (1944\u20131945)",
+  "glb_path": "m4_sherman.glb",
+  "dimensions_m": [
+    3.836,
+    7.54,
+    4.4123
+  ],
+  "triangle_count": 50000,
+  "mesh_count": 1,
+  "file_size_mb": 9.13,
+  "pivots": {
+    "hull": "PIVOT_Hull",
+    "turret": null,
+    "barrel": null
+  },
+  "pivot_status": "needs_manual_separation",
+  "elevation_deg": {
+    "min": -10,
+    "max": 25
+  },
+  "history": {
+    "country": "United States",
+    "crew": 5,
+    "weight_tonnes": 33.6,
+    "engine": "Ford GAA V8 (450 hp)",
+    "max_speed_kmh": 42,
+    "main_gun": "76 mm M1A2 gun",
+    "suspension": "HVSS (Horizontal Volute Spring Suspension)"
+  }
+}

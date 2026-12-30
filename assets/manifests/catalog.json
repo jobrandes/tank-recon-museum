@@ -1,0 +1,61 @@
+{
+  "version": "2.0",
+  "description": "Plug-and-play asset catalog for Sprint 2 vehicles, characters, and flyover aircraft.",
+  "assets": [
+    {
+      "id": "m4_sherman",
+      "role": "player_tank",
+      "displayName": "M4A3E8 Sherman \"Easy Eight\"",
+      "glbUrl": "/assets/tanks/m4_sherman.glb",
+      "metaUrl": "/assets/tanks/m4_sherman.meta.json",
+      "rawPath": "assets/raw/tanks/m4_sherman/model.glb",
+      "targetLengthM": 7.54,
+      "status": "active",
+      "notes": "Drop a separated-parts M4A3E8 .glb into rawPath and re-run tank_pipeline.py to enable independent turret yaw and barrel elevation."
+    },
+    {
+      "id": "willys_jeep",
+      "role": "ground_vehicle",
+      "displayName": "Willys MB 1/4-ton Jeep",
+      "glbUrl": "/assets/vehicles/willys_jeep.glb",
+      "metaUrl": "/assets/vehicles/willys_jeep.meta.json",
+      "rawPath": "assets/raw/vehicles/willys_jeep/model.glb",
+      "targetLengthM": 3.36,
+      "status": "slot_ready",
+      "spawn": { "x": -11, "z": -66, "headingDeg": 125 }
+    },
+    {
+      "id": "ww2_soldier",
+      "role": "character",
+      "displayName": "US Tank Crewman (Animated)",
+      "glbUrl": "/assets/characters/ww2_soldier.glb",
+      "metaUrl": null,
+      "rawPath": "assets/raw/characters/ww2_soldier/model.glb",
+      "targetHeightM": 1.8,
+      "status": "slot_ready",
+      "spawn": { "x": 11, "z": -92, "headingDeg": 180 }
+    },
+    {
+      "id": "p51_mustang",
+      "role": "aircraft",
+      "displayName": "P-51D Mustang Flyover",
+      "glbUrl": "/assets/aircraft/p51_mustang.glb",
+      "metaUrl": null,
+      "rawPath": "assets/raw/aircraft/p51_mustang/model.glb",
+      "targetLengthM": 9.83,
+      "status": "slot_ready",
+      "flight": { "radiusM": 135, "altitudeM": 58, "speedMps": 28 }
+    },
+    {
+      "id": "c47_skytrain",
+      "role": "aircraft",
+      "displayName": "C-47 Skytrain Transport",
+      "glbUrl": "/assets/aircraft/c47_skytrain.glb",
+      "metaUrl": null,
+      "rawPath": "assets/raw/aircraft/c47_skytrain/model.glb",
+      "targetLengthM": 19.4,
+      "status": "slot_ready",
+      "flight": { "radiusM": 165, "altitudeM": 72, "speedMps": 20 }
+    }
+  ]
+}

@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Historical Armor Recon Museum — M4A3E8 Sherman</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene-canvas"></canvas>
+      <div id="hotspot-layer" aria-label="Inspection hotspots"></div>
+
+      <!-- Loading overlay -->
+      <div id="loading-overlay">
+        <div class="loader-card">
+          <div class="loader-spinner"></div>
+          <p class="loader-eyebrow">FIELD RECON MUSEUM</p>
+          <h1 id="loading-title">Loading M4A3E8 Sherman…</h1>
+          <p id="loading-status">Preparing HDRI lighting &amp; proving ground</p>
+        </div>
+      </div>
+
+      <!-- Top Header -->
+      <header class="hud-top">
+        <div class="title-badge">
+          <span class="eyebrow">WWII (1944–1945) &bull; UNITED STATES</span>
+          <h1 id="tank-name">M4A3E8 Sherman “Easy Eight”</h1>
+        </div>
+
+        <div class="mode-bar" role="navigation" aria-label="Game modes">
+          <button id="btn-explore-mode" class="mode-btn active">Free Explore</button>
+          <button id="btn-drive-mode" class="mode-btn drive">Drive &amp; Explore</button>
+          <button id="btn-play-mission" class="mode-btn primary">Recon Mission</button>
+          <button id="btn-field-manual" class="mode-btn">
+            Field Manual <span id="manual-count" class="count-pill">0/6</span>
+          </button>
+        </div>
+
+        <div class="lighting-bar" role="group" aria-label="Lighting presets">
+          <button class="pill-btn active" data-preset="overcast">Overcast</button>
+          <button class="pill-btn" data-preset="golden">Golden Hour</button>
+          <button class="pill-btn" data-preset="hangar">Hangar</button>
+        </div>
+      </header>
+
+      <!-- Left Specs Panel (Explore Mode) -->
+      <aside id="specs-card" class="specs-card">
+        <div class="card-header">
+          <span class="card-kicker">VEHICLE PROFILE</span>
+          <button id="toggle-specs" class="icon-btn" title="Collapse specs">−</button>
+        </div>
+        <div id="specs-body">
+          <dl class="specs-grid">
+            <div><dt>Crew</dt><dd>5</dd></div>
+            <div><dt>Weight</dt><dd>33.6 t</dd></div>
+            <div><dt>Engine</dt><dd>Ford GAA V8 (450 hp)</dd></div>
+            <div><dt>Top Speed</dt><dd>42 km/h</dd></div>
+            <div><dt>Main Gun</dt><dd>76 mm M1A2</dd></div>
+            <div><dt>Suspension</dt><dd>HVSS</dd></div>
+          </dl>
+          <div id="pivot-badge" class="pivot-badge">Checking rig pivots…</div>
+          <div class="hotspot-quicklist">
+            <span class="card-kicker">INSPECTION POINTS</span>
+            <div id="hotspot-buttons"></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Mission HUD Card (Active during Recon Mission) -->
+      <aside id="mission-card" class="mission-card hidden" aria-live="polite">
+        <div class="mission-top">
+          <span id="mission-code" class="card-kicker">RECON-01</span>
+          <span class="score-pill">Score: <strong id="mission-score">0</strong></span>
+        </div>
+        <div class="progress-track">
+          <div id="mission-progress-bar" class="progress-fill" style="width: 0%"></div>
+        </div>
+        <p id="mission-step-label" class="mission-step">Challenge 1 of 6</p>
+        <h2 id="mission-prompt"></h2>
+        <div id="mission-quiz-options" class="quiz-options hidden"></div>
+        <div id="mission-locate-tip" class="locate-tip">Click the matching numbered pin directly on the tank!</div>
+        <div id="mission-feedback" class="mission-feedback hidden"></div>
+        <div class="mission-actions">
+          <button id="mission-hint-btn" class="ghost-btn">Need a Hint?</button>
+          <button id="mission-next-btn" class="action-btn compact-gold hidden">Next Challenge →</button>
+          <button id="mission-exit-btn" class="ghost-btn">Exit</button>
+        </div>
+        <p id="mission-hint-text" class="mission-hint hidden"></p>
+      </aside>
+
+      <!-- Right Hotspot Detail Card -->
+      <aside id="detail-card" class="detail-card hidden" aria-live="polite">
+        <div class="card-header">
+          <span id="detail-tag" class="card-kicker">HOTSPOT</span>
+          <button id="close-detail" class="icon-btn" title="Close">✕</button>
+        </div>
+        <h2 id="detail-title"></h2>
+        <p id="detail-summary"></p>
+        <div class="fun-fact">
+          <span class="fun-fact-label">DID YOU KNOW?</span>
+          <p id="detail-fact"></p>
+        </div>
+        <button id="detail-reset-cam" class="action-btn">Back to Full View (R)</button>
+      </aside>
+
+      <!-- Field Manual Drawer Modal -->
+      <div id="manual-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Field Manual">
+        <div class="modal-card manual-card">
+          <div class="modal-header">
+            <div>
+              <span class="eyebrow">FIELD RECON ARCHIVE</span>
+              <h2>M4A3E8 Sherman Field Manual</h2>
+            </div>
+            <button id="close-manual" class="icon-btn large" title="Close Field Manual">✕</button>
+          </div>
+          <div class="manual-status-row">
+            <span id="manual-summary-text">0 of 6 entries discovered</span>
+            <div class="manual-header-actions">
+              <button id="manual-badge-chip" class="badge-chip hidden">★ Sherman Recon Specialist</button>
+              <button id="manual-unlock-all" class="ghost-btn">Unlock All (Explore)</button>
+            </div>
+          </div>
+          <div id="manual-grid" class="manual-grid"></div>
+        </div>
+      </div>
+
+      <!-- Completion Badge Modal -->
+      <div id="badge-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Badge Earned">
+        <div class="modal-card badge-card">
+          <div class="badge-emblem" aria-hidden="true">
+            <svg viewBox="0 0 120 120" width="108" height="108">
+              <circle cx="60" cy="60" r="54" fill="#2c3324" stroke="#d8b46c" stroke-width="5"/>
+              <circle cx="60" cy="60" r="44" fill="none" stroke="#d8b46c" stroke-width="1.5" stroke-dasharray="4 4"/>
+              <polygon points="60,20 68,42 92,42 72,56 79,78 60,64 41,78 48,56 28,42 52,42" fill="#d8b46c"/>
+              <text x="60" y="96" text-anchor="middle" fill="#f3efe6" font-size="11" font-weight="800" letter-spacing="1.4">EASY EIGHT</text>
+            </svg>
+          </div>
+          <span class="eyebrow">MISSION ACCOMPLISHED</span>
+          <h2>Sherman Recon Specialist</h2>
+          <p id="badge-summary" class="badge-copy">You completed every recon challenge and unlocked the full M4A3E8 Field Manual.</p>
+          <div class="badge-stats">
+            <div><span>Final Score</span><strong id="badge-final-score">0</strong></div>
+            <div><span>Manual Entries</span><strong id="badge-entries">6 / 6</strong></div>
+            <div><span>Accuracy</span><strong id="badge-accuracy">100%</strong></div>
+          </div>
+          <div class="badge-actions">
+            <button id="badge-open-manual" class="action-btn">Open Field Manual</button>
+            <button id="badge-play-again" class="ghost-btn">Play Again</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Drive Mode HUD (Speedometer + Camera + Discoveries + Minimap) -->
+      <div id="drive-hud" class="drive-hud hidden">
+        <div class="drive-telemetry">
+          <div class="speed-readout">
+            <strong id="drive-speed">0</strong>
+            <span>km/h</span>
+          </div>
+          <div class="drive-meta">
+            <span id="drive-surface" class="surface-chip">Meadow</span>
+            <span class="discovery-chip">Landmarks: <strong id="drive-discoveries">0/7</strong></span>
+          </div>
+          <div class="drive-buttons">
+            <button id="drive-cam-btn" class="ghost-btn">Cam: Chase <kbd>C</kbd></button>
+            <button id="drive-engine-btn" class="ghost-btn">Engine Audio</button>
+            <button id="drive-respawn-btn" class="ghost-btn">Reset <kbd>R</kbd></button>
+          </div>
+          <p class="drive-hint"><kbd>W</kbd><kbd>S</kbd> Drive &bull; <kbd>A</kbd><kbd>D</kbd> Steer &bull; <kbd>C</kbd> Camera</p>
+        </div>
+        <div class="minimap-wrap">
+          <canvas id="minimap-canvas" width="176" height="176"></canvas>
+        </div>
+      </div>
+
+      <!-- Discovery Toast Card -->
+      <aside id="discovery-toast" class="discovery-toast hidden" aria-live="polite">
+        <div class="card-header">
+          <span id="toast-tag" class="card-kicker">LANDMARK DISCOVERED</span>
+          <button id="close-toast" class="icon-btn" title="Close">✕</button>
+        </div>
+        <h2 id="toast-title"></h2>
+        <p id="toast-summary"></p>
+        <div class="fun-fact">
+          <span class="fun-fact-label">DID YOU KNOW?</span>
+          <p id="toast-fact"></p>
+        </div>
+      </aside>
+
+      <!-- Bottom Controls -->
+      <footer id="museum-footer" class="hud-bottom">
+        <div class="control-group">
+          <label for="turret-slider">
+            <span id="turret-label">Turret Yaw</span>
+            <span class="val"><strong id="turret-val">0°</strong> <kbd>A</kbd><kbd>D</kbd></span>
+          </label>
+          <input id="turret-slider" type="range" min="-180" max="180" value="0" step="1" />
+        </div>
+        <div class="control-group">
+          <label for="barrel-slider">
+            <span>Barrel Elevation</span>
+            <span class="val"><strong id="barrel-val">0°</strong> <kbd>W</kbd><kbd>S</kbd></span>
+          </label>
+          <input id="barrel-slider" type="range" min="-10" max="25" value="0" step="1" />
+        </div>
+        <div class="audio-bar" role="group" aria-label="Ambient audio">
+          <button id="toggle-wind" class="audio-btn" title="Toggle outdoor wind sound">Wind</button>
+          <button id="toggle-engine" class="audio-btn" title="Toggle engine idle rumble">Engine Idle</button>
+          <button id="toggle-mute" class="audio-btn icon-only" title="Mute / Unmute all audio">🔊</button>
+        </div>
+        <button id="reset-view-btn" class="action-btn compact">Reset <kbd>R</kbd></button>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

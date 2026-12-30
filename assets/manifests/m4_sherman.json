@@ -1,0 +1,63 @@
+{
+  "id": "m4_sherman",
+  "display_name": "M4A3E8 Sherman \"Easy Eight\"",
+  "era": "WWII (1944–1945)",
+  "source_file": "assets/raw/tanks/m4_sherman/model.glb",
+  "target_length_m": 7.54,
+  "expected_dimensions_m": {
+    "length_with_gun": 7.54,
+    "hull_length": 6.27,
+    "width": 2.99,
+    "height": 2.97
+  },
+  "forward_axis": "-Y",
+  "pivot_matchers": {
+    "hull": ["hull", "chassis", "body", "track", "wheel", "bogie", "hvss", "fender", "lower", "upper", "engine", "exhaust", "suspension", "sprocket", "idler"],
+    "turret": ["turret", "cupola", "hatch", "mantlet", "bustle", "cheek", "commander", "loader", "antenna"],
+    "barrel": ["barrel", "gun", "cannon", "muzzle", "tube", "76mm", "m1a2", "brake"]
+  },
+  "manual_pivots": {
+    "turret_ring_world": null,
+    "trunnion_world": null
+  },
+  "elevation_deg": {
+    "min": -10,
+    "max": 25
+  },
+  "lighting": {
+    "mode": "hdri_or_sky",
+    "hdri_path": "assets/hdris/field_overcast.hdr",
+    "sky_type": "MULTIPLE_SCATTERING",
+    "sun_elevation_deg": 24,
+    "sun_rotation_deg": 135,
+    "strength": 1.0
+  },
+  "turntable": {
+    "frames": 72,
+    "resolution": [1280, 720],
+    "samples": 64,
+    "camera_lens_mm": 50,
+    "elevation_deg": 16
+  },
+  "diorama": {
+    "radius_m": 7.5,
+    "albedo_texture": "assets/textures/gravel_dirt/diff.jpg",
+    "roughness_texture": "assets/textures/gravel_dirt/rough.jpg",
+    "normal_texture": "assets/textures/gravel_dirt/nor_gl.jpg"
+  },
+  "export": {
+    "output_glb": "assets/exported_glb/tanks/m4_sherman.glb",
+    "output_meta": "assets/exported_glb/tanks/m4_sherman.meta.json",
+    "max_texture_size": 2048,
+    "draco_compression": false
+  },
+  "history": {
+    "country": "United States",
+    "crew": 5,
+    "weight_tonnes": 33.6,
+    "engine": "Ford GAA V8 (450 hp)",
+    "max_speed_kmh": 42,
+    "main_gun": "76 mm M1A2 gun",
+    "suspension": "HVSS (Horizontal Volute Spring Suspension)"
+  }
+}
