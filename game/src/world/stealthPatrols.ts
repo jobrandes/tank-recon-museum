@@ -230,73 +230,160 @@ export class StealthPatrolSystem {
       });
     }
 
-    // Dress all 3 recon targets with real existing GLB props (sandbags, crates, field radio)
+    // Sprint 21: Dress all 3 recon targets + key Normandy approaches with Sketchfab CC-BY WWII props (`?v=21`)
+    const placeLocalProp = (
+      parent: THREE.Group,
+      template: THREE.Object3D,
+      xOff: number,
+      zOff: number,
+      ry: number,
+      targetHeight: number,
+      shadowRx?: number,
+      shadowRz?: number
+    ) => {
+      const obj = template.clone(true);
+      groundModel(obj, targetHeight, 0.03);
+      obj.position.x += xOff;
+      obj.position.z += zOff;
+      obj.rotation.y = ry;
+      parent.add(obj);
+      if (shadowRx && shadowRz) {
+        const sh = makeContactShadow(shadowRx, shadowRz, 0.48, 0.045);
+        sh.position.set(xOff, 0.035, zOff);
+        sh.rotation.y = ry;
+        parent.add(sh);
+      }
+    };
+
+    const placeWorldProp = (
+      template: THREE.Object3D,
+      wx: number,
+      wz: number,
+      ry: number,
+      targetHeight: number,
+      shadowRx: number,
+      shadowRz: number,
+      colliderR?: number
+    ) => {
+      const holder = new THREE.Group();
+      const gy = getTerrainHeight(wx, wz);
+      holder.position.set(wx, gy, wz);
+      const obj = template.clone(true);
+      groundModel(obj, targetHeight, 0.04);
+      obj.rotation.y = ry;
+      holder.add(obj);
+      const sh = makeContactShadow(shadowRx, shadowRz, 0.48, 0.045);
+      sh.rotation.y = ry;
+      holder.add(sh);
+      this.group.add(holder);
+      if (colliderR && colliderR > 0) {
+        this.colliders.push({ x: wx, z: wz, radius: colliderR, kind: "prop" });
+      }
+    };
+
     Promise.allSettled([
-      gltfLoader.loadAsync("/assets/models/sandbag.glb"),
+      gltfLoader.loadAsync("/assets/models/ww2_sandbag_wall.glb?v=21"),
+      gltfLoader.loadAsync("/assets/models/ww2_czech_hedgehog.glb?v=21"),
+      gltfLoader.loadAsync("/assets/models/ww2_barbed_wire.glb?v=21"),
+      gltfLoader.loadAsync("/assets/models/ww2_tarp_supply.glb?v=21"),
+      gltfLoader.loadAsync("/assets/models/ww2_farm_cart.glb?v=21"),
+      gltfLoader.loadAsync("/assets/models/ww2_oil_drum.glb?v=21"),
       gltfLoader.loadAsync("/assets/models/scanned_crate.glb"),
       gltfLoader.loadAsync("/assets/interior/field_radio.glb"),
-    ]).then(([sandbagRes, crateRes, radioRes]) => {
+    ]).then(([sandbagRes, hedgehogRes, wireRes, tarpRes, cartRes, drumRes, crateRes, radioRes]) => {
       const roadblockG = targetGroups.get("recon-roadblock");
       const ambushG = targetGroups.get("recon-ambush");
       const relayG = targetGroups.get("recon-relay");
 
+      // 1. Stacked sandbag walls (Roadblock, Ambush, Radio Relay + Crossroads corner)
       if (sandbagRes.status === "fulfilled") {
+        const sb = sandbagRes.value.scene;
         if (roadblockG) {
-          for (const [bx, bz, ry] of [[-1.55, 0.72, 0.2], [1.55, -0.45, -0.25]] as Array<[number, number, number]>) {
-            const bag = sandbagRes.value.scene.clone(true);
-            groundModel(bag, 0.68, 0.03);
-            bag.position.x += bx;
-            bag.position.z += bz;
-            bag.rotation.y = ry;
-            roadblockG.add(bag);
-          }
+          placeLocalProp(roadblockG, sb, -1.65, 0.68, 0.25, 0.85, 0.8, 1.5);
+          placeLocalProp(roadblockG, sb, 1.65, -0.52, -0.30, 0.85, 0.8, 1.5);
         }
         if (ambushG) {
-          for (const [bx, bz, ry] of [[-0.95, 0.45, 0.35], [0.85, 0.55, -0.28], [0, -0.65, 0.06]] as Array<[number, number, number]>) {
-            const bag = sandbagRes.value.scene.clone(true);
-            groundModel(bag, 0.74, 0.03);
-            bag.position.x += bx;
-            bag.position.z += bz;
-            bag.rotation.y = ry;
-            ambushG.add(bag);
-          }
+          placeLocalProp(ambushG, sb, -1.05, 0.65, 0.55, 0.88, 0.8, 1.5);
+          placeLocalProp(ambushG, sb, 0.95, 0.65, -0.45, 0.88, 0.8, 1.5);
         }
         if (relayG) {
-          const bag = sandbagRes.value.scene.clone(true);
-          groundModel(bag, 0.66, 0.03);
-          bag.position.x -= 0.78;
-          bag.position.z += 0.45;
-          bag.rotation.y = 0.65;
-          relayG.add(bag);
+          placeLocalProp(relayG, sb, -1.05, 0.52, 0.85, 0.82, 0.8, 1.5);
         }
+        // Village Crossroads defensive corner
+        placeWorldProp(sb, -133.5, 13.5, 0.42, 0.90, 0.8, 1.6, 1.1);
       }
 
-      if (crateRes.status === "fulfilled") {
+      // 2. Czech Hedgehog anti-tank obstacles (Roadblock + East Bridge approaches)
+      if (hedgehogRes.status === "fulfilled") {
+        const hh = hedgehogRes.value.scene;
+        if (roadblockG) {
+          placeLocalProp(roadblockG, hh, 0.85, 1.18, 0.45, 1.45, 0.85, 0.85);
+          placeLocalProp(roadblockG, hh, -1.15, -1.15, -0.32, 1.42, 0.85, 0.85);
+        }
+        // Flanking the East Timber Bridge approach
+        placeWorldProp(hh, 72.4, 15.8, 0.35, 1.45, 0.85, 0.85, 0.85);
+        placeWorldProp(hh, 72.4, 26.2, -0.42, 1.45, 0.85, 0.85, 0.85);
+      }
+
+      // 3. Barbed wire wooden barriers (Roadblock hedgerow shoulder, Ambush edge, Crossroads)
+      if (wireRes.status === "fulfilled") {
+        const bw = wireRes.value.scene;
+        if (roadblockG) {
+          placeLocalProp(roadblockG, bw, -2.55, -0.25, 0.52, 0.88, 1.2, 0.55);
+        }
         if (ambushG) {
-          const crate = crateRes.value.scene.clone(true);
-          groundModel(crate, 0.85, 0.03);
-          crate.position.x += 0.08;
-          crate.position.z += 0.05;
-          crate.rotation.y = 0.42;
-          ambushG.add(crate);
+          placeLocalProp(ambushG, bw, 0.15, -1.15, 0.14, 0.86, 1.2, 0.55);
+        }
+        placeWorldProp(bw, -131.5, 11.2, 0.38, 0.88, 1.2, 0.55, 0.9);
+      }
+
+      // 4. Tarp-covered supply crate stacks (Ambush, Radio Relay, Supply Depot)
+      if (tarpRes.status === "fulfilled") {
+        const tp = tarpRes.value.scene;
+        if (ambushG) {
+          placeLocalProp(ambushG, tp, 0.12, 0.02, 0.40, 0.85, 0.85, 1.15);
         }
         if (relayG) {
-          const crate = crateRes.value.scene.clone(true);
-          groundModel(crate, 0.78, 0.03);
-          crate.position.x -= 0.04;
-          crate.position.z -= 0.08;
-          crate.rotation.y = -0.18;
-          relayG.add(crate);
+          placeLocalProp(relayG, tp, 0.55, 0.72, -0.35, 0.80, 0.8, 1.1);
+        }
+        placeWorldProp(tp, 49.5, -34.2, 0.28, 0.90, 0.9, 1.25, 1.0);
+      }
 
-          if (radioRes.status === "fulfilled") {
-            const radio = radioRes.value.scene.clone(true);
-            groundModel(radio, 0.42, 0.01);
-            radio.position.x -= 0.04;
-            radio.position.y += 0.76;
-            radio.position.z -= 0.08;
-            radio.rotation.y = 0.4;
-            relayG.add(radio);
-          }
+      // 5. Rustic wooden Normandy farm carts (Farmhouse yard & village edge)
+      if (cartRes.status === "fulfilled") {
+        const ct = cartRes.value.scene;
+        placeWorldProp(ct, -20.2, -68.8, 0.65, 1.12, 1.35, 0.72, 1.25);
+        placeWorldProp(ct, -131.8, 34.5, -0.82, 1.10, 1.35, 0.72, 1.25);
+      }
+
+      // 6. Rusted 55-gallon steel oil drums (Supply Depot cluster & Field Radio Relay)
+      if (drumRes.status === "fulfilled") {
+        const dr = drumRes.value.scene;
+        if (relayG) {
+          placeLocalProp(relayG, dr, -0.92, -0.58, 0.3, 0.90, 0.42, 0.42);
+        }
+        placeWorldProp(dr, 45.2, -30.5, 0.2, 0.90, 0.42, 0.42, 0.42);
+        placeWorldProp(dr, 45.9, -29.9, -0.6, 0.90, 0.42, 0.42, 0.42);
+        placeWorldProp(dr, 44.6, -29.7, 1.1, 0.90, 0.42, 0.42, 0.42);
+      }
+
+      // Keep existing scanned_crate + field_radio perched atop the Field Radio Relay
+      if (crateRes.status === "fulfilled" && relayG) {
+        const crate = crateRes.value.scene.clone(true);
+        groundModel(crate, 0.78, 0.03);
+        crate.position.x -= 0.04;
+        crate.position.z -= 0.08;
+        crate.rotation.y = -0.18;
+        relayG.add(crate);
+
+        if (radioRes.status === "fulfilled") {
+          const radio = radioRes.value.scene.clone(true);
+          groundModel(radio, 0.42, 0.01);
+          radio.position.x -= 0.04;
+          radio.position.y += 0.76;
+          radio.position.z -= 0.08;
+          radio.rotation.y = 0.4;
+          relayG.add(radio);
         }
       }
     });

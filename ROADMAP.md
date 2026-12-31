@@ -109,6 +109,16 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 ---
 
+## Sprint 21 — Village Crossroads & Recon Targets (Sketchfab CC-BY Props)
+
+- [x] Imported, normalized (bottom-center at `Z=0`, sanitized IOR, max `1K` WebP PBR), and exported 6 low-poly Sketchfab outdoor WWII models via Blender MCP into `game/public/assets/models/` (`?v=21`, ~2.39 MB total):
+  - **Must-Haves:** `ww2_sandbag_wall.glb` (`PieterSnauwaert`, 168.6 KB), `ww2_czech_hedgehog.glb` (`Gerhald`, 311.3 KB), `ww2_barbed_wire.glb` (`ahmagh2e`, 518.1 KB), `ww2_tarp_supply.glb` (`IlyaMir`, 198.4 KB)
+  - **Bonus Period Storytelling:** `ww2_farm_cart.glb` (`DZs`, 757.5 KB), `ww2_oil_drum.glb` (`wikiti`, 494.9 KB)
+- [x] Wired all 6 GLBs into the 3 recon target sites (`North Lane Roadblock`, `South Hedge Ambush`, `Field Radio Relay`), East Bridge approach, Village Crossroads defensive corner, Farmhouse Yard, and Supply Depot cluster with grounded soft contact shadows (`game/src/world/stealthPatrols.ts`)
+- [x] Logged full CC-BY attributions and Sketchfab URLs in `docs/asset_credits.md`
+
+---
+
 ## Paused Scenery Sprints (On Hold per PO Decision)
 
 - [ ] *(Paused)* Terrain Elevation & Road Network (hills, dirt piles, berms, shell craters, expanded roads)
