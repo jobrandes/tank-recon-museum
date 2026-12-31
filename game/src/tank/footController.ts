@@ -41,6 +41,8 @@ export class FootController {
   private lookPointerId: number | null = null;
   private lastMouseX = 0;
   private lastMouseY = 0;
+  private pendingYawDelta = 0;
+  private pendingPitchDelta = 0;
 
   // Exterior building doorway triggers
   readonly farmhouseDoor = new THREE.Vector3(-12.8, 0, -70.6);
@@ -103,10 +105,15 @@ export class FootController {
     return { pos: eye, look };
   }
 
+  applyTouchLook(dx: number, dy: number, speedFactor = 1): void {
+    const baseSens = 0.0046 * speedFactor;
+    this.pendingYawDelta -= dx * baseSens;
+    this.pendingPitchDelta += dy * (baseSens * 0.78);
+  }
+
   spawnBesideTank(tankPos: THREE.Vector3, tankHeading: number): void {
     this.insideHq = false;
     this.hq.group.visible = false;
-    this.world.group.visible = true;
     this.world.group.visible = true;
 
     // Dismount 3.6m to the left of the Sherman hull so we never spawn inside its collider
@@ -166,8 +173,19 @@ export class FootController {
     keys: Set<string>,
     camera: THREE.PerspectiveCamera,
     collideExtra?: (pos: THREE.Vector3) => void,
-    stick?: { x: number; y: number }
+    stick?: { x: number; y: number; magnitude?: number }
   ): void {
+    // Smoothly drain right-thumb touch look deltas for silky camera rotation
+    if (Math.abs(this.pendingYawDelta) > 0.00001 || Math.abs(this.pendingPitchDelta) > 0.00001) {
+      const blend = 1 - Math.exp(-26 * dt);
+      const stepYaw = this.pendingYawDelta * blend;
+      const stepPitch = this.pendingPitchDelta * blend;
+      this.yaw += stepYaw;
+      this.pitch = THREE.MathUtils.clamp(this.pitch + stepPitch, -0.45, 0.72);
+      this.pendingYawDelta -= stepYaw;
+      this.pendingPitchDelta -= stepPitch;
+    }
+
     // Allow Left/Right arrow keys to smoothly turn camera on laptops without mouse dragging
     const turnKey = (keys.has("arrowleft") ? 1 : 0) - (keys.has("arrowright") ? 1 : 0);
     if (turnKey !== 0) {
@@ -176,10 +194,26 @@ export class FootController {
 
     const keyFwd = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0);
     const keyStrafe = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0);
-    const fwd = Math.abs(stick?.y ?? 0) > 0.1 ? (stick?.y ?? 0) : keyFwd;
-    const strafe = Math.abs(stick?.x ?? 0) > 0.1 ? (stick?.x ?? 0) : keyStrafe;
-    const isJog = keys.has("shift") || Math.hypot(stick?.x ?? 0, stick?.y ?? 0) > 0.85;
-    const maxSpeed = this.insideHq ? 3.2 : isJog ? 6.8 : 4.3;
+    const stickMag = stick?.magnitude ?? Math.hypot(stick?.x ?? 0, stick?.y ?? 0);
+    const useStick = stick !== undefined && stickMag > 0.001;
+    const fwd = useStick ? stick.y : keyFwd;
+    const strafe = useStick ? stick.x : keyStrafe;
+
+    // Smooth proportional analog speed on touch (walk -> jog -> sprint at full push)
+    let isJog = false;
+    let targetMaxSpeed = this.insideHq ? 3.2 : 4.3;
+    if (useStick) {
+      const clampedMag = Math.min(1, stickMag);
+      if (this.insideHq) {
+        targetMaxSpeed = THREE.MathUtils.lerp(1.3, 3.2, clampedMag);
+      } else {
+        targetMaxSpeed = THREE.MathUtils.lerp(1.6, 7.4, clampedMag);
+        isJog = clampedMag > 0.62;
+      }
+    } else {
+      isJog = keys.has("shift");
+      targetMaxSpeed = this.insideHq ? 3.2 : isJog ? 6.8 : 4.3;
+    }
 
     // Camera forward in XZ plane (note: camera looks along (sin(yaw), 0, cos(yaw)))
     const fx = Math.sin(this.yaw);
@@ -194,7 +228,7 @@ export class FootController {
     if (mLen > 0.01) {
       mx /= mLen;
       mz /= mLen;
-      this.speed = THREE.MathUtils.lerp(this.speed, maxSpeed, 1 - Math.exp(-10 * dt));
+      this.speed = THREE.MathUtils.lerp(this.speed, targetMaxSpeed, 1 - Math.exp(-10 * dt));
       this.pos.x += mx * this.speed * dt;
       this.pos.z += mz * this.speed * dt;
 

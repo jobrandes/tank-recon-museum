@@ -10,7 +10,7 @@ import { WW2PeopleManager } from "./world/ww2People";
 import { FieldHqInterior } from "./world/fieldHqInterior";
 import { DustParticles } from "./world/dustParticles";
 import { TrackMarks } from "./world/trackMarks";
-import { VirtualThumbstick } from "./ui/touchControls";
+import { VirtualThumbstick, VirtualLookPad } from "./ui/touchControls";
 import { loadAssetCatalog, tryLoadOptionalAsset, type LoadedCatalogObject } from "./engine/assetCatalog";
 import { Minimap } from "./ui/minimap";
 import { SHERMAN_HOTSPOTS, type HotspotSpec } from "./data/shermanData";
@@ -157,14 +157,75 @@ async function bootstrap(): Promise<void> {
   const promptKeycap = document.getElementById("prompt-keycap")!;
   const promptLabelText = document.getElementById("prompt-label-text")!;
 
+  // Portrait Guard Overlay
+  const portraitGuard = document.getElementById("portrait-guard")!;
+  const btnDismissPortrait = document.getElementById("btn-dismiss-portrait")!;
+  let portraitDismissed = false;
+
   // Touch Controls
   const touchLayer = document.getElementById("touch-layer")!;
+  const lookPadEl = document.getElementById("look-pad")!;
   const thumbZone = document.getElementById("thumbstick-zone")!;
+  const thumbBase = document.getElementById("thumbstick-base")!;
   const thumbKnob = document.getElementById("thumbstick-knob")!;
   const touchBinoBtn = document.getElementById("touch-bino-btn")!;
   const touchInteractBtn = document.getElementById("touch-interact-btn")!;
+  const touchInteractIcon = document.getElementById("touch-interact-icon")!;
+  const touchInteractLabel = document.getElementById("touch-interact-label")!;
   const touchExitBtn = document.getElementById("touch-exit-btn")!;
-  const thumbstick = new VirtualThumbstick(thumbZone, thumbKnob);
+  const thumbstick = new VirtualThumbstick(thumbZone, thumbBase, thumbKnob);
+
+  const isMobilePortrait = () => {
+    const isNarrowPortrait = window.innerHeight > window.innerWidth && window.innerWidth < 768;
+    const isTouchCapable =
+      settings.touchUi ||
+      window.matchMedia("(pointer: coarse)").matches ||
+      navigator.maxTouchPoints > 0;
+    return isNarrowPortrait && isTouchCapable;
+  };
+
+  const syncPortraitGuard = () => {
+    const shouldShow = !portraitDismissed && isMobilePortrait() && mode === "play" && !isAnyModalOpen();
+    portraitGuard.classList.toggle("hidden", !shouldShow);
+  };
+
+  btnDismissPortrait.addEventListener("click", () => {
+    portraitDismissed = true;
+    portraitGuard.classList.add("hidden");
+  });
+  window.addEventListener("resize", syncPortraitGuard);
+  window.addEventListener("orientationchange", syncPortraitGuard);
+
+  function getCompactInteractInfo(p: ContextPrompt): { icon: string; label: string } {
+    if (p.kind === "vehicle") {
+      return {
+        icon: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><line x1="12" y1="3" x2="12" y2="9.8"/><line x1="4.2" y1="16.5" x2="10.1" y2="13.1"/><line x1="19.8" y1="16.5" x2="13.9" y2="13.1"/></svg>`,
+        label: p.vehicle.profile.shortLabel,
+      };
+    }
+    if (p.action.kind === "npc") {
+      return {
+        icon: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`,
+        label: "Talk",
+      };
+    }
+    if (p.action.kind === "enter-hq") {
+      return {
+        icon: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>`,
+        label: "Enter HQ",
+      };
+    }
+    if (p.action.kind === "bunker-slit") {
+      return {
+        icon: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="14.5" r="3.5"/><circle cx="17.5" cy="14.5" r="3.5"/><path d="M10 14.5h4"/></svg>`,
+        label: "OP-4",
+      };
+    }
+    return {
+      icon: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>`,
+      label: p.action.item.isExit ? "Exit" : "Inspect",
+    };
+  }
 
   // Archive / Turntable Mode Elements
   const museumHeader = document.getElementById("museum-header")!;
@@ -512,6 +573,7 @@ async function bootstrap(): Promise<void> {
     touchLayer.classList.toggle("hidden", !showTouch);
     touchExitBtn.classList.toggle("hidden", !fleet.activeId);
     if (!settings.touchUi) thumbstick.reset();
+    syncPortraitGuard();
   };
 
   const syncSettingsUI = () => {
@@ -1329,20 +1391,12 @@ async function bootstrap(): Promise<void> {
   // Direct 3D tap/click on any parked vehicle or NPC
   const raycaster = new THREE.Raycaster();
   const tapNdc = new THREE.Vector2();
-  let downX = 0;
-  let downY = 0;
-  canvas.addEventListener("pointerdown", (e) => {
-    downX = e.clientX;
-    downY = e.clientY;
-  });
-  canvas.addEventListener("pointerup", (e) => {
+  const handleWorldTap = (clientX: number, clientY: number) => {
     if (mode !== "play" || binoActive || isAnyModalOpen() || fleet.activeId) return;
-    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 10) return;
-
     const rect = canvas.getBoundingClientRect();
     tapNdc.set(
-      ((e.clientX - rect.left) / rect.width) * 2 - 1,
-      -((e.clientY - rect.top) / rect.height) * 2 + 1
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
     );
     raycaster.setFromCamera(tapNdc, manager.camera);
 
@@ -1368,7 +1422,34 @@ async function bootstrap(): Promise<void> {
         }
       }
     }
+  };
+
+  let downX = 0;
+  let downY = 0;
+  canvas.addEventListener("pointerdown", (e) => {
+    downX = e.clientX;
+    downY = e.clientY;
   });
+  canvas.addEventListener("pointerup", (e) => {
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 10) return;
+    handleWorldTap(e.clientX, e.clientY);
+  });
+
+  // Unobstructed right-55% drag-to-look pad with smooth acceleration & independent pointerId
+  new VirtualLookPad(
+    lookPadEl,
+    (dx, dy, speedFactor) => {
+      if (mode !== "play" || isAnyModalOpen()) return;
+      if (binoActive) {
+        binoYaw -= dx * 0.004 * speedFactor;
+        return;
+      }
+      if (!fleet.activeId) {
+        foot.applyTouchLook(dx, dy, speedFactor);
+      }
+    },
+    handleWorldTap
+  );
 
   // Keyboard shortcuts
   const keys = new Set<string>();
@@ -1763,7 +1844,11 @@ async function bootstrap(): Promise<void> {
           promptLabelText.textContent = currentPrompt.label;
           btnContextPrompt.classList.remove("hidden");
           promptStack.classList.remove("hidden");
-          touchInteractBtn.textContent = currentPrompt.label;
+
+          const compact = getCompactInteractInfo(currentPrompt);
+          touchInteractIcon.innerHTML = compact.icon;
+          touchInteractLabel.textContent = compact.label;
+          touchInteractBtn.setAttribute("aria-label", currentPrompt.label);
           touchInteractBtn.classList.remove("hidden");
         } else {
           btnContextPrompt.classList.add("hidden");

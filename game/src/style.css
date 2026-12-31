@@ -944,71 +944,249 @@ kbd {
   color: #0e191e;
 }
 
-/* Touch UI Mode (hides keyboard keycap clutter) */
+/* Touch UI Mode (hides keyboard keycap clutter & prevents duplicate context prompts) */
 body.touch-ui .keycap,
 body.touch-ui .drive-hint,
-body.touch-ui kbd {
+body.touch-ui kbd,
+body.touch-ui #prompt-stack,
+body.touch-ui #btn-veh-exit {
   display: none !important;
+}
+
+/* Portrait Guard Overlay (sleek translucent rotate hint on mobile portrait) */
+.portrait-guard {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  background: rgba(10, 13, 10, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+.portrait-guard-card {
+  max-width: 300px;
+  text-align: center;
+  padding: 1.5rem 1.4rem 1.35rem;
+  border-radius: 18px;
+  background: rgba(18, 22, 18, 0.88);
+  border: 1px solid rgba(216, 180, 108, 0.42);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
+}
+
+.rotate-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 0.75rem;
+  border-radius: 16px;
+  background: rgba(216, 180, 108, 0.12);
+  border: 1px solid rgba(216, 180, 108, 0.35);
+  color: var(--text-main);
+  animation: rotateHint 2.6s ease-in-out infinite;
+}
+
+@keyframes rotateHint {
+  0%, 22% { transform: rotate(0deg); }
+  50%, 72% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.portrait-guard-card h2 {
+  margin: 0 0 0.45rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #f7f3e8;
+  line-height: 1.3;
+}
+
+.portrait-guard-card p {
+  margin: 0 0 1rem;
+  font-size: 0.8rem;
+  line-height: 1.42;
+  color: var(--text-dim);
+}
+
+.portrait-dismiss-btn {
+  border: 1px solid rgba(243, 239, 230, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  padding: 0.55rem 1.15rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.portrait-dismiss-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .touch-layer {
   position: fixed;
   inset: 0;
-  z-index: 26;
+  z-index: 22;
   pointer-events: none;
 }
 
-.thumbstick-zone {
+/* Unobstructed right-55% drag-to-look pad */
+.look-pad {
   position: fixed;
-  left: 22px;
-  bottom: 24px;
-  width: 118px;
-  height: 118px;
-  border-radius: 50%;
-  background: rgba(16, 20, 16, 0.56);
-  border: 2px solid rgba(216, 180, 108, 0.45);
-  backdrop-filter: blur(8px);
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 55vw;
   pointer-events: auto;
   touch-action: none;
+  z-index: 1;
+}
+
+/* Floating Dynamic Thumbstick zone covering bottom-left 45% */
+.thumbstick-zone {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 45vw;
+  height: 78vh;
+  pointer-events: auto;
+  touch-action: none;
+  z-index: 2;
+}
+
+.thumbstick-base {
+  position: absolute;
+  left: max(76px, calc(env(safe-area-inset-left) + 64px));
+  bottom: max(74px, calc(env(safe-area-inset-bottom) + 62px));
+  transform: translate(-50%, 50%);
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(243, 239, 230, 0.04) 0%, rgba(16, 20, 16, 0.28) 100%);
+  border: 1.5px solid rgba(243, 239, 230, 0.22);
   display: grid;
   place-items: center;
+  opacity: 0.34;
+  transition: opacity 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+  pointer-events: none;
+}
+
+.thumbstick-base.is-active {
+  opacity: 0.96;
+  border-color: rgba(216, 180, 108, 0.65);
+  background: radial-gradient(circle, rgba(216, 180, 108, 0.1) 0%, rgba(14, 18, 14, 0.42) 100%);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 .thumbstick-knob {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #f0d28d, #b89143);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  background: radial-gradient(circle at 35% 35%, rgba(245, 224, 168, 0.9), rgba(188, 148, 72, 0.72));
+  border: 1px solid rgba(255, 240, 198, 0.65);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
   pointer-events: none;
 }
 
+/* Compact translucent circular/pill icon buttons in a low-profile bottom-right thumb arc */
 .touch-actions {
   position: fixed;
-  right: 22px;
-  bottom: 214px;
-  display: flex;
-  flex-direction: column;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas:
+    ". bino"
+    "interact exit";
+  align-items: end;
+  justify-items: end;
   gap: 10px;
-  pointer-events: auto;
+  pointer-events: none;
+  z-index: 3;
 }
 
 .touch-btn {
-  border: 1px solid rgba(216, 180, 108, 0.55);
-  background: rgba(18, 22, 18, 0.84);
+  pointer-events: auto;
+  border: 1px solid rgba(243, 239, 230, 0.28);
+  background: rgba(16, 20, 16, 0.56);
   color: var(--text-main);
-  padding: 0.65rem 1.05rem;
-  border-radius: 999px;
-  font-size: 0.84rem;
-  font-weight: 700;
   cursor: pointer;
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   touch-action: manipulation;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34);
+  transition: transform 0.12s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.touch-btn:active {
+  transform: scale(0.94);
+}
+
+.touch-btn.icon-circle {
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.touch-btn-sub {
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: rgba(243, 239, 230, 0.85);
+}
+
+.touch-btn.action-pill {
+  grid-area: interact;
+  min-height: 48px;
+  height: 48px;
+  padding: 0 0.95rem 0 0.78rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.touch-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
 }
 
 .touch-btn.accent {
-  background: var(--accent);
+  background: rgba(216, 180, 108, 0.88);
+  border-color: rgba(255, 232, 174, 0.85);
   color: #161814;
+}
+
+.touch-btn.exit {
+  grid-area: exit;
+  border-color: rgba(216, 180, 108, 0.62);
+  background: rgba(22, 26, 20, 0.72);
+  color: #f4d898;
+}
+
+#touch-bino-btn {
+  grid-area: bino;
 }
 
 /* OP-4 Binocular Rangefinder Overlay */
@@ -1868,41 +2046,52 @@ body.touch-ui kbd {
   letter-spacing: 0.02em;
 }
 
-/* Touch Actions neatly stacked above minimap */
-.touch-actions {
-  right: max(18px, env(safe-area-inset-right));
-  bottom: max(196px, calc(env(safe-area-inset-bottom) + 178px));
+/* Mobile Touch UI: move minimap to top-left under story objective so bottom-right thumb zone is clear */
+body.touch-ui .world-hud {
+  right: auto;
+  bottom: auto;
+  left: max(12px, env(safe-area-inset-left));
+  top: max(56px, calc(env(safe-area-inset-top) + 46px));
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: 8px;
 }
 
-body.touch-ui .thumbstick-zone {
-  left: max(22px, env(safe-area-inset-left));
-  bottom: max(24px, env(safe-area-inset-bottom));
-  width: 124px;
-  height: 124px;
+body.touch-ui .world-hud .minimap-wrap {
+  padding: 3px;
 }
 
-body.touch-ui .touch-btn {
-  min-height: 46px;
-  padding: 0.72rem 1.25rem;
-  font-size: 0.88rem;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36);
+body.touch-ui .world-hud .minimap-wrap canvas {
+  width: 96px;
+  height: 96px;
+}
+
+body.touch-ui .vehicle-speedo {
+  min-width: 122px;
+  padding: 0.48rem 0.68rem;
+  gap: 0.22rem;
+}
+
+body.touch-ui .speedo-main strong {
+  font-size: 1.55rem;
 }
 
 body.touch-ui .corner-btn {
-  min-height: 44px;
-  padding: 0 1.05rem;
-  font-size: 0.82rem;
+  min-height: 38px;
+  height: 38px;
+  padding: 0 0.72rem;
+  font-size: 0.74rem;
   touch-action: manipulation;
 }
 
 body.touch-ui .corner-btn.icon {
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
   padding: 0;
 }
 
 body.touch-ui .mini-hud-btn {
-  min-height: 38px;
+  min-height: 32px;
   touch-action: manipulation;
 }
 
@@ -1911,49 +2100,65 @@ body.touch-ui .prompt-pill {
   touch-action: manipulation;
 }
 
+/* iPhone & compact phone Landscape breakpoint */
 @media (max-height: 520px) and (orientation: landscape) {
-  body.touch-ui .thumbstick-zone {
-    width: 106px;
-    height: 106px;
-    left: max(16px, env(safe-area-inset-left));
-    bottom: max(14px, env(safe-area-inset-bottom));
-  }
-  .world-hud {
-    right: max(14px, env(safe-area-inset-right));
-    bottom: max(12px, env(safe-area-inset-bottom));
-    gap: 8px;
-  }
-  .world-hud .minimap-wrap canvas {
-    width: 108px;
-    height: 108px;
-  }
-  .touch-actions {
-    right: max(14px, env(safe-area-inset-right));
-    bottom: 132px;
-    gap: 7px;
-  }
-  body.touch-ui .touch-btn {
-    min-height: 44px;
-    padding: 0.56rem 1.0rem;
-    font-size: 0.8rem;
-  }
   .hud-corner {
-    top: max(10px, env(safe-area-inset-top));
-    right: max(12px, env(safe-area-inset-right));
+    top: max(8px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    gap: 6px;
+    max-width: 145px;
+  }
+  .corner-btn {
+    height: 34px;
+    padding: 0 0.62rem;
+    font-size: 0.7rem;
+    gap: 0.3rem;
+  }
+  .corner-btn.icon {
+    width: 34px;
+    height: 34px;
   }
   .compass-bar {
-    top: max(12px, env(safe-area-inset-top)) !important;
-    width: min(280px, calc(100vw - 180px));
+    top: max(9px, env(safe-area-inset-top)) !important;
+    height: 28px;
+    width: clamp(140px, calc(100vw - 380px), 280px);
   }
   .story-tracker {
-    top: max(50px, calc(env(safe-area-inset-top) + 40px));
-    left: max(12px, env(safe-area-inset-left));
-    max-width: min(300px, calc(100vw - 120px));
-    height: 28px;
+    top: max(8px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    max-width: clamp(140px, 31vw, 235px);
+    height: 30px;
     padding: 0 0.62rem;
+    gap: 0.38rem;
   }
   .story-tag {
     display: none;
+  }
+  .story-text {
+    font-size: 0.68rem;
+  }
+  body.touch-ui .world-hud {
+    left: max(10px, env(safe-area-inset-left));
+    top: max(46px, calc(env(safe-area-inset-top) + 36px));
+  }
+  body.touch-ui .world-hud .minimap-wrap canvas {
+    width: 84px;
+    height: 84px;
+  }
+  .touch-actions {
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+  .touch-btn.icon-circle {
+    width: 48px;
+    height: 48px;
+  }
+  .touch-btn.action-pill {
+    min-height: 44px;
+    height: 44px;
+    padding: 0 0.85rem 0 0.68rem;
+    font-size: 0.76rem;
   }
   .title-screen {
     padding: max(1.2rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right)) max(1.2rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
@@ -2116,32 +2321,89 @@ body.touch-ui .prompt-pill {
     right: 16px;
     width: auto;
   }
-  .world-hud {
+  body:not(.touch-ui) .world-hud {
     right: max(12px, env(safe-area-inset-right));
     bottom: max(12px, env(safe-area-inset-bottom));
     flex-direction: column-reverse;
     align-items: flex-end;
     gap: 8px;
   }
-  .world-hud .minimap-wrap canvas {
+  body:not(.touch-ui) .world-hud .minimap-wrap canvas {
     width: 122px;
     height: 122px;
   }
-  .compass-bar {
-    top: max(14px, env(safe-area-inset-top)) !important;
-    width: min(260px, calc(100vw - 140px));
+  .title-screen {
+    padding: max(1.8rem, env(safe-area-inset-top)) max(1.8rem, env(safe-area-inset-right)) max(1.8rem, env(safe-area-inset-bottom)) max(1.8rem, env(safe-area-inset-left));
+  }
+}
+
+/* Narrow Portrait Fallback (never overlaps Journal/Menu, Compass, or Objective) */
+@media (max-width: 640px) and (orientation: portrait) {
+  .hud-corner {
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    gap: 6px;
+  }
+  .corner-btn {
+    height: 36px;
+    padding: 0 0.65rem;
+    font-size: 0.72rem;
+    gap: 0.28rem;
+  }
+  .corner-btn.icon {
+    width: 36px;
+    height: 36px;
   }
   .story-tracker {
-    top: max(56px, calc(env(safe-area-inset-top) + 46px));
-    left: max(12px, env(safe-area-inset-left));
-    max-width: calc(100vw - 24px);
-    height: 30px;
-    padding: 0 0.65rem;
+    top: max(10px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    max-width: calc(100vw - 156px);
+    height: 36px;
+    padding: 0 0.62rem;
+    gap: 0.36rem;
   }
   .story-tag {
     display: none;
   }
-  .title-screen {
-    padding: max(1.8rem, env(safe-area-inset-top)) max(1.8rem, env(safe-area-inset-right)) max(1.8rem, env(safe-area-inset-bottom)) max(1.8rem, env(safe-area-inset-left));
+  .story-text {
+    font-size: 0.68rem;
+  }
+  .compass-bar {
+    top: max(54px, calc(env(safe-area-inset-top) + 44px)) !important;
+    width: calc(100vw - 24px);
+    height: 28px;
+  }
+  body.touch-ui .world-hud {
+    top: max(90px, calc(env(safe-area-inset-top) + 80px));
+    left: max(10px, env(safe-area-inset-left));
+  }
+  body.touch-ui .world-hud .minimap-wrap canvas {
+    width: 82px;
+    height: 82px;
+  }
+  body.touch-ui .vehicle-speedo {
+    min-width: 110px;
+    padding: 0.42rem 0.6rem;
+  }
+  .thumbstick-zone {
+    width: 48vw;
+    height: 68vh;
+  }
+  .look-pad {
+    width: 52vw;
+  }
+  .touch-actions {
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(18px, env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+}
+
+@media (max-width: 400px) and (orientation: portrait) {
+  .corner-btn span:first-child {
+    display: none;
+  }
+  .story-tracker {
+    max-width: calc(100vw - 118px);
   }
 }
