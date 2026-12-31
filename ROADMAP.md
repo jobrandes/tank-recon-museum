@@ -36,7 +36,8 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 - [x] Initial Village Crossroads building swaps (`normandy_stone_house.glb`, `normandy_barn.glb`, `ac23696`)
 - [x] Blended dirt/stone-cobble courtyard starter texture (`ac23696`)
 - [x] Expand Normandy village beyond the 3 core crossroads structures (9 total structures framing all 4 approaches with foundation skirts & AO collars)
-- [x] Add war-damaged / bombed-out stone buildings & rubble piles (`normandy_ruin_corner.glb`, `normandy_ruin_rowhouse.glb`, Blender 5.3.1 WebP PBR)
+- [x] Add war-damaged / bombed-out stone buildings & rubble piles (`normandy_ruin_corner.glb`, `normandy_ruin_rowhouse.glb`)
+- [x] Sprint 13.1: Replaced procedural ruins with real Sketchfab CC-BY-4.0 photogrammetry ruins (`b_nealie` Stone building ruins, `matousekfoto` Forest house ruin, WebP PBR, <1 MB each)
 - [x] Replace repeating courtyard tile pattern with organic Normandy dirt & fine irregular cobblestone blend + blast scorch decals
 
 ---

@@ -1113,35 +1113,15 @@ export function buildVillageCrossroads(
     })
     .catch((err) => console.warn("Using procedural Barn fallback:", err));
 
-  // Helper: scatter non-graphic blast scorch marks & loose rubble beside ruined buildings
-  const addBlastScorchAndRubble = (lx: number, lz: number, radius: number, seed: number) => {
+  // Helper: soft non-graphic blast scorch decal beside ruined buildings (no primitive block rubble)
+  const addBlastScorchAndRubble = (lx: number, lz: number, radius: number, _seed: number) => {
     const gy = localGroundY(lx, lz);
-    const scorch = makeGroundDecal(radius, "#2b2620", 0.56);
+    const scorch = makeGroundDecal(radius, "#2b2620", 0.52);
     scorch.position.set(lx, gy + 0.06, lz);
     root.add(scorch);
-
-    const rr = makeRng(seed);
-    for (let i = 0; i < 8; i++) {
-      const a = rr() * Math.PI * 2;
-      const d = rr() * radius * 0.65;
-      const sx = 0.34 + rr() * 0.62;
-      const sy = 0.20 + rr() * 0.34;
-      const sz = 0.28 + rr() * 0.52;
-      const chunk = new THREE.Mesh(
-        new THREE.BoxGeometry(sx, sy, sz),
-        i % 3 === 0 ? concreteMat : stoneWallMat
-      );
-      const px = lx + Math.cos(a) * d;
-      const pz = lz + Math.sin(a) * d;
-      chunk.position.set(px, localGroundY(px, pz) + sy * 0.34, pz);
-      chunk.rotation.set((rr() - 0.5) * 0.45, rr() * Math.PI, (rr() - 0.5) * 0.45);
-      chunk.castShadow = true;
-      chunk.receiveShadow = true;
-      root.add(chunk);
-    }
   };
 
-  // Sprint 13: War-damaged / bombed-out corner stone ruins (Blender 5.3.1 WebP PBR)
+  // Sprint 13.1: Real Sketchfab photogrammetry stone ruins (b_nealie, CC-BY-4.0, 1K WebP PBR, 0.82 MB)
   gltfLoader
     .loadAsync("/assets/models/normandy_ruin_corner.glb")
     .then((gltf) => {
@@ -1158,19 +1138,19 @@ export function buildVillageCrossroads(
             obj.receiveShadow = true;
           }
         });
-        const gy = minCornerGroundY(rx, rz, 5.4, 4.4);
-        ruin.position.set(rx, gy - 0.28, rz);
+        const gy = minCornerGroundY(rx, rz, 3.5, 6.2);
+        ruin.position.set(rx, gy - 0.18, rz);
         ruin.rotation.y = rotY;
-        ruin.add(makeFoundationSkirt(10.4, 8.2, stoneWallMat, 2.2));
+        ruin.add(makeFoundationSkirt(6.3, 11.6, stoneWallMat, 2.0));
         root.add(ruin);
-        addBuildingGroundCollar(rx, rz, rotY, 5.8, 4.9);
+        addBuildingGroundCollar(rx, rz, rotY, 4.0, 6.8);
         addBlastScorchAndRubble(sx, sz, 4.2, name.length * 137);
         addCollider(rx, rz, 5.9);
       }
     })
     .catch((err) => console.warn("Could not load normandy_ruin_corner.glb:", err));
 
-  // Sprint 13: War-damaged / bombed-out rowhouse shells (Blender 5.3.1 WebP PBR)
+  // Sprint 13.1: Real Sketchfab photogrammetry ruined house (matousekfoto, CC-BY-4.0, WebP PBR, 0.91 MB)
   gltfLoader
     .loadAsync("/assets/models/normandy_ruin_rowhouse.glb")
     .then((gltf) => {
@@ -1187,12 +1167,12 @@ export function buildVillageCrossroads(
             obj.receiveShadow = true;
           }
         });
-        const gy = minCornerGroundY(rx, rz, 5.8, 4.2);
-        ruin.position.set(rx, gy - 0.28, rz);
+        const gy = minCornerGroundY(rx, rz, 5.9, 3.0);
+        ruin.position.set(rx, gy - 0.18, rz);
         ruin.rotation.y = rotY;
-        ruin.add(makeFoundationSkirt(11.0, 7.6, stoneWallMat, 2.2));
+        ruin.add(makeFoundationSkirt(11.1, 5.3, stoneWallMat, 2.0));
         root.add(ruin);
-        addBuildingGroundCollar(rx, rz, rotY, 6.2, 4.6);
+        addBuildingGroundCollar(rx, rz, rotY, 6.3, 3.5);
         addBlastScorchAndRubble(sx, sz, 4.5, name.length * 191);
         addCollider(rx, rz, 6.0);
       }
