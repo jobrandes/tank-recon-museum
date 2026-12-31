@@ -113,6 +113,12 @@ type ContextPrompt =
 async function bootstrap(): Promise<void> {
   installPinchZoomLock();
 
+  const buildStampEl = document.getElementById("build-stamp");
+  const settingsBuildStampEl = document.getElementById("settings-build-stamp");
+  const stampText = typeof __BUILD_STAMP__ === "string" ? __BUILD_STAMP__ : "build dev";
+  if (buildStampEl) buildStampEl.textContent = stampText;
+  if (settingsBuildStampEl) settingsBuildStampEl.textContent = stampText;
+
   const canvas = document.getElementById("scene-canvas") as HTMLCanvasElement;
   const hotspotLayer = document.getElementById("hotspot-layer")!;
   const loadingOverlay = document.getElementById("loading-overlay")!;

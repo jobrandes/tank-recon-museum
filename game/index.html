@@ -210,6 +210,7 @@
             <button id="btn-settings-inspect" class="ghost-btn">Sherman Archive</button>
             <button id="btn-settings-title" class="ghost-btn">Title Screen</button>
           </div>
+          <p id="settings-build-stamp" class="settings-build-stamp"></p>
         </div>
       </div>
 
@@ -464,6 +465,8 @@
         </div>
         <button id="reset-view-btn" class="action-btn compact">Reset <kbd>R</kbd></button>
       </footer>
+      <!-- Tiny non-interactive build stamp so deployed changes are visible on-device -->
+      <div id="build-stamp" class="build-stamp" aria-hidden="true"></div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

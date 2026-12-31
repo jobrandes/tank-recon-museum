@@ -2351,6 +2351,30 @@ body.touch-ui .prompt-pill {
   flex: 1;
 }
 
+.settings-build-stamp {
+  margin: 0.9rem 0 0;
+  text-align: center;
+  font-size: 0.68rem;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  letter-spacing: 0.04em;
+  color: rgba(243, 239, 230, 0.45);
+}
+
+.build-stamp {
+  position: fixed;
+  left: max(10px, env(safe-area-inset-left));
+  bottom: max(5px, env(safe-area-inset-bottom));
+  z-index: 42;
+  font-size: 0.58rem;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  letter-spacing: 0.04em;
+  color: rgba(243, 239, 230, 0.48);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 .discovery-toast {
   top: 64px;
 }
