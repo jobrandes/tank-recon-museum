@@ -640,6 +640,18 @@ export class FootController {
     return Math.hypot(this.pos.x - parkedTankPos.x, this.pos.z - parkedTankPos.z) <= 6.8;
   }
 
+  /** Score of the last prompt from getNearestPrompt, comparable with targetScore. */
+  promptScore = Infinity;
+
+  /** How strongly the player is aiming at something they can use: lower is better (near and in view). */
+  targetScore(x: number, z: number, reach: number): number {
+    const dx = x - this.pos.x;
+    const dz = z - this.pos.z;
+    const dist = Math.hypot(dx, dz) || 1e-3;
+    const facing = (dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw)) / dist; // 1 = straight ahead
+    return dist / reach + (1 - facing) * 1.5;
+  }
+
   getNearestPrompt(): FootPromptAction | null {
     if (this.insideHq) {
       let best: InteriorInteractable | null = null;
@@ -656,25 +668,32 @@ export class FootController {
       return best ? { kind: "interior-item", label: best.promptLabel, item: best } : null;
     }
 
-    // Check Farmhouse HQ front doors
-    if (Math.hypot(this.pos.x - this.farmhouseDoor.x, this.pos.z - this.farmhouseDoor.z) < 4.8) {
-      return { kind: "enter-hq", label: "Enter Farmhouse Field HQ" };
-    }
-
-    // Check OP-4 Bunker armored observation slit
-    if (Math.hypot(this.pos.x - this.bunkerSlit.x, this.pos.z - this.bunkerSlit.z) < 4.5) {
-      return { kind: "bunker-slit", label: "Peer Inside OP-4 Observation Slit" };
-    }
-
-    // Check WWII Non-Combat NPCs
-    for (const npc of this.people.npcs) {
-      const d = Math.hypot(this.pos.x - npc.spec.x, this.pos.z - npc.spec.z);
-      if (d < 4.2) {
-        return { kind: "npc", label: `Talk to ${npc.spec.name}`, npc };
+    // Offer whichever door, slit or soldier the player is nearest to and facing
+    let best: FootPromptAction | null = null;
+    let bestScore = Infinity;
+    const consider = (x: number, z: number, reach: number, make: () => FootPromptAction) => {
+      if (Math.hypot(this.pos.x - x, this.pos.z - z) >= reach) return;
+      const score = this.targetScore(x, z, reach);
+      if (score < bestScore) {
+        bestScore = score;
+        best = make();
       }
+    };
+
+    consider(this.farmhouseDoor.x, this.farmhouseDoor.z, 4.8, () => ({
+      kind: "enter-hq",
+      label: "Enter Farmhouse Field HQ",
+    }));
+    consider(this.bunkerSlit.x, this.bunkerSlit.z, 4.5, () => ({
+      kind: "bunker-slit",
+      label: "Peer Inside OP-4 Observation Slit",
+    }));
+    for (const npc of this.people.npcs) {
+      consider(npc.spec.x, npc.spec.z, 4.2, () => ({ kind: "npc", label: `Talk to ${npc.spec.name}`, npc }));
     }
 
-    return null;
+    this.promptScore = bestScore;
+    return best;
   }
 
   getZoneLabel(): string {

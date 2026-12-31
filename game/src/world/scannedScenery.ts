@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { attachWindSwayShader, type WindUniformRef } from "./foliageFactory";
+import { LodInstances } from "./lodInstances";
 
 export interface InstancePlacement {
   x: number;
@@ -46,16 +47,28 @@ export async function loadScannedScenery(opts: {
   farmhousePos: { x: number; y: number; z: number; rotY: number };
   depotPos: { x: number; y: number; z: number };
   obsPos: { x: number; y: number; z: number };
-}): Promise<void> {
+}): Promise<LodInstances[]> {
   const loader = new GLTFLoader();
   const dummy = new THREE.Object3D();
+  const lodSets: LodInstances[] = [];
+  // Light stand-ins for distant trees & boulders. If missing, full detail is used everywhere.
+  const lodGeometry = new Map<string, THREE.BufferGeometry>();
+  const lodsReady = loader
+    .loadAsync("/assets/models/scenery_lods.glb")
+    .then((gltf) => {
+      gltf.scene.traverse((o) => {
+        if (o instanceof THREE.Mesh) lodGeometry.set(o.name, o.geometry);
+      });
+    })
+    .catch((err) => console.warn("Scenery LODs unavailable, using full detail:", err));
 
   const buildInstancedFromGlb = async (
     url: string,
     placements: InstancePlacement[],
     castShadow: boolean,
     wind?: { amp: number; hStart: number; hSpan: number; onlyAlpha?: boolean },
-    alphaCutoff?: number
+    alphaCutoff?: number,
+    lod?: { name: string; near: number; mid: number }
   ) => {
     const gltf = await loader.loadAsync(url);
     const parts = extractMeshParts(gltf.scene);
@@ -73,6 +86,7 @@ export async function loadScannedScenery(opts: {
           attachWindSwayShader(mat, opts.windUniform, wind.amp, wind.hStart, wind.hSpan);
         }
       }
+      if (lod) continue;
 
       const inst = new THREE.InstancedMesh(part.geometry, mat, placements.length);
       inst.castShadow = castShadow;
@@ -91,6 +105,35 @@ export async function loadScannedScenery(opts: {
       inst.instanceMatrix.needsUpdate = true;
       if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
       opts.targetGroup.add(inst);
+    }
+
+    if (lod) {
+      await lodsReady;
+      const atLevel = (n: number) =>
+        parts.map((part, i) => ({
+          geometry: lodGeometry.get(`${lod.name}__${i}__lod${n}`) ?? part.geometry,
+          material: part.material,
+        }));
+      const matrices = placements.map((p) => {
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, p.rotY, 0);
+        dummy.scale.setScalar(p.scale);
+        dummy.updateMatrix();
+        return dummy.matrix.clone();
+      });
+      lodSets.push(
+        new LodInstances(
+          opts.targetGroup,
+          [
+            { maxDist: lod.near, castShadow, parts },
+            { maxDist: lod.mid, castShadow, parts: atLevel(1) },
+            // The sun's shadow map only covers the area around the player, so far scenery never needs to cast
+            { maxDist: Infinity, castShadow: false, parts: atLevel(2) },
+          ],
+          matrices,
+          placements.map((p) => p.tint)
+        )
+      );
     }
   };
 
@@ -122,7 +165,8 @@ export async function loadScannedScenery(opts: {
       opts.trees,
       true,
       { amp: 0.18, hStart: 2.2, hSpan: 5.0, onlyAlpha: true },
-      0.38
+      0.38,
+      { name: "scanned_tree", near: 26, mid: 85 }
     ),
     // 2. Photorealistic scanned hedgerow shrubs (Poly Haven shrub_01)
     buildInstancedFromGlb(
@@ -133,7 +177,11 @@ export async function loadScannedScenery(opts: {
       0.35
     ),
     // 3. Photorealistic scanned boulders (Poly Haven boulder_01)
-    buildInstancedFromGlb("/assets/models/scanned_boulder.glb", opts.boulders, true),
+    buildInstancedFromGlb("/assets/models/scanned_boulder.glb", opts.boulders, true, undefined, undefined, {
+      name: "scanned_boulder",
+      near: 14,
+      mid: 70,
+    }),
     // 4. Photorealistic scanned alpha-masked grass clusters (Poly Haven grass_medium_01, 290 tris!)
     buildInstancedFromGlb(
       "/assets/models/scanned_grass.glb",
@@ -190,4 +238,5 @@ export async function loadScannedScenery(opts: {
 
   // Hide and dispose procedural fallback meshes once real scanned GLBs are live!
   opts.fallbackGroup.visible = false;
+  return lodSets;
 }

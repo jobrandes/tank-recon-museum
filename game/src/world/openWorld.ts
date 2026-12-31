@@ -13,6 +13,7 @@ import {
   buildVillageCrossroads,
   makeMilitaryCrateMaterial,
 } from "./landmarks";
+import type { LodInstances } from "./lodInstances";
 import { loadScannedScenery, type InstancePlacement } from "./scannedScenery";
 
 export interface CircleCollider {
@@ -292,6 +293,7 @@ export class OpenWorld {
   private windUniform: WindUniformRef = { uTime: { value: 0 } };
   private fallbackSceneryGroup = new THREE.Group();
   private scannedSceneryGroup = new THREE.Group();
+  private lodSets: LodInstances[] = [];
   private treePlacements: InstancePlacement[] = [];
   private shrubPlacements: InstancePlacement[] = [];
   private boulderPlacements: InstancePlacement[] = [];
@@ -1171,9 +1173,16 @@ export class OpenWorld {
       farmhousePos: { x: -14, y: getTerrainHeight(-14, -76) - 0.15, z: -76, rotY: -0.32 },
       depotPos: { x: 48, y: getTerrainHeight(48, -32), z: -32 },
       obsPos: { x: 16, y: getTerrainHeight(16, -98), z: -98 },
+    }).then((sets) => {
+      this.lodSets = sets;
     }).catch((err) => {
       console.warn("Using procedural scenery fallback:", err);
     });
+  }
+
+  /** Swap distant trees & boulders to lighter versions. Call after the camera has moved. */
+  updateLod(camera: THREE.PerspectiveCamera): void {
+    for (const set of this.lodSets) set.update(camera);
   }
 
   private markersEnabled = true;

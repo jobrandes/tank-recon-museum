@@ -1630,6 +1630,10 @@ async function bootstrap(): Promise<void> {
     }
   });
 
+  manager.scene.onBeforeRender = (_renderer, _scene, camera) => {
+    openWorld.updateLod(camera as THREE.PerspectiveCamera);
+  };
+
   function animate(now: number): void {
     requestAnimationFrame(animate);
     const dt = Math.min(0.05, (now - lastTime) / 1000);
@@ -1766,7 +1770,8 @@ async function bootstrap(): Promise<void> {
       const visible = items
         .map((it) => {
           const diff = normDelta(it.angle);
-          const pct = 50 + (diff / 1.25) * 48;
+          // Headings increase anticlockwise, so a positive difference is to the player's left
+          const pct = 50 - (diff / 1.25) * 48;
           const px = (pct / 100) * barWidth;
           return {
             ...it,
@@ -1955,7 +1960,11 @@ async function bootstrap(): Promise<void> {
         // Compute single clean floating context prompt (nearest vehicle OR NPC/HQ/bunker)
         const nearVeh = !foot.insideHq ? fleet.findNearestInteractable(foot.pos) : null;
         const footAction = foot.getNearestPrompt();
-        if (nearVeh && !actionsSuppressed) {
+        const vehicleWins =
+          nearVeh &&
+          (!footAction ||
+            foot.targetScore(nearVeh.pos.x, nearVeh.pos.z, nearVeh.profile.interactRadius) <= foot.promptScore);
+        if (vehicleWins && !actionsSuppressed) {
           currentPrompt = {
             kind: "vehicle",
             label: nearVeh.profile.enterLabel,
