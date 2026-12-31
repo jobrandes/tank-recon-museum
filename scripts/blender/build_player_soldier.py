@@ -815,6 +815,9 @@ def main() -> None:
     target_arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     target_arm.name = "SoldierRig"
     mesh_obj = bpy.data.objects["PlayerSoldierMesh"]
+    # Rename data-block so perf tools don't mislabel the combined mesh as "Eyes_eye_paleblue_0.009"
+    # (the actual `eye_paleblue.009` material primitive is already only 82 polys).
+    mesh_obj.data.name = "PlayerSoldierMesh"
     assert target_arm.scale == Vector((1.0, 1.0, 1.0)), f"Unexpected scale {target_arm.scale}"
 
     # Verify mesh has NO duplicate overlapping meshes

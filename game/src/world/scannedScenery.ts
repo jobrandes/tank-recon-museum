@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { attachWindSwayShader, type WindUniformRef } from "./foliageFactory";
 import { LodInstances } from "./lodInstances";
+import { getContactShadowTexture } from "./contactShadow";
 
 export interface InstancePlacement {
   x: number;
@@ -68,12 +69,16 @@ export async function loadScannedScenery(opts: {
     castShadow: boolean,
     wind?: { amp: number; hStart: number; hSpan: number; onlyAlpha?: boolean },
     alphaCutoff?: number,
-    lod?: { name: string; near: number; mid: number }
+    lod?: { name: string; near: number; mid: number },
+    materialTweak?: (mat: THREE.MeshStandardMaterial) => void
   ) => {
     const gltf = await loader.loadAsync(url);
     const parts = extractMeshParts(gltf.scene);
     for (const part of parts) {
       const mat = part.material as THREE.MeshStandardMaterial;
+      if (materialTweak && mat instanceof THREE.MeshStandardMaterial) {
+        materialTweak(mat);
+      }
       if (alphaCutoff !== undefined && (mat.map || mat.alphaMap || mat.transparent)) {
         mat.alphaTest = alphaCutoff;
         mat.transparent = false;
@@ -177,7 +182,62 @@ export async function loadScannedScenery(opts: {
       0.35
     ),
     // 3. Clean low-poly Normandy field boulder (smooth-shaded, Poly Haven CC0 rock_boulder_cracked PBR)
-    buildInstancedFromGlb("/assets/models/scanned_boulder.glb?v=16", opts.boulders, true),
+    //    Tinted cooler/darker mossy-slate to blend naturally into twilight hills + single-draw contact shadows
+    (async () => {
+      const boulderPlacements: InstancePlacement[] = opts.boulders.map((p, idx) => {
+        // Subtle deterministic slate-to-moss variation per boulder without allocations in frame loop
+        const h = Math.sin((idx + 1) * 12.9898) * 43758.5453;
+        const t = h - Math.floor(h);
+        const shade = 0.84 + t * 0.24;
+        const moss = t > 0.55 ? 0.04 : 0;
+        return {
+          ...p,
+          tint: new THREE.Color(shade - moss * 0.5, shade + moss * 0.4, shade - moss * 0.7),
+        };
+      });
+      await buildInstancedFromGlb(
+        "/assets/models/scanned_boulder.glb?v=16",
+        boulderPlacements,
+        true,
+        undefined,
+        undefined,
+        undefined,
+        (mat) => {
+          mat.color.setHex(0x5e6760);
+          mat.roughness = 0.94;
+          mat.metalness = 0.0;
+        }
+      );
+
+      if (boulderPlacements.length > 0) {
+        // Bounds of scanned_boulder.glb are X=[-0.77, 0.77], Z=[-1.09, 1.09] (in Y-up glTF)
+        const shadowGeo = new THREE.PlaneGeometry(1.92, 2.58);
+        shadowGeo.rotateX(-Math.PI / 2);
+        const shadowMat = new THREE.MeshBasicMaterial({
+          map: getContactShadowTexture(),
+          transparent: true,
+          opacity: 0.46,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+        });
+        const shadowInst = new THREE.InstancedMesh(shadowGeo, shadowMat, boulderPlacements.length);
+        shadowInst.name = "BoulderContactShadows";
+        shadowInst.renderOrder = 1;
+        shadowInst.castShadow = false;
+        shadowInst.receiveShadow = false;
+        boulderPlacements.forEach((p, idx) => {
+          // Boulder y is placed at getTerrainHeight(x, z) - 0.06; sit shadow slightly above terrain
+          dummy.position.set(p.x, p.y + 0.095, p.z);
+          dummy.rotation.set(0, p.rotY, 0);
+          dummy.scale.setScalar(p.scale);
+          dummy.updateMatrix();
+          shadowInst.setMatrixAt(idx, dummy.matrix);
+        });
+        shadowInst.instanceMatrix.needsUpdate = true;
+        opts.targetGroup.add(shadowInst);
+      }
+    })(),
     // 4. Photorealistic scanned alpha-masked grass clusters (Poly Haven grass_medium_01, 290 tris!)
     buildInstancedFromGlb(
       "/assets/models/scanned_grass.glb",

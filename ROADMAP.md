@@ -67,7 +67,14 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 - [x] Replaced shard-pile `scanned_boulder.glb` (26,611 tris / 5.0 MB) with a clean, smooth-shaded solid low-poly Normandy field boulder mesh (320 tris / 424 KB, `scripts/blender/build_boulder.py`) using Poly Haven CC0 `rock_boulder_cracked` PBR textures, continuous cube-projected UVs, and flat-bottomed ground seating (`?v=16`, bypassing old shard `scenery_lods.glb` swap)
 - [x] Tweaked `CrouchIdle` and `CrouchWalk` in `scripts/blender/build_player_soldier.py` to protract/roll `LeftShoulder` and `RightShoulder` forward with the arm swing and dial back forward `LeftArm`/`RightArm` pitch for tighter shoulder socket seams (`?v=16`)
 - [x] Added distinct visual variety to `Patrol Alpha` (cool slate field-gray, slung M1 Garand, standard height) and `Patrol Bravo` (warm olive-gray, slightly stockier build, staggered walk cadence/phase, slung M1 Carbine) in `game/src/world/stealthPatrols.ts`
-- [ ] *(Open for Perf Pass)* 12.5k-tri soldier eyeballs & JS frame spikes
+
+---
+
+## Sprint 17 — Visual Cohesion & Mobile Battery Polish
+
+- [x] Blended `scanned_boulder.glb` into Normandy twilight hills with cooler/darker mossy-slate material tint (`0x5e6760`, `roughness = 0.94`, subtle per-instance variation) and a single-draw-call `InstancedMesh` soft contact shadow underneath every boulder (`scannedScenery.ts`)
+- [x] Audited `player_soldier.glb` eyeball geometry: `eye_paleblue.009` is **already 82 polys** (52 verts), within the 64–128 tri target. The 12,554-poly figure reported earlier is actually `uncommon_misc.005` (pouches/straps/gear), mislabeled under the parent mesh node name `Eyes_eye_paleblue_0.009`. Renamed the mesh data-block to `PlayerSoldierMesh` in `build_player_soldier.py`, re-exported `player_soldier.glb`, and bumped cache-busters to `?v=17`
+- [ ] *(Optional Follow-Up)* Decimate `uncommon_misc.005` gear accessories (12,554 polys) on `player_soldier.glb` if further mobile tri savings are needed; JS frame spikes remain open
 
 ---
 

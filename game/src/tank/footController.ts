@@ -124,7 +124,7 @@ export class FootController {
     if (this.avatarLoadPromise) return this.avatarLoadPromise;
     const loader = new GLTFLoader();
     this.avatarLoadPromise = loader
-      .loadAsync("/assets/characters/player_soldier.glb?v=16")
+      .loadAsync("/assets/characters/player_soldier.glb?v=17")
       .then((gltf) => {
         const model = gltf.scene;
         model.traverse((obj) => {

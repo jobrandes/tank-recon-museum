@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 let sharedShadowTex: THREE.CanvasTexture | null = null;
 
-function getContactShadowTexture(): THREE.CanvasTexture {
+export function getContactShadowTexture(): THREE.CanvasTexture {
   if (sharedShadowTex) return sharedShadowTex;
   const c = document.createElement("canvas");
   c.width = 128;
