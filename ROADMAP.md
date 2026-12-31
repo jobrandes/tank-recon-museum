@@ -39,27 +39,25 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 - [x] Add war-damaged / bombed-out stone buildings & rubble piles (`normandy_ruin_corner.glb`, `normandy_ruin_rowhouse.glb`)
 - [x] Sprint 13.1: Replaced procedural ruins with real Sketchfab CC-BY-4.0 photogrammetry ruins (`b_nealie` Stone building ruins, `matousekfoto` Forest house ruin, WebP PBR, <1 MB each)
 - [x] Replace repeating courtyard tile pattern with organic Normandy dirt & fine irregular cobblestone blend + blast scorch decals
+- [x] Sprint 13.2: Aligned setting copy to **August 1944 (Normandy Breakout / post-Operation Cobra)** so `M4A3(76)W Sherman` is 100% historically accurate; removed shredded photogrammetry ruins (`normandy_ruin_corner.glb`, `normandy_ruin_rowhouse.glb`); added in-game **Asset Credits** modal from `docs/asset_credits.md`
 
 ---
 
-## Sprint 14 — Terrain Elevation & Road Network
+## Sprint 14 — 10-Minute Stealth-Recon Mission (Next Up)
 
-- [ ] More terrain elevation variety (hills, dirt piles, berms, shell craters)
-- [ ] Expanded connected road network & crossroads approaches
-
----
-
-## Sprint 15 — Enterable Buildings
-
-- [ ] Enterable Normandy buildings with interior colliders
-- [ ] Interior props, doorways, and seamless camera transitions
+- [ ] Player crouch toggle & movement speed/profile adjustment
+- [ ] 2 patrolling sentries with clear patrol loops
+- [ ] Sightlines / detection meter & cover checks
+- [ ] Intel objective & multiple recon endings
 
 ---
 
-## Sprint 16 — Field Hospital & French Civilians
+## Paused Scenery Sprints (On Hold per PO Decision)
 
-- [ ] Red Cross field hospital / aid station (cots, medics, injured soldiers, medical supplies, subtle battle wear)
-- [ ] Period-accurate French civilians around the village
+- [ ] *(Paused)* Terrain Elevation & Road Network (hills, dirt piles, berms, shell craters, expanded roads)
+- [ ] *(Paused)* Enterable Buildings (interior colliders, props, doorways, camera transitions)
+- [ ] *(Paused)* Field Hospital & French Civilians (Red Cross aid station, medics, period-accurate civilians)
+- [ ] *(Paused)* Additional photogrammetry ruins / village expansion
 
 ---
 

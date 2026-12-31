@@ -33,7 +33,7 @@ export const SHERMAN_HOTSPOTS: HotspotSpec[] = [
     tag: "MOBILITY & SUSPENSION",
     title: "VVSS Suspension & Bogies",
     summary:
-      "Our stylized model shows Vertical Volute Spring Suspension (VVSS) bogies with vertical coil housings—the standard suspension on June 1944 Normandy Shermans and early M4A3(76)W tanks. Wider horizontal HVSS tracks arrived later in December 1944 on the M4A3E8 “Easy Eight.”",
+      "Our model shows Vertical Volute Spring Suspension (VVSS) bogies with vertical coil housings—the standard suspension on August 1944 Normandy Breakout M4A3(76)W tanks. Wider horizontal HVSS tracks arrived later in December 1944 on the M4A3E8 “Easy Eight.”",
     funFact:
       "VVSS bogies could be unbolted and swapped right in the field by tank mechanics—one reason Shermans stayed so reliable!",
     anchorNorm: [0.06, 0.16, 0.5],

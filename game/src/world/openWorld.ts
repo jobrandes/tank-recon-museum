@@ -1041,7 +1041,7 @@ export class OpenWorld {
         summary:
           "Notice how your Sherman slows slightly in soft mud! Proving grounds dug muddy bowls specifically to test track grip and bogie suspension.",
         funFact:
-          "June 1944 Normandy Shermans used VVSS tracks; wider 23-inch HVSS tracks arrived later in December 1944 on the M4A3E8 “Easy Eight.”",
+          "August 1944 Normandy M4A3(76)W Shermans used VVSS tracks; wider 23-inch HVSS tracks arrived later in December 1944 on the M4A3E8 “Easy Eight.”",
         x: -52,
         z: 46,
       },

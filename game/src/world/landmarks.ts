@@ -1053,8 +1053,8 @@ export function buildVillageCrossroads(
     root.add(dirt);
   };
 
-  // Swap flat placeholder Café & Barn with real normalized Sketchfab Normandy `.glb` models + stone skirts & AO collars
-  // Also expand Village Crossroads into a 9-structure Normandy hamlet with war-damaged ruins framing all 4 approaches.
+  // Swap flat placeholder Café & Barn with real normalized Sketchfab Normandy `.glb` models + stone skirts & AO collars.
+  // Sprint 13.2: Removed shredded photogrammetry ruins to keep the crossroads clean, intact, and fast.
   const gltfLoader = new GLTFLoader();
   gltfLoader
     .loadAsync("/assets/models/normandy_stone_house.glb")
@@ -1112,72 +1112,6 @@ export function buildVillageCrossroads(
       barn.visible = false;
     })
     .catch((err) => console.warn("Using procedural Barn fallback:", err));
-
-  // Helper: soft non-graphic blast scorch decal beside ruined buildings (no primitive block rubble)
-  const addBlastScorchAndRubble = (lx: number, lz: number, radius: number, _seed: number) => {
-    const gy = localGroundY(lx, lz);
-    const scorch = makeGroundDecal(radius, "#2b2620", 0.52);
-    scorch.position.set(lx, gy + 0.06, lz);
-    root.add(scorch);
-  };
-
-  // Sprint 13.1: Real Sketchfab photogrammetry stone ruins (b_nealie, CC-BY-4.0, 1K WebP PBR, 0.82 MB)
-  gltfLoader
-    .loadAsync("/assets/models/normandy_ruin_corner.glb")
-    .then((gltf) => {
-      const ruinCornerPlacements: Array<[string, number, number, number, number, number]> = [
-        ["NormandyRuinCorner_SW", -20.5, 19.5, -0.72, -14.2, 16.5],
-        ["NormandyRuinCorner_East", 36.5, -16.5, 0.12, 32.5, -11.5],
-      ];
-      for (const [name, rx, rz, rotY, sx, sz] of ruinCornerPlacements) {
-        const ruin = gltf.scene.clone(true);
-        ruin.name = name;
-        ruin.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-          }
-        });
-        const gy = minCornerGroundY(rx, rz, 3.5, 6.2);
-        ruin.position.set(rx, gy - 0.18, rz);
-        ruin.rotation.y = rotY;
-        ruin.add(makeFoundationSkirt(6.3, 11.6, stoneWallMat, 2.0));
-        root.add(ruin);
-        addBuildingGroundCollar(rx, rz, rotY, 4.0, 6.8);
-        addBlastScorchAndRubble(sx, sz, 4.2, name.length * 137);
-        addCollider(rx, rz, 5.9);
-      }
-    })
-    .catch((err) => console.warn("Could not load normandy_ruin_corner.glb:", err));
-
-  // Sprint 13.1: Real Sketchfab photogrammetry ruined house (matousekfoto, CC-BY-4.0, WebP PBR, 0.91 MB)
-  gltfLoader
-    .loadAsync("/assets/models/normandy_ruin_rowhouse.glb")
-    .then((gltf) => {
-      const rowhousePlacements: Array<[string, number, number, number, number, number]> = [
-        ["NormandyRuinRowhouse_NE", 16.8, -34.5, -Math.PI / 2 + 0.08, 12.6, -32.2],
-        ["NormandyRuinRowhouse_West", -36.5, -16.5, 0.06, -33.0, -11.2],
-      ];
-      for (const [name, rx, rz, rotY, sx, sz] of rowhousePlacements) {
-        const ruin = gltf.scene.clone(true);
-        ruin.name = name;
-        ruin.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-          }
-        });
-        const gy = minCornerGroundY(rx, rz, 5.9, 3.0);
-        ruin.position.set(rx, gy - 0.18, rz);
-        ruin.rotation.y = rotY;
-        ruin.add(makeFoundationSkirt(11.1, 5.3, stoneWallMat, 2.0));
-        root.add(ruin);
-        addBuildingGroundCollar(rx, rz, rotY, 6.3, 3.5);
-        addBlastScorchAndRubble(sx, sz, 4.5, name.length * 191);
-        addCollider(rx, rz, 6.0);
-      }
-    })
-    .catch((err) => console.warn("Could not load normandy_ruin_rowhouse.glb:", err));
 
   // 4. Building C: Field Motor Pool / Repair Garage (SE corner)
   const garageGroundY = minCornerGroundY(16.8, 17.5, 5.8, 5.2);
