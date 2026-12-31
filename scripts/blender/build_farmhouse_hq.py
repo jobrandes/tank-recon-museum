@@ -207,6 +207,84 @@ def make_slate_roof_mat(name: str) -> bpy.types.Material:
     return mat
 
 
+def make_vestibule_mat(name: str) -> bpy.types.Material:
+    """Generates a warm fake-interior vestibule depth texture (dim stone wall edges, dark oak
+    floorboards receding inward, overhead timber rafter, and soft tungsten lantern pool) so
+    opening the HQ double oak doors invites you into a real room before the cross-fade."""
+    import numpy as np
+
+    w, h = 256, 384
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    u = xx / (w - 1)          # 0 = left, 1 = right
+    v = 1.0 - yy / (h - 1)    # Blender image V=0 is bottom, V=1 is top
+
+    rgb = np.zeros((h, w, 3), dtype=np.float32)
+
+    # Warm amber tungsten lantern glow radiating from upper-center interior depth
+    glow_r2 = ((u - 0.5) * 1.45) ** 2 + ((v - 0.54) * 1.05) ** 2
+    glow = np.exp(-glow_r2 * 4.2)
+    far_glow = np.exp(-(((u - 0.5) * 1.2) ** 2 + ((v - 0.44) * 1.1) ** 2) * 1.9)
+
+    # Base deep warm-charcoal room depth
+    rgb[:, :, 0] = 0.025 + far_glow * 0.22 + glow * 0.48
+    rgb[:, :, 1] = 0.020 + far_glow * 0.14 + glow * 0.30
+    rgb[:, :, 2] = 0.015 + far_glow * 0.06 + glow * 0.11
+
+    # Dark oak floorboards receding toward vanishing point (0.5, 0.48)
+    floor_mask = v < 0.30
+    denom = np.maximum(0.50 - v, 0.04)
+    persp_u = (u - 0.5) / denom
+    plank_seam = np.abs(np.sin(persp_u * np.pi * 2.8))
+    plank_dark = 0.62 + 0.38 * np.clip(plank_seam * 3.0, 0.0, 1.0)
+    floor_light = (0.04 + np.exp(-((u - 0.5) * 1.8) ** 2) * (0.20 + 0.35 * (v / 0.30))) * plank_dark
+    rgb[floor_mask, 0] = floor_light[floor_mask] * 1.05
+    rgb[floor_mask, 1] = floor_light[floor_mask] * 0.68
+    rgb[floor_mask, 2] = floor_light[floor_mask] * 0.36
+
+    # Dim stone wall edges framing left & right interior jambs (soft perspective falloff)
+    edge = np.minimum(u, 1.0 - u)
+    wall_mask = edge < 0.18
+    stone_wave = 0.72 + 0.28 * np.sin(v * 38.0 + np.floor(edge * 22.0) * 1.7) * np.cos(u * 60.0)
+    wall_fade = np.clip(1.0 - edge / 0.18, 0.0, 1.0) ** 1.3
+    rgb[wall_mask, 0] = rgb[wall_mask, 0] * (1.0 - wall_fade[wall_mask]) + 0.095 * stone_wave[wall_mask] * wall_fade[wall_mask]
+    rgb[wall_mask, 1] = rgb[wall_mask, 1] * (1.0 - wall_fade[wall_mask]) + 0.080 * stone_wave[wall_mask] * wall_fade[wall_mask]
+    rgb[wall_mask, 2] = rgb[wall_mask, 2] * (1.0 - wall_fade[wall_mask]) + 0.062 * stone_wave[wall_mask] * wall_fade[wall_mask]
+
+    # Subtle ceiling rafters near top of doorway opening
+    ceil_mask = v > 0.78
+    ceil_fade = np.clip((v - 0.78) / 0.22, 0.0, 1.0)
+    rgb[ceil_mask] *= (1.0 - 0.72 * ceil_fade[ceil_mask, None])
+
+    # Crisp vignette around doorframe edges for authentic recessed depth
+    vig = np.clip(1.0 - 0.75 * np.exp(-edge * 16.0), 0.22, 1.0)
+    rgb *= vig[:, :, None]
+    rgb = np.clip(rgb, 0.01, 0.92)
+
+    img = bpy.data.images.new(name + "_Img", width=w, height=h, alpha=False)
+    rgba = np.ones((h, w, 4), dtype=np.float32)
+    rgba[:, :, :3] = rgb
+    img.pixels.foreach_set(rgba.ravel())
+    img.colorspace_settings.name = "sRGB"
+    img.pack()
+
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = 0.96
+    bsdf.inputs["Specular IOR Level"].default_value = 0.05
+    bsdf.inputs["Emission Strength"].default_value = 0.85
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
+    return mat
+
+
 def make_solid_mat(name: str, color: tuple[float, float, float], rough=0.85, metallic=0.0, emission=None, em_strength=0.0) -> bpy.types.Material:
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
@@ -336,6 +414,7 @@ def main() -> None:
     mat_ridge = make_solid_mat("HQ_RoofRidge", (0.075, 0.082, 0.095), rough=0.88)
     mat_iron = make_solid_mat("HQ_WroughtIron", (0.048, 0.048, 0.046), rough=0.48, metallic=0.82)
     mat_seam = make_solid_mat("HQ_DoorSeam", (0.07, 0.048, 0.032), rough=0.95)
+    mat_vestibule = make_vestibule_mat("HQ_Vestibule")
     mat_glass_warm = make_solid_mat("HQ_WarmWindow", (0.28, 0.22, 0.14), rough=0.22, emission=(1.0, 0.72, 0.36), em_strength=0.95)
     mat_glass_dark = make_solid_mat("HQ_DarkWindow", (0.09, 0.11, 0.13), rough=0.25)
 
@@ -393,8 +472,26 @@ def main() -> None:
     parts.append(add_box("DoorFrameL", (0.22, 0.28, 2.42), (-0.96, -hd - 0.06, 1.38), mat_plinth, 1.6))
     parts.append(add_box("DoorFrameR", (0.22, 0.28, 2.42), (0.96, -hd - 0.06, 1.38), mat_plinth, 1.6))
     parts.append(add_box("DoorLintel", (2.30, 0.32, 0.24), (0, -hd - 0.08, 2.66), mat_timber, 1.8))
-    # Recessed dark interior alcove behind the double oak doors (visible when doors swing open!)
-    parts.append(add_box("DoorAlcoveBacking", (1.72, 0.04, 2.28), (0, -hd - 0.008, 1.38), mat_seam, 1.0))
+    # Fake-interior depth card behind the double oak doors (direct 0..1 UVs, warm lantern glow + floorboards)
+    vest_w, vest_h = 1.72, 2.28
+    vest_y = -hd - 0.008
+    vest_z0, vest_z1 = 1.38 - vest_h * 0.5, 1.38 + vest_h * 0.5
+    v_verts = [
+        (-vest_w * 0.5, vest_y, vest_z0),
+        (vest_w * 0.5, vest_y, vest_z0),
+        (vest_w * 0.5, vest_y, vest_z1),
+        (-vest_w * 0.5, vest_y, vest_z1),
+    ]
+    v_mesh = bpy.data.meshes.new("DoorAlcoveBacking")
+    v_mesh.from_pydata(v_verts, [], [(0, 1, 2, 3)])
+    v_mesh.update()
+    uv_layer = v_mesh.uv_layers.new(name="UVMap")
+    for li, uv in enumerate(((0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0))):
+        uv_layer.data[li].uv = uv
+    vest_obj = bpy.data.objects.new("DoorAlcoveBacking", v_mesh)
+    bpy.context.scene.collection.objects.link(vest_obj)
+    vest_obj.data.materials.append(mat_vestibule)
+    parts.append(vest_obj)
 
     # Build left & right oak door leaves as SEPARATE hinged objects for runtime proximity swing
     def join_as_hinged_leaf(name: str, leaf_parts: list[bpy.types.Object], pivot: tuple[float, float, float]) -> bpy.types.Object:

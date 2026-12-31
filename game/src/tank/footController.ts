@@ -820,8 +820,13 @@ export class FootController {
       kind: "bunker-slit",
       label: "Peer Inside OP-4 Observation Slit",
     }));
+    const door = this.activeFarmhouseDoor;
+    const nearHqThreshold = Math.hypot(this.pos.x - door.x, this.pos.z - door.z) < 2.6;
     for (const npc of this.people.npcs) {
-      consider(npc.spec.x, npc.spec.z, 4.2, () => ({ kind: "npc", label: `Talk to ${npc.spec.name}`, npc }));
+      // Tighten Pfc. Sam Callahan's reach so his prompt never pops up inside the HQ doorway threshold
+      const reach = npc.spec.id === "npc-farmhouse-guard" ? 2.5 : 4.2;
+      if (nearHqThreshold && npc.spec.id === "npc-farmhouse-guard") continue;
+      consider(npc.spec.x, npc.spec.z, reach, () => ({ kind: "npc", label: `Talk to ${npc.spec.name}`, npc }));
     }
 
     this.promptScore = bestScore;

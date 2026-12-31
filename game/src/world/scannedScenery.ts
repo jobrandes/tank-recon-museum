@@ -249,8 +249,8 @@ export async function loadScannedScenery(opts: {
     ),
     // 5. Concrete WWII Bunker ("OP-4")
     placeStaticGlb("/assets/models/bunker.glb", opts.bunkerPos, opts.bunkerPos.rotY, 1.0),
-    // 6. 1944 Normandy Stone Farmhouse Field HQ (Sprint 19.1 hinged double oak doors)
-    placeStaticGlb("/assets/models/farmhouse.glb?v=19.1", opts.farmhousePos, opts.farmhousePos.rotY, 1.04).then(
+    // 6. 1944 Normandy Stone Farmhouse Field HQ (Sprint 19.2 vestibule depth card & hinged doors)
+    placeStaticGlb("/assets/models/farmhouse.glb?v=19.2", opts.farmhousePos, opts.farmhousePos.rotY, 1.04).then(
       (model) => {
         const left = model.getObjectByName("HQDoorLeft") ?? null;
         const right = model.getObjectByName("HQDoorRight") ?? null;
