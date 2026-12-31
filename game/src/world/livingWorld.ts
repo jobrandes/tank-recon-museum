@@ -60,9 +60,9 @@ export class LivingWorld {
           o.receiveShadow = false;
         }
       });
-      // Nose in exported GLB points along -Z; rotate inner wrapper Math.PI so +Z is forward for lookAt()
+      // Nose/propeller in exported GLB points along +Z, matching lookAt(ahead)
       this.planeInner = new THREE.Group();
-      raw.rotation.y = Math.PI;
+      raw.rotation.y = 0;
       this.planeInner.add(raw);
 
       this.planeGroup = new THREE.Group();
@@ -146,8 +146,8 @@ export class LivingWorld {
       for (const spec of specs) {
         const wrapper = new THREE.Group();
         const mesh = base.clone(true);
-        // Long axis in GLB is X -> rotate inner by -PI/2 so +Z is forward
-        mesh.rotation.y = -Math.PI / 2;
+        // Front cab/mirrors in GLB sit at -X -> rotate +PI/2 so +Z is forward
+        mesh.rotation.y = Math.PI / 2;
         wrapper.add(mesh);
         this.group.add(wrapper);
 

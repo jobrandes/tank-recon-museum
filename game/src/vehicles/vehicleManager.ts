@@ -218,8 +218,8 @@ export class VehicleManager {
           o.receiveShadow = true;
         }
       });
-      // Exported heavy_truck.glb long axis is X -> rotate -PI/2 so +Z is forward
-      raw.rotation.y = -Math.PI / 2;
+      // Exported heavy_truck.glb front cab/mirrors sit at -X -> rotate +PI/2 so +Z is forward
+      raw.rotation.y = Math.PI / 2;
       const truck = this.vehicles.get("truck")!;
       truck.group.clear();
       truck.group.add(raw);
