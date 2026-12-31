@@ -1,0 +1,192 @@
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { attachWindSwayShader, type WindUniformRef } from "./foliageFactory";
+
+export interface InstancePlacement {
+  x: number;
+  y: number;
+  z: number;
+  scale: number;
+  rotY: number;
+  tint?: THREE.Color;
+}
+
+interface MeshPart {
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material;
+}
+
+function extractMeshParts(root: THREE.Object3D): MeshPart[] {
+  const parts: MeshPart[] = [];
+  root.updateMatrixWorld(true);
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh && obj.geometry) {
+      const geo = obj.geometry.clone();
+      geo.applyMatrix4(obj.matrixWorld);
+      const mat = Array.isArray(obj.material) ? obj.material[0].clone() : obj.material.clone();
+      parts.push({ geometry: geo, material: mat });
+    }
+  });
+  return parts;
+}
+
+/**
+ * Loads real scanned Poly Haven & WWII PBR `.glb` assets and builds GPU-instanced
+ * scenery + placed architectural landmarks, seamlessly replacing procedural fallbacks.
+ */
+export async function loadScannedScenery(opts: {
+  targetGroup: THREE.Group;
+  fallbackGroup: THREE.Group;
+  windUniform: WindUniformRef;
+  trees: InstancePlacement[];
+  shrubs: InstancePlacement[];
+  boulders: InstancePlacement[];
+  grass: InstancePlacement[];
+  bunkerPos: { x: number; y: number; z: number; rotY: number };
+  farmhousePos: { x: number; y: number; z: number; rotY: number };
+  depotPos: { x: number; y: number; z: number };
+  obsPos: { x: number; y: number; z: number };
+}): Promise<void> {
+  const loader = new GLTFLoader();
+  const dummy = new THREE.Object3D();
+
+  const buildInstancedFromGlb = async (
+    url: string,
+    placements: InstancePlacement[],
+    castShadow: boolean,
+    wind?: { amp: number; hStart: number; hSpan: number; onlyAlpha?: boolean },
+    alphaCutoff?: number
+  ) => {
+    const gltf = await loader.loadAsync(url);
+    const parts = extractMeshParts(gltf.scene);
+    for (const part of parts) {
+      const mat = part.material as THREE.MeshStandardMaterial;
+      if (alphaCutoff !== undefined && (mat.map || mat.alphaMap || mat.transparent)) {
+        mat.alphaTest = alphaCutoff;
+        mat.transparent = false;
+        mat.side = THREE.DoubleSide;
+      }
+      if (wind && mat instanceof THREE.MeshStandardMaterial) {
+        const isLeafLike = !wind.onlyAlpha || mat.alphaTest > 0 || mat.name.toLowerCase().includes("leav");
+        if (isLeafLike) {
+          attachWindSwayShader(mat, opts.windUniform, wind.amp, wind.hStart, wind.hSpan);
+        }
+      }
+
+      const inst = new THREE.InstancedMesh(part.geometry, mat, placements.length);
+      inst.castShadow = castShadow;
+      inst.receiveShadow = true;
+
+      placements.forEach((p, idx) => {
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, p.rotY, 0);
+        dummy.scale.setScalar(p.scale);
+        dummy.updateMatrix();
+        inst.setMatrixAt(idx, dummy.matrix);
+        if (p.tint) {
+          inst.setColorAt(idx, p.tint);
+        }
+      });
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      opts.targetGroup.add(inst);
+    }
+  };
+
+  const placeStaticGlb = async (
+    url: string,
+    pos: { x: number; y: number; z: number },
+    rotY: number,
+    scale = 1.0
+  ): Promise<THREE.Group> => {
+    const gltf = await loader.loadAsync(url);
+    const model = gltf.scene;
+    model.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
+    model.position.set(pos.x, pos.y, pos.z);
+    model.rotation.y = rotY;
+    model.scale.setScalar(scale);
+    opts.targetGroup.add(model);
+    return model;
+  };
+
+  await Promise.all([
+    // 1. Photorealistic scanned trees (Poly Haven island_tree_02)
+    buildInstancedFromGlb(
+      "/assets/models/scanned_tree.glb",
+      opts.trees,
+      true,
+      { amp: 0.18, hStart: 2.2, hSpan: 5.0, onlyAlpha: true },
+      0.38
+    ),
+    // 2. Photorealistic scanned hedgerow shrubs (Poly Haven shrub_01)
+    buildInstancedFromGlb(
+      "/assets/models/scanned_shrub.glb",
+      opts.shrubs,
+      true,
+      { amp: 0.07, hStart: 0.1, hSpan: 1.4 },
+      0.35
+    ),
+    // 3. Photorealistic scanned boulders (Poly Haven boulder_01)
+    buildInstancedFromGlb("/assets/models/scanned_boulder.glb", opts.boulders, true),
+    // 4. Photorealistic scanned alpha-masked grass clusters (Poly Haven grass_medium_01, 290 tris!)
+    buildInstancedFromGlb(
+      "/assets/models/scanned_grass.glb",
+      opts.grass,
+      false,
+      { amp: 0.13, hStart: 0.0, hSpan: 0.7 },
+      0.35
+    ),
+    // 5. Concrete WWII Bunker ("OP-4")
+    placeStaticGlb("/assets/models/bunker.glb", opts.bunkerPos, opts.bunkerPos.rotY, 1.0),
+    // 6. 1944 European Stone Farmhouse
+    placeStaticGlb("/assets/models/farmhouse.glb", opts.farmhousePos, opts.farmhousePos.rotY, 1.08),
+    // 7. Scanned military crates + sandbag barricades at Supply Depot & Observation Post
+    (async () => {
+      const crateGltf = await loader.loadAsync("/assets/models/scanned_crate.glb");
+      const crateSpots: Array<[number, number, number, number]> = [
+        [opts.depotPos.x - 4.0, opts.depotPos.y, opts.depotPos.z - 2.4, 0.3],
+        [opts.depotPos.x - 2.4, opts.depotPos.y, opts.depotPos.z - 2.7, -0.2],
+        [opts.depotPos.x - 3.3, opts.depotPos.y + 0.62, opts.depotPos.z - 2.5, 0.1],
+      ];
+      for (const [cx, cy, cz, ry] of crateSpots) {
+        const c = crateGltf.scene.clone(true);
+        c.traverse((o) => {
+          if (o instanceof THREE.Mesh) {
+            o.castShadow = true;
+            o.receiveShadow = true;
+          }
+        });
+        c.position.set(cx, cy, cz);
+        c.rotation.y = ry;
+        opts.targetGroup.add(c);
+      }
+
+      const sbGltf = await loader.loadAsync("/assets/models/sandbag.glb");
+      const sbSpots: Array<[number, number, number, number]> = [
+        [opts.obsPos.x - 2.1, opts.obsPos.y, opts.obsPos.z + 4.4, 0.18],
+        [opts.obsPos.x + 2.1, opts.obsPos.y, opts.obsPos.z + 4.4, -0.18],
+        [opts.depotPos.x + 3.8, opts.depotPos.y, opts.depotPos.z + 2.6, 0.85],
+      ];
+      for (const [sx, sy, sz, ry] of sbSpots) {
+        const sb = sbGltf.scene.clone(true);
+        sb.traverse((o) => {
+          if (o instanceof THREE.Mesh) {
+            o.castShadow = true;
+            o.receiveShadow = true;
+          }
+        });
+        sb.position.set(sx, sy, sz);
+        sb.rotation.y = ry;
+        opts.targetGroup.add(sb);
+      }
+    })(),
+  ]);
+
+  // Hide and dispose procedural fallback meshes once real scanned GLBs are live!
+  opts.fallbackGroup.visible = false;
+}

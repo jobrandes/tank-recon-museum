@@ -8,6 +8,7 @@ import {
   type WindUniformRef,
 } from "./foliageFactory";
 import { buildObservationBunker, buildStoneFarmhouse } from "./landmarks";
+import { loadScannedScenery, type InstancePlacement } from "./scannedScenery";
 
 export interface CircleCollider {
   x: number;
@@ -167,16 +168,24 @@ export class OpenWorld {
 
   private waterMesh: THREE.Mesh;
   private windUniform: WindUniformRef = { uTime: { value: 0 } };
+  private fallbackSceneryGroup = new THREE.Group();
+  private scannedSceneryGroup = new THREE.Group();
+  private treePlacements: InstancePlacement[] = [];
+  private shrubPlacements: InstancePlacement[] = [];
+  private boulderPlacements: InstancePlacement[] = [];
+  private grassPlacements: InstancePlacement[] = [];
 
   constructor() {
     this.group.name = "OpenWorldTerrain";
 
+    this.group.add(this.fallbackSceneryGroup, this.scannedSceneryGroup);
     this.buildTerrain();
     this.waterMesh = this.buildStreamWater();
     this.buildBridge();
     this.buildEnvironmentInstances();
     this.buildDiscoveryDepots();
     this.buildMarkers();
+    this.upgradeWithScannedAssets();
   }
 
   private buildTerrain(): void {
@@ -251,26 +260,35 @@ export class OpenWorld {
     geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
 
-    // Reuse Poly Haven gravel/dirt micro-detail maps lightly blended with vertex colors
+    // Blend Poly Haven aerial_grass_rock PBR maps (diffuse + roughness + normal) with vertex splatting!
     const texLoader = new THREE.TextureLoader();
     const loadMap = (url: string, isColor: boolean) => {
       const t = texLoader.load(url);
       t.wrapS = THREE.RepeatWrapping;
       t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(38, 38);
+      t.repeat.set(48, 48);
+      t.anisotropy = 4;
       if (isColor) t.colorSpace = THREE.SRGBColorSpace;
       return t;
     };
 
-    const rough = loadMap("/assets/textures/gravel_dirt/rough.jpg", false);
-    const normal = loadMap("/assets/textures/gravel_dirt/nor_gl.jpg", false);
+    const diff = loadMap("/assets/textures/meadow/diff.jpg", true);
+    const rough = loadMap("/assets/textures/meadow/rough.jpg", false);
+    const normal = loadMap("/assets/textures/meadow/nor_gl.jpg", false);
+
+    // Brighten vertex colors slightly so multiplying by real meadow diffuse map hits natural exposure
+    for (let i = 0; i < colors.length; i++) {
+      colors[i] = Math.min(1.0, colors[i] * 1.48);
+    }
+    (geo.attributes.color as THREE.BufferAttribute).needsUpdate = true;
 
     const mat = new THREE.MeshStandardMaterial({
+      map: diff,
       vertexColors: true,
       roughnessMap: rough,
       normalMap: normal,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughness: 0.95,
+      normalScale: new THREE.Vector2(1.12, 1.12),
+      roughness: 0.94,
       metalness: 0.02,
     });
 
@@ -420,8 +438,8 @@ export class OpenWorld {
       return t;
     };
 
-    // 1. Realistic Multi-Branching Bark + Leaf Alpha-Card Trees (NO cones!)
-    const maxTrees = 185;
+    // 1. Trees (110 placements for 60 FPS with 31k-tri scanned Poly Haven trees!)
+    const maxTrees = 110;
     const treePositions: Array<{ x: number; y: number; z: number; s: number; rot: number }> = [];
     let guard = 0;
     while (treePositions.length < maxTrees && guard < 2600) {
@@ -478,6 +496,14 @@ export class OpenWorld {
         color.setHSL(0.24 + (rng() - 0.5) * 0.05, 0.16 + rng() * 0.12, 0.72 + rng() * 0.24);
       }
       canopies.setColorAt(i, color);
+      this.treePlacements.push({
+        x: t.x,
+        y: t.y - 0.12,
+        z: t.z,
+        scale: t.s * 1.15,
+        rotY: t.rot,
+        tint: color.clone(),
+      });
 
       if (Math.hypot(t.x, t.z) < PLAY_RADIUS) {
         this.colliders.push({ x: t.x, z: t.z, radius: 0.95 * t.s, kind: "tree" });
@@ -486,7 +512,7 @@ export class OpenWorld {
     trunks.instanceMatrix.needsUpdate = true;
     canopies.instanceMatrix.needsUpdate = true;
     if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
-    this.group.add(trunks, canopies);
+    this.fallbackSceneryGroup.add(trunks, canopies);
 
     // 2. Normandy Hedgerow & Scrub Bushes
     const bushGeo = new THREE.IcosahedronGeometry(1.05, 1);
@@ -524,12 +550,20 @@ export class OpenWorld {
       bushes.setMatrixAt(bi, dummy.matrix);
       color.setHSL(0.22 + (rng() - 0.5) * 0.05, 0.24 + rng() * 0.1, 0.66 + rng() * 0.2);
       bushes.setColorAt(bi, color);
+      this.shrubPlacements.push({
+        x,
+        y: getTerrainHeight(x, z) - 0.08,
+        z,
+        scale: s * 1.1,
+        rotY: dummy.rotation.y,
+        tint: color.clone(),
+      });
       bi++;
     }
     bushes.count = bi;
     bushes.instanceMatrix.needsUpdate = true;
     if (bushes.instanceColor) bushes.instanceColor.needsUpdate = true;
-    this.group.add(bushes);
+    this.fallbackSceneryGroup.add(bushes);
 
     // 3. Jagged Textured Limestone/Granite Boulders (NO smooth white shapes!)
     const rockGeo = buildJaggedBoulderGeometry();
@@ -561,6 +595,13 @@ export class OpenWorld {
       dummy.scale.set(s * (0.95 + rng() * 0.35), s * (0.65 + rng() * 0.35), s * (0.9 + rng() * 0.3));
       dummy.updateMatrix();
       rocks.setMatrixAt(ri, dummy.matrix);
+      this.boulderPlacements.push({
+        x,
+        y: getTerrainHeight(x, z) - 0.06,
+        z,
+        scale: s * 0.95,
+        rotY: dummy.rotation.y,
+      });
       if (s > 1.0 && Math.hypot(x, z) < PLAY_RADIUS) {
         this.colliders.push({ x, z, radius: s * 0.95, kind: "rock" });
       }
@@ -568,7 +609,7 @@ export class OpenWorld {
     }
     rocks.count = ri;
     rocks.instanceMatrix.needsUpdate = true;
-    this.group.add(rocks);
+    this.fallbackSceneryGroup.add(rocks);
 
     // 4. Instanced Meadow Grass Tufts with GPU Wind Sway
     const bladeGeo = new THREE.PlaneGeometry(0.32, 0.78, 1, 2);
@@ -591,6 +632,8 @@ export class OpenWorld {
       const z = Math.sin(angle) * dist;
       if (getRoadFactor(x, z) > 0.55 || isOnBridge(x, z) || getMudPitFactor(x, z) > 0.4) continue;
       if (Math.abs(x - getStreamCenterX(z)) < 6) continue;
+      // Clear grass stalks directly in front of the OP-4 bunker observation slit for a crisp binocular view!
+      if (x > 9 && x < 23 && z > -104 && z < -82) continue;
       dummy.position.set(x, getTerrainHeight(x, z) - 0.04, z);
       dummy.rotation.set((rng() - 0.5) * 0.2, rng() * Math.PI, (rng() - 0.5) * 0.15);
       const s = 0.65 + rng() * 0.95;
@@ -599,12 +642,20 @@ export class OpenWorld {
       grass.setMatrixAt(gi, dummy.matrix);
       color.setHSL(0.21 + (rng() - 0.5) * 0.04, 0.26 + rng() * 0.1, 0.3 + rng() * 0.13);
       grass.setColorAt(gi, color);
+      this.grassPlacements.push({
+        x,
+        y: getTerrainHeight(x, z) - 0.03,
+        z,
+        scale: s * 1.15,
+        rotY: dummy.rotation.y,
+        tint: new THREE.Color().setHSL(0.22 + (rng() - 0.5) * 0.04, 0.14, 0.78 + rng() * 0.2),
+      });
       gi++;
     }
     grass.count = gi;
     grass.instanceMatrix.needsUpdate = true;
     if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
-    this.group.add(grass);
+    this.fallbackSceneryGroup.add(grass);
 
     // 5. Wooden Perimeter Fence Posts + Cross Rails
     const postGeo = new THREE.BoxGeometry(0.24, 1.5, 0.24);
@@ -674,13 +725,13 @@ export class OpenWorld {
       bag.castShadow = true;
       obs.add(bag);
     }
-    this.group.add(obs);
+    this.fallbackSceneryGroup.add(obs);
 
     // WWII Concrete Observation Bunker ("OP-4") at (16, -104) behind the Observation Post marker
-    this.group.add(buildObservationBunker(16, -104, getTerrainHeight(16, -104), this.colliders));
+    this.fallbackSceneryGroup.add(buildObservationBunker(16, -104, getTerrainHeight(16, -104), this.colliders));
 
     // 1944 Normandy Stone Farmhouse & Barn at (-14, -76)
-    this.group.add(buildStoneFarmhouse(-14, -76, getTerrainHeight(-14, -76), this.colliders));
+    this.fallbackSceneryGroup.add(buildStoneFarmhouse(-14, -76, getTerrainHeight(-14, -76), this.colliders));
 
     // Ridge Overlook wooden sign post (-88, -74)
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2.8, 0.26), crateMat);
@@ -833,6 +884,24 @@ export class OpenWorld {
         diamondMesh,
       });
     }
+  }
+
+  private upgradeWithScannedAssets(): void {
+    loadScannedScenery({
+      targetGroup: this.scannedSceneryGroup,
+      fallbackGroup: this.fallbackSceneryGroup,
+      windUniform: this.windUniform,
+      trees: this.treePlacements,
+      shrubs: this.shrubPlacements,
+      boulders: this.boulderPlacements,
+      grass: this.grassPlacements,
+      bunkerPos: { x: 16, y: getTerrainHeight(16, -104) - 0.15, z: -104, rotY: 0.25 },
+      farmhousePos: { x: -14, y: getTerrainHeight(-14, -76) - 0.15, z: -76, rotY: -0.32 },
+      depotPos: { x: 48, y: getTerrainHeight(48, -32), z: -32 },
+      obsPos: { x: 16, y: getTerrainHeight(16, -98), z: -98 },
+    }).catch((err) => {
+      console.warn("Using procedural scenery fallback:", err);
+    });
   }
 
   markDiscovered(id: string): void {

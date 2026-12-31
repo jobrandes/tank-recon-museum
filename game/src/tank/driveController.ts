@@ -69,14 +69,17 @@ export class DriveController {
     dt: number,
     keys: Set<string>,
     camera: THREE.PerspectiveCamera,
-    controls: OrbitControls
+    controls: OrbitControls,
+    stick?: { x: number; y: number }
   ): void {
-    const fwdInput =
+    const keyFwd =
       (keys.has("w") || keys.has("arrowup") ? 1 : 0) -
       (keys.has("s") || keys.has("arrowdown") ? 1 : 0);
-    const turnInput =
+    const keyTurn =
       (keys.has("a") || keys.has("arrowleft") ? 1 : 0) -
       (keys.has("d") || keys.has("arrowright") ? 1 : 0);
+    const fwdInput = Math.abs(stick?.y ?? 0) > 0.12 ? (stick?.y ?? 0) : keyFwd;
+    const turnInput = Math.abs(stick?.x ?? 0) > 0.12 ? -(stick?.x ?? 0) : keyTurn;
 
     this.surface = getSurfaceKind(this.pos.x, this.pos.z);
 

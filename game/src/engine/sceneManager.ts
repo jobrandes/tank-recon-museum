@@ -4,6 +4,7 @@ import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader.js";
 import { buildProvingGroundProps } from "./provingGround";
 
 export type LightingPreset = "overcast" | "golden" | "hangar";
+export type GraphicsQuality = "low" | "medium" | "high";
 
 interface CameraGoal {
   position: THREE.Vector3;
@@ -181,13 +182,39 @@ export class SceneManager {
     this.scene.add(this.museumGroup);
   }
 
+  /** Adjust rendering quality dynamically from Settings. */
+  applyQuality(quality: GraphicsQuality): void {
+    const dpr = window.devicePixelRatio || 1;
+    if (quality === "low") {
+      this.renderer.setPixelRatio(Math.min(dpr, 1.0));
+      this.renderer.shadowMap.enabled = false;
+      this.sunLight.castShadow = false;
+    } else if (quality === "medium") {
+      this.renderer.setPixelRatio(Math.min(dpr, 1.35));
+      this.renderer.shadowMap.enabled = true;
+      this.sunLight.castShadow = true;
+      this.sunLight.shadow.mapSize.set(1024, 1024);
+      this.sunLight.shadow.map?.dispose();
+      this.sunLight.shadow.map = null;
+    } else {
+      this.renderer.setPixelRatio(Math.min(dpr, 2.0));
+      this.renderer.shadowMap.enabled = true;
+      this.sunLight.castShadow = true;
+      this.sunLight.shadow.mapSize.set(2048, 2048);
+      this.sunLight.shadow.map?.dispose();
+      this.sunLight.shadow.map = null;
+    }
+    this.renderer.shadowMap.needsUpdate = true;
+    this.handleResize();
+  }
+
   async loadHDRI(url: string): Promise<void> {
     const loader = new RGBELoader();
     const hdr = await loader.loadAsync(url);
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     this.hdriEnv = this.pmrem.fromEquirectangular(hdr).texture;
     hdr.dispose();
-    this.applyPreset("overcast");
+    this.applyPreset("golden");
   }
 
   applyPreset(preset: LightingPreset): void {
@@ -197,32 +224,32 @@ export class SceneManager {
       this.scene.background = this.hdriEnv ?? new THREE.Color("#4d534a");
       this.scene.backgroundBlurriness = 0.28;
       this.scene.backgroundIntensity = 0.85;
-      this.scene.fog = new THREE.FogExp2("#6f7868", 0.0048);
+      this.scene.fog = new THREE.FogExp2("#7b8473", 0.0052);
       this.sunLight.color.set("#f6f2e8");
-      this.sunLight.intensity = 1.85;
+      this.sunLight.intensity = 2.0;
       this.sunOffset.set(16, 22, 14);
       this.sunLight.position.copy(this.sunOffset);
       this.hemiLight.color.set("#e2ebf2");
       this.hemiLight.groundColor.set("#6b5c49");
-      this.hemiLight.intensity = 0.9;
+      this.hemiLight.intensity = 0.92;
       this.fillLight.color.set("#b9cbe0");
-      this.fillLight.intensity = 0.6;
-      this.renderer.toneMappingExposure = 1.0;
+      this.fillLight.intensity = 0.65;
+      this.renderer.toneMappingExposure = 1.02;
     } else if (preset === "golden") {
       this.scene.environment = this.hdriEnv;
-      this.scene.environmentIntensity = 0.72;
-      this.scene.background = new THREE.Color("#5a4a38");
-      this.scene.fog = new THREE.FogExp2("#6b5239", 0.0052);
-      this.sunLight.color.set("#ffcf8f");
-      this.sunLight.intensity = 3.2;
-      this.sunOffset.set(22, 9.5, 12);
+      this.scene.environmentIntensity = 0.8;
+      this.scene.background = new THREE.Color("#6b543b");
+      this.scene.fog = new THREE.FogExp2("#8a6642", 0.0058);
+      this.sunLight.color.set("#ffbe73");
+      this.sunLight.intensity = 3.8;
+      this.sunOffset.set(26, 7.8, 12);
       this.sunLight.position.copy(this.sunOffset);
-      this.hemiLight.color.set("#f7c89b");
-      this.hemiLight.groundColor.set("#3f3428");
-      this.hemiLight.intensity = 0.65;
-      this.fillLight.color.set("#7fa2cc");
-      this.fillLight.intensity = 0.85;
-      this.renderer.toneMappingExposure = 1.06;
+      this.hemiLight.color.set("#ffd19c");
+      this.hemiLight.groundColor.set("#3a2f22");
+      this.hemiLight.intensity = 0.72;
+      this.fillLight.color.set("#779bc4");
+      this.fillLight.intensity = 0.9;
+      this.renderer.toneMappingExposure = 1.1;
     } else {
       // Museum Hangar
       this.scene.environment = this.hdriEnv;

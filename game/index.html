@@ -2,8 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Historical Armor Recon Museum — M4A3E8 Sherman</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>1944: RECON — Normandy Open-World Exploration</title>
   </head>
   <body>
     <div id="app">
@@ -14,37 +14,61 @@
       <div id="loading-overlay">
         <div class="loader-card">
           <div class="loader-spinner"></div>
-          <p class="loader-eyebrow">FIELD RECON MUSEUM</p>
-          <h1 id="loading-title">Loading M4A3E8 Sherman…</h1>
-          <p id="loading-status">Preparing HDRI lighting &amp; proving ground</p>
+          <p class="loader-eyebrow">NORMANDY &bull; JUNE 1944</p>
+          <h1 id="loading-title">1944: RECON</h1>
+          <p id="loading-status">Preparing Golden Hour countryside…</p>
         </div>
       </div>
 
-      <!-- Top Header -->
-      <header class="hud-top">
+      <!-- Cinematic Full-Screen Title Screen (floats directly over live orbiting 3D world) -->
+      <section id="title-screen" class="title-screen hidden" aria-label="Game Title Screen">
+        <div class="title-vignette"></div>
+        <div class="title-content">
+          <span class="title-eyebrow">JUNE 1944 &bull; NORMANDY SECTOR</span>
+          <h1 class="game-logo">1944: RECON</h1>
+          <p class="game-subtitle">Normandy Open-World Historical Exploration</p>
+          <div class="title-actions">
+            <button id="btn-title-play" class="title-play-btn">PLAY</button>
+            <div class="title-secondary-row">
+              <button id="btn-title-journal" class="title-sec-btn">FIELD JOURNAL</button>
+              <button id="btn-title-settings" class="title-sec-btn">SETTINGS</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Clean Minimal Corner Controls (Active in-game on foot & while driving) -->
+      <div id="hud-corner" class="hud-corner hidden">
+        <button id="btn-hud-journal" class="corner-btn" title="Field Journal">
+          <span>Journal</span>
+          <span id="hud-journal-count" class="count-pill">0/9</span>
+        </button>
+        <button id="btn-hud-settings" class="corner-btn icon" title="Settings &amp; Pause" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="17" x2="20" y2="17"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Optional Museum Turntable Header (only shown if user enters Museum Inspect from Settings menu) -->
+      <header id="museum-header" class="hud-top hidden">
         <div class="title-badge">
-          <span class="eyebrow">WWII (1944–1945) &bull; UNITED STATES</span>
+          <span class="eyebrow">ARMOR ARCHIVE &bull; M4A3E8</span>
           <h1 id="tank-name">M4A3E8 Sherman “Easy Eight”</h1>
         </div>
-
-        <div class="mode-bar" role="navigation" aria-label="Game modes">
-          <button id="btn-explore-mode" class="mode-btn active">Free Explore</button>
-          <button id="btn-drive-mode" class="mode-btn drive">Drive &amp; Explore</button>
-          <button id="btn-play-mission" class="mode-btn primary">Recon Mission</button>
+        <div class="mode-bar" role="navigation" aria-label="Archive views">
+          <button id="btn-back-to-world" class="mode-btn primary">← Return to World</button>
+          <button id="btn-play-mission" class="mode-btn">Recon Quiz</button>
           <button id="btn-field-manual" class="mode-btn">
-            Field Manual <span id="manual-count" class="count-pill">0/6</span>
+            Field Journal <span id="manual-count" class="count-pill">0/9</span>
           </button>
-        </div>
-
-        <div class="lighting-bar" role="group" aria-label="Lighting presets">
-          <button class="pill-btn active" data-preset="overcast">Overcast</button>
-          <button class="pill-btn" data-preset="golden">Golden Hour</button>
-          <button class="pill-btn" data-preset="hangar">Hangar</button>
         </div>
       </header>
 
-      <!-- Left Specs Panel (Explore Mode) -->
-      <aside id="specs-card" class="specs-card">
+      <!-- Left Specs Panel (Archive Inspect Mode) -->
+      <aside id="specs-card" class="specs-card hidden">
         <div class="card-header">
           <span class="card-kicker">VEHICLE PROFILE</span>
           <button id="toggle-specs" class="icon-btn" title="Collapse specs">−</button>
@@ -66,7 +90,7 @@
         </div>
       </aside>
 
-      <!-- Mission HUD Card (Active during Recon Mission) -->
+      <!-- Mission HUD Card (Active during Recon Quiz) -->
       <aside id="mission-card" class="mission-card hidden" aria-live="polite">
         <div class="mission-top">
           <span id="mission-code" class="card-kicker">RECON-01</span>
@@ -103,21 +127,84 @@
         <button id="detail-reset-cam" class="action-btn">Back to Full View (R)</button>
       </aside>
 
-      <!-- Field Manual Drawer Modal -->
-      <div id="manual-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Field Manual">
+      <!-- Settings & Pause Modal -->
+      <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Settings">
+        <div class="modal-card settings-card">
+          <div class="modal-header">
+            <div>
+              <span class="eyebrow">GAME OPTIONS</span>
+              <h2>Settings</h2>
+            </div>
+            <button id="close-settings" class="icon-btn large" title="Close Settings">✕</button>
+          </div>
+
+          <div class="settings-list">
+            <div class="setting-row">
+              <div class="setting-label">
+                <strong>Audio Volume</strong>
+                <span id="volume-val">80%</span>
+              </div>
+              <input id="setting-volume" type="range" min="0" max="100" value="80" step="1" />
+            </div>
+
+            <div class="setting-row inline">
+              <div class="setting-label">
+                <strong>Graphics Quality</strong>
+                <span>Shadows &amp; render sharpness</span>
+              </div>
+              <div class="segmented" role="group" aria-label="Graphics Quality">
+                <button class="seg-btn" data-quality="low">Low</button>
+                <button class="seg-btn" data-quality="medium">Med</button>
+                <button class="seg-btn active" data-quality="high">High</button>
+              </div>
+            </div>
+
+            <div class="setting-row inline">
+              <div class="setting-label">
+                <strong>Lighting</strong>
+                <span>Time of day atmosphere</span>
+              </div>
+              <div class="segmented" role="group" aria-label="Lighting preset">
+                <button class="seg-btn active" data-preset="golden">Golden</button>
+                <button class="seg-btn" data-preset="overcast">Overcast</button>
+                <button class="seg-btn" data-preset="hangar">Hangar</button>
+              </div>
+            </div>
+
+            <div class="setting-row inline">
+              <div class="setting-label">
+                <strong>Touch UI</strong>
+                <span>Virtual thumbstick &amp; hide keycaps</span>
+              </div>
+              <button id="setting-touch-toggle" class="toggle-switch" role="switch" aria-checked="false">
+                <span class="toggle-thumb"></span>
+              </button>
+            </div>
+          </div>
+
+          <div id="settings-ingame-actions" class="settings-footer hidden">
+            <button id="btn-settings-resume" class="action-btn">Resume Game</button>
+            <button id="btn-settings-inspect" class="ghost-btn">Sherman Archive</button>
+            <button id="btn-settings-title" class="ghost-btn">Title Screen</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Field Journal Modal -->
+      <div id="manual-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Field Journal">
         <div class="modal-card manual-card">
           <div class="modal-header">
             <div>
-              <span class="eyebrow">FIELD RECON ARCHIVE</span>
-              <h2>M4A3E8 Sherman Field Manual</h2>
+              <span class="eyebrow">NORMANDY RECON ARCHIVE</span>
+              <h2>Field Journal</h2>
             </div>
-            <button id="close-manual" class="icon-btn large" title="Close Field Manual">✕</button>
+            <button id="close-manual" class="icon-btn large" title="Close Field Journal">✕</button>
           </div>
           <div class="manual-status-row">
-            <span id="manual-summary-text">0 of 6 entries discovered</span>
+            <span id="manual-summary-text">0 of 9 entries discovered</span>
             <div class="manual-header-actions">
               <button id="manual-badge-chip" class="badge-chip hidden">★ Sherman Recon Specialist</button>
-              <button id="manual-unlock-all" class="ghost-btn">Unlock All (Explore)</button>
+              <button id="manual-unlock-all" class="ghost-btn">Unlock All</button>
             </div>
           </div>
           <div id="manual-grid" class="manual-grid"></div>
@@ -137,43 +224,154 @@
           </div>
           <span class="eyebrow">MISSION ACCOMPLISHED</span>
           <h2>Sherman Recon Specialist</h2>
-          <p id="badge-summary" class="badge-copy">You completed every recon challenge and unlocked the full M4A3E8 Field Manual.</p>
+          <p id="badge-summary" class="badge-copy">You completed every recon challenge and unlocked the full M4A3E8 Field Journal.</p>
           <div class="badge-stats">
             <div><span>Final Score</span><strong id="badge-final-score">0</strong></div>
-            <div><span>Manual Entries</span><strong id="badge-entries">6 / 6</strong></div>
+            <div><span>Entries</span><strong id="badge-entries">9 / 9</strong></div>
             <div><span>Accuracy</span><strong id="badge-accuracy">100%</strong></div>
           </div>
           <div class="badge-actions">
-            <button id="badge-open-manual" class="action-btn">Open Field Manual</button>
+            <button id="badge-open-manual" class="action-btn">Open Field Journal</button>
             <button id="badge-play-again" class="ghost-btn">Play Again</button>
           </div>
         </div>
       </div>
 
-      <!-- Drive Mode HUD (Speedometer + Camera + Discoveries + Minimap) -->
-      <div id="drive-hud" class="drive-hud hidden">
-        <div class="drive-telemetry">
-          <div class="speed-readout">
-            <strong id="drive-speed">0</strong>
-            <span>km/h</span>
-          </div>
-          <div class="drive-meta">
-            <span id="drive-surface" class="surface-chip">Meadow</span>
-            <span class="discovery-chip">Landmarks: <strong id="drive-discoveries">0/7</strong></span>
-          </div>
-          <div class="drive-buttons">
-            <button id="drive-cam-btn" class="ghost-btn">Cam: Chase <kbd>C</kbd></button>
-            <button id="drive-engine-btn" class="ghost-btn">Engine Audio</button>
-            <button id="drive-respawn-btn" class="ghost-btn">Reset <kbd>R</kbd></button>
-          </div>
-          <p class="drive-hint"><kbd>W</kbd><kbd>S</kbd> Drive &bull; <kbd>A</kbd><kbd>D</kbd> Steer &bull; <kbd>C</kbd> Camera</p>
+      <!-- Top-Center Minimal Compass Bar -->
+      <div id="compass-bar" class="compass-bar hidden" aria-hidden="true">
+        <div class="compass-track" id="compass-track"></div>
+        <div class="compass-caret"></div>
+      </div>
+
+      <!-- Camera shutter flash overlay (OP-4 Binocular Snapshot) -->
+      <div id="shutter-flash" class="shutter-flash hidden"></div>
+
+      <!-- OP-4 Binocular / Rangefinder Overlay -->
+      <div id="bino-overlay" class="bino-overlay hidden" aria-label="OP-4 Binocular Rangefinder">
+        <div class="bino-mask">
+          <svg viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid slice" class="bino-reticle">
+            <circle cx="340" cy="250" r="195" fill="none" stroke="rgba(216,180,108,0.55)" stroke-width="2.5"/>
+            <circle cx="660" cy="250" r="195" fill="none" stroke="rgba(216,180,108,0.55)" stroke-width="2.5"/>
+            <line x1="200" y1="250" x2="800" y2="250" stroke="rgba(216,180,108,0.65)" stroke-width="1.5"/>
+            <line x1="500" y1="150" x2="500" y2="350" stroke="rgba(216,180,108,0.65)" stroke-width="1.5"/>
+            <circle cx="500" cy="250" r="4" fill="#d8b46c"/>
+            <text x="500" y="78" text-anchor="middle" fill="#f1d38d" font-size="18" font-family="monospace" letter-spacing="3">OP-4 RANGEFINDER • 6×30</text>
+          </svg>
+          <div id="bino-targets-layer"></div>
         </div>
-        <div class="minimap-wrap">
-          <canvas id="minimap-canvas" width="176" height="176"></canvas>
+        <div class="bino-hud">
+          <span class="bino-chip">Spotted: <strong id="bino-spotted-count">0/4</strong></span>
+          <button id="bino-snap-btn" class="action-btn compact-gold">Snap Photo &amp; Pin to Map</button>
+          <button id="bino-exit-btn" class="action-btn compact">Exit Binoculars</button>
         </div>
       </div>
 
-      <!-- Discovery Toast Card -->
+      <!-- Interactive Zoomable 1944 Aerial Recon Map Modal -->
+      <div id="map-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Aerial Recon Map">
+        <div class="modal-card map-card">
+          <div class="modal-header">
+            <div>
+              <span class="eyebrow">FARMHOUSE FIELD HQ • 1:25,000 SURVEY</span>
+              <h2>Interactive 1944 Aerial Recon Map</h2>
+            </div>
+            <button id="close-map" class="icon-btn large">✕</button>
+          </div>
+          <div class="map-viewport" id="map-viewport">
+            <div class="map-stage" id="map-stage">
+              <svg viewBox="0 0 640 420" class="survey-svg">
+                <rect width="640" height="420" fill="#dfd1b2"/>
+                <g stroke="rgba(80,68,48,0.22)" stroke-width="1">
+                  <path d="M80 0V420M160 0V420M240 0V420M320 0V420M400 0V420M480 0V420M560 0V420M0 70H640M0 140H640M0 210H640M0 280H640M0 350H640"/>
+                </g>
+                <g fill="none" stroke="rgba(116,92,58,0.45)" stroke-width="1.6">
+                  <ellipse cx="145" cy="128" rx="95" ry="62" transform="rotate(-12 145 128)"/>
+                  <ellipse cx="145" cy="128" rx="64" ry="42" transform="rotate(-12 145 128)"/>
+                  <ellipse cx="145" cy="128" rx="32" ry="20" transform="rotate(-12 145 128)"/>
+                </g>
+                <path d="M475 0 C455 110 505 240 468 420" fill="none" stroke="#4c7f8c" stroke-width="16"/>
+                <ellipse cx="320" cy="212" rx="170" ry="128" fill="none" stroke="#8a6843" stroke-width="10"/>
+                <path id="survey-route-line" d="M292 110 L356 76 L478 228 L315 322 L145 128" fill="none" stroke="#b33c2e" stroke-width="3.5" stroke-dasharray="9 6" opacity="0.8"/>
+              </svg>
+              <button class="map-pin" style="left:45%;top:26%" data-map-note="Farmhouse Field HQ: Command table, Morse radio set, and daily bridge dispatch board.">HQ</button>
+              <button class="map-pin" style="left:56%;top:18%" data-map-note="OP-4 Concrete Bunker: Clear elevated view covering the East Timber Bridge and valley road.">OP-4</button>
+              <button class="map-pin" style="left:75%;top:54%" data-map-note="East Timber Bridge: Rated for 40 tonnes — cleared safe for the 33.6-tonne M4A3E8 Sherman.">BRIDGE</button>
+              <button class="map-pin" style="left:23%;top:31%" data-map-note="NW Ridge Overlook: Highest point on the proving ground. Climbable in low gear!">RIDGE</button>
+              <button class="map-pin" style="left:33%;top:72%" data-map-note="HVSS Mud Test Pit: Deep soft clay bowl designed to test 23-inch wide tracks.">MUD</button>
+              <div id="map-photo-pins"></div>
+            </div>
+          </div>
+          <div class="map-controls">
+            <label>Zoom <input id="map-zoom" type="range" min="1" max="2.4" step="0.05" value="1"/></label>
+            <p id="map-note" class="map-note">Tap any survey pin above to read field notes, or drag the zoom slider.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive WWII Field Radio Tuning Modal -->
+      <div id="radio-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="WWII Field Radio">
+        <div class="modal-card radio-card">
+          <div class="modal-header">
+            <div>
+              <span class="eyebrow">SIGNALS BENCH • SCR-300 / BC-1000</span>
+              <h2>WWII Field Radio Transceiver</h2>
+            </div>
+            <button id="close-radio" class="icon-btn large">✕</button>
+          </div>
+          <div class="radio-faceplate">
+            <div class="dial-window">
+              <span class="dial-freq">42.8 MHz — EASY EIGHT NET</span>
+              <div class="meter-track"><div id="radio-meter" class="meter-fill"></div></div>
+            </div>
+            <p id="radio-transcript" class="radio-transcript">
+              Ready to tune. Tap <strong>Play Weather Dispatch</strong> to receive the Morse code &amp; field forecast from OP-4!
+            </p>
+            <button id="radio-play-btn" class="action-btn">▶ Play Morse Weather Dispatch</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Touch Controls (auto-shown on touchscreens or when Touch UI toggled in Settings) -->
+      <div id="touch-layer" class="touch-layer hidden" aria-label="Mobile touch controls">
+        <div id="thumbstick-zone" class="thumbstick-zone">
+          <div id="thumbstick-knob" class="thumbstick-knob"></div>
+        </div>
+        <div class="touch-actions">
+          <button id="touch-bino-btn" class="touch-btn">Binoculars</button>
+          <button id="touch-interact-btn" class="touch-btn accent hidden">Interact</button>
+          <button id="touch-exit-btn" class="touch-btn hidden">Exit Vehicle</button>
+        </div>
+      </div>
+
+      <!-- Single Clean Floating Context Prompt Pill (Enter Vehicle / Talk / Enter HQ) -->
+      <div id="prompt-stack" class="prompt-stack hidden">
+        <button id="btn-context-prompt" class="prompt-pill hidden">
+          <kbd id="prompt-keycap" class="keycap">F</kbd>
+          <span id="prompt-label-text">Enter Sherman</span>
+        </button>
+      </div>
+
+      <!-- Minimal Bottom-Right Minimap + Compact Vehicle Speedometer (only when driving!) -->
+      <div id="world-hud" class="world-hud hidden">
+        <div id="vehicle-speedo" class="vehicle-speedo hidden">
+          <div class="speedo-top">
+            <span id="speedo-vehicle-name" class="speedo-name">M4A3E8 Sherman</span>
+            <span id="speedo-surface" class="surface-chip">Road</span>
+          </div>
+          <div class="speedo-main">
+            <strong id="speedo-value">0</strong>
+            <span class="speedo-unit">km/h</span>
+          </div>
+          <div class="speedo-actions">
+            <button id="btn-veh-cam" class="mini-hud-btn">Cam <kbd>C</kbd></button>
+            <button id="btn-veh-exit" class="mini-hud-btn accent">Exit <kbd>F</kbd></button>
+          </div>
+        </div>
+        <div class="minimap-wrap">
+          <canvas id="minimap-canvas" width="156" height="156"></canvas>
+        </div>
+      </div>
+
+      <!-- Minimal Corner Discovery Toast -->
       <aside id="discovery-toast" class="discovery-toast hidden" aria-live="polite">
         <div class="card-header">
           <span id="toast-tag" class="card-kicker">LANDMARK DISCOVERED</span>
@@ -182,13 +380,13 @@
         <h2 id="toast-title"></h2>
         <p id="toast-summary"></p>
         <div class="fun-fact">
-          <span class="fun-fact-label">DID YOU KNOW?</span>
+          <span class="fun-fact-label"></span>
           <p id="toast-fact"></p>
         </div>
       </aside>
 
-      <!-- Bottom Controls -->
-      <footer id="museum-footer" class="hud-bottom">
+      <!-- Bottom Controls (Archive Inspect Mode Only) -->
+      <footer id="museum-footer" class="hud-bottom hidden">
         <div class="control-group">
           <label for="turret-slider">
             <span id="turret-label">Turret Yaw</span>
@@ -202,11 +400,6 @@
             <span class="val"><strong id="barrel-val">0°</strong> <kbd>W</kbd><kbd>S</kbd></span>
           </label>
           <input id="barrel-slider" type="range" min="-10" max="25" value="0" step="1" />
-        </div>
-        <div class="audio-bar" role="group" aria-label="Ambient audio">
-          <button id="toggle-wind" class="audio-btn" title="Toggle outdoor wind sound">Wind</button>
-          <button id="toggle-engine" class="audio-btn" title="Toggle engine idle rumble">Engine Idle</button>
-          <button id="toggle-mute" class="audio-btn icon-only" title="Mute / Unmute all audio">🔊</button>
         </div>
         <button id="reset-view-btn" class="action-btn compact">Reset <kbd>R</kbd></button>
       </footer>

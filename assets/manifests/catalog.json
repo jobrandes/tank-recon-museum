@@ -1,6 +1,6 @@
 {
-  "version": "2.0",
-  "description": "Plug-and-play asset catalog for Sprint 2 vehicles, characters, and flyover aircraft.",
+  "version": "2.1",
+  "description": "Plug-and-play asset catalog for Sprint 2 scanned props, vehicles, characters, and flyover aircraft.",
   "assets": [
     {
       "id": "m4_sherman",
@@ -14,11 +14,22 @@
       "notes": "Drop a separated-parts M4A3E8 .glb into rawPath and re-run tank_pipeline.py to enable independent turret yaw and barrel elevation."
     },
     {
+      "id": "heavy_truck",
+      "role": "ground_vehicle",
+      "displayName": "WWII Heavy Cargo Truck",
+      "glbUrl": "/assets/vehicles/heavy_truck.glb",
+      "metaUrl": null,
+      "rawPath": "assets/raw/vehicles/heavy_truck/model.glb",
+      "targetLengthM": 6.8,
+      "status": "active",
+      "spawn": { "x": 40, "z": -36, "headingDeg": 135 }
+    },
+    {
       "id": "willys_jeep",
       "role": "ground_vehicle",
       "displayName": "Willys MB 1/4-ton Jeep",
       "glbUrl": "/assets/vehicles/willys_jeep.glb",
-      "metaUrl": "/assets/vehicles/willys_jeep.meta.json",
+      "metaUrl": null,
       "rawPath": "assets/raw/vehicles/willys_jeep/model.glb",
       "targetLengthM": 3.36,
       "status": "slot_ready",
@@ -43,8 +54,8 @@
       "metaUrl": null,
       "rawPath": "assets/raw/aircraft/p51_mustang/model.glb",
       "targetLengthM": 9.83,
-      "status": "slot_ready",
-      "flight": { "radiusM": 135, "altitudeM": 58, "speedMps": 28 }
+      "status": "active",
+      "flight": { "radiusM": 118, "altitudeM": 46, "speedMps": 24 }
     },
     {
       "id": "c47_skytrain",

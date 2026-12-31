@@ -1,0 +1,343 @@
+import * as THREE from "three";
+import {
+  OpenWorld,
+  PLAY_RADIUS,
+  getTerrainHeight,
+  getSurfaceKind,
+} from "../world/openWorld";
+import { FieldHqInterior, type InteriorInteractable } from "../world/fieldHqInterior";
+import { WW2PeopleManager, type SpawnedNpc } from "../world/ww2People";
+import { SoundEngine } from "../audio/soundEngine";
+
+export type FootCameraMode = "first";
+
+export type FootPromptAction =
+  | { kind: "npc"; label: string; npc: SpawnedNpc }
+  | { kind: "enter-hq"; label: string }
+  | { kind: "bunker-slit"; label: string }
+  | { kind: "interior-item"; label: string; item: InteriorInteractable };
+
+/**
+ * Grounded On-Foot Recon Controller (3rd-Person Scout Avatar + 1st-Person Eye View):
+ * - Seamless mount/dismount next to the parked Sherman tank ([F])
+ * - Outdoor terrain hugging & collisions + Indoor Farmhouse Field HQ room navigation
+ * - Mouse-drag orbit/look + WASD movement + Shift jog + footstep audio
+ */
+export class FootController {
+  pos = new THREE.Vector3(0, 0, 0);
+  yaw = 0; // camera/look heading in radians
+  pitch = 0.18;
+  avatarYaw = 0;
+  speed = 0;
+  cameraMode: FootCameraMode = "first";
+  insideHq = false;
+
+  private stepAccum = 0;
+  private bobTime = 0;
+  private outdoorReturnPos = new THREE.Vector3(-12.2, 0, -67.2);
+  private outdoorReturnYaw = 0;
+  private isDragging = false;
+  private lastMouseX = 0;
+  private lastMouseY = 0;
+
+  // Exterior building doorway triggers
+  readonly farmhouseDoor = new THREE.Vector3(-12.8, 0, -70.6);
+  readonly bunkerSlit = new THREE.Vector3(16.0, 0, -98.8);
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    private world: OpenWorld,
+    private people: WW2PeopleManager,
+    private hq: FieldHqInterior,
+    private sound: SoundEngine
+  ) {
+    canvas.addEventListener("pointerdown", (e) => {
+      this.isDragging = true;
+      this.lastMouseX = e.clientX;
+      this.lastMouseY = e.clientY;
+    });
+    window.addEventListener("pointerup", () => {
+      this.isDragging = false;
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!this.isDragging) return;
+      const dx = e.clientX - this.lastMouseX;
+      const dy = e.clientY - this.lastMouseY;
+      this.lastMouseX = e.clientX;
+      this.lastMouseY = e.clientY;
+      this.yaw -= dx * 0.0045;
+      this.pitch = THREE.MathUtils.clamp(this.pitch + dy * 0.0035, -0.45, 0.72);
+    });
+  }
+
+  spawnAt(x: number, z: number, yaw: number, pitch = 0.08): void {
+    this.insideHq = false;
+    this.hq.group.visible = false;
+    this.world.group.visible = true;
+    this.pos.set(x, getTerrainHeight(x, z), z);
+    this.yaw = yaw;
+    this.avatarYaw = yaw;
+    this.pitch = pitch;
+    this.speed = 0;
+    this.syncAvatar();
+  }
+
+  getEyeCameraPose(): { pos: THREE.Vector3; look: THREE.Vector3 } {
+    const fx = Math.sin(this.yaw);
+    const fz = Math.cos(this.yaw);
+    const eye = new THREE.Vector3(this.pos.x, this.pos.y + 1.68, this.pos.z);
+    const look = new THREE.Vector3(
+      this.pos.x + fx * 6,
+      this.pos.y + 1.64 - Math.sin(this.pitch) * 4.5,
+      this.pos.z + fz * 6
+    );
+    return { pos: eye, look };
+  }
+
+  spawnBesideTank(tankPos: THREE.Vector3, tankHeading: number): void {
+    this.insideHq = false;
+    this.hq.group.visible = false;
+    this.world.group.visible = true;
+    this.world.group.visible = true;
+
+    // Dismount 3.6m to the left of the Sherman hull so we never spawn inside its collider
+    const rx = Math.cos(tankHeading);
+    const rz = -Math.sin(tankHeading);
+    const sx = tankPos.x - rx * 3.8;
+    const sz = tankPos.z - rz * 3.8;
+    this.pos.set(sx, getTerrainHeight(sx, sz), sz);
+    this.yaw = tankHeading;
+    this.avatarYaw = tankHeading;
+    this.pitch = 0.16;
+    this.speed = 0;
+    this.syncAvatar();
+  }
+
+  enterFieldHq(): void {
+    this.outdoorReturnPos.copy(this.pos);
+    this.outdoorReturnYaw = this.yaw;
+    this.insideHq = true;
+    this.world.group.visible = false;
+    this.hq.group.visible = true;
+    // Start just inside the South timber door looking North toward the command table
+    this.pos.set(this.hq.origin.x, this.hq.origin.y, this.hq.origin.z + 2.9);
+    this.yaw = Math.PI;
+    this.avatarYaw = Math.PI;
+    this.pitch = 0.14;
+    this.speed = 0;
+    this.syncAvatar();
+    this.sound.footstep("wood");
+  }
+
+  exitFieldHq(): void {
+    this.insideHq = false;
+    this.hq.group.visible = false;
+    this.world.group.visible = true;
+    this.pos.copy(this.outdoorReturnPos);
+    this.pos.y = getTerrainHeight(this.pos.x, this.pos.z);
+    this.yaw = this.outdoorReturnYaw;
+    this.avatarYaw = this.yaw;
+    this.speed = 0;
+    this.syncAvatar();
+    this.sound.footstep("gravel");
+  }
+
+  toggleCameraMode(): FootCameraMode {
+    // Locked to pure atmospheric First-Person until a real scanned WWII character GLB is added.
+    this.cameraMode = "first";
+    return "first";
+  }
+
+  setAvatarVisible(_v: boolean): void {
+    // No third-person placeholder mannequin.
+  }
+
+  update(
+    dt: number,
+    keys: Set<string>,
+    camera: THREE.PerspectiveCamera,
+    collideExtra?: (pos: THREE.Vector3) => void,
+    stick?: { x: number; y: number }
+  ): void {
+    // Allow Left/Right arrow keys to smoothly turn camera on laptops without mouse dragging
+    const turnKey = (keys.has("arrowleft") ? 1 : 0) - (keys.has("arrowright") ? 1 : 0);
+    if (turnKey !== 0) {
+      this.yaw += turnKey * 1.95 * dt;
+    }
+
+    const keyFwd = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0);
+    const keyStrafe = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0);
+    const fwd = Math.abs(stick?.y ?? 0) > 0.1 ? (stick?.y ?? 0) : keyFwd;
+    const strafe = Math.abs(stick?.x ?? 0) > 0.1 ? (stick?.x ?? 0) : keyStrafe;
+    const isJog = keys.has("shift") || Math.hypot(stick?.x ?? 0, stick?.y ?? 0) > 0.85;
+    const maxSpeed = this.insideHq ? 3.2 : isJog ? 6.8 : 4.3;
+
+    // Camera forward in XZ plane (note: camera looks along (sin(yaw), 0, cos(yaw)))
+    const fx = Math.sin(this.yaw);
+    const fz = Math.cos(this.yaw);
+    const rx = -Math.cos(this.yaw);
+    const rz = Math.sin(this.yaw);
+
+    let mx = fx * fwd + rx * strafe;
+    let mz = fz * fwd + rz * strafe;
+    const mLen = Math.hypot(mx, mz);
+
+    if (mLen > 0.01) {
+      mx /= mLen;
+      mz /= mLen;
+      this.speed = THREE.MathUtils.lerp(this.speed, maxSpeed, 1 - Math.exp(-10 * dt));
+      this.pos.x += mx * this.speed * dt;
+      this.pos.z += mz * this.speed * dt;
+
+      // Smoothly update heading
+      const targetAvatarYaw = Math.atan2(mx, mz);
+      let diff = targetAvatarYaw - this.avatarYaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.avatarYaw += diff * Math.min(1, dt * 12);
+
+      // Footstep cadence & gentle head-bob
+      this.stepAccum += this.speed * dt;
+      this.bobTime += dt * (isJog ? 13 : 9.5);
+      const stride = isJog ? 2.25 : 1.75;
+      if (this.stepAccum >= stride) {
+        this.stepAccum = 0;
+        if (this.insideHq) {
+          this.sound.footstep("wood");
+        } else {
+          const surf = getSurfaceKind(this.pos.x, this.pos.z);
+          this.sound.footstep(surf === "bridge" ? "wood" : surf === "road" ? "gravel" : "grass");
+        }
+      }
+    } else {
+      this.speed = THREE.MathUtils.lerp(this.speed, 0, 1 - Math.exp(-12 * dt));
+    }
+
+    // Collisions & ground snapping
+    if (this.insideHq) {
+      const minX = this.hq.origin.x - this.hq.roomHalfW + 0.45;
+      const maxX = this.hq.origin.x + this.hq.roomHalfW - 0.45;
+      const minZ = this.hq.origin.z - this.hq.roomHalfD + 0.45;
+      const maxZ = this.hq.origin.z + this.hq.roomHalfD - 0.35;
+      this.pos.x = THREE.MathUtils.clamp(this.pos.x, minX, maxX);
+      this.pos.z = THREE.MathUtils.clamp(this.pos.z, minZ, maxZ);
+
+      // Central oak command table box collision
+      const tx = this.pos.x - this.hq.origin.x;
+      const tz = this.pos.z - (this.hq.origin.z - 0.3);
+      if (Math.abs(tx) < 1.45 && Math.abs(tz) < 0.95) {
+        if (Math.abs(tx) / 1.45 > Math.abs(tz) / 0.95) {
+          this.pos.x = this.hq.origin.x + Math.sign(tx || 1) * 1.45;
+        } else {
+          this.pos.z = this.hq.origin.z - 0.3 + Math.sign(tz || 1) * 0.95;
+        }
+      }
+      this.pos.y = this.hq.origin.y;
+    } else {
+      const rOrigin = Math.hypot(this.pos.x, this.pos.z);
+      if (rOrigin > PLAY_RADIUS - 2) {
+        const pull = (PLAY_RADIUS - 2) / rOrigin;
+        this.pos.x *= pull;
+        this.pos.z *= pull;
+      }
+
+      const scoutR = 0.45;
+      // Collide against trees, boulders, buildings & NPCs
+      for (const c of this.world.colliders) {
+        const dx = this.pos.x - c.x;
+        const dz = this.pos.z - c.z;
+        const minD = scoutR + c.radius;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < minD * minD && dSq > 0.0001) {
+          const d = Math.sqrt(dSq);
+          this.pos.x += (dx / d) * (minD - d);
+          this.pos.z += (dz / d) * (minD - d);
+        }
+      }
+
+      // Collide against all parked vehicles (Sherman, Willys Jeep, Supply Truck)
+      if (collideExtra) collideExtra(this.pos);
+
+      this.pos.y = getTerrainHeight(this.pos.x, this.pos.z);
+    }
+
+    this.syncAvatar();
+
+    // Pure First-Person Eye-Level Camera with subtle grounded head-bob
+    const bob = this.speed > 0.35 ? Math.sin(this.bobTime) * 0.036 : 0;
+    const sway = this.speed > 0.35 ? Math.cos(this.bobTime * 0.5) * 0.015 : 0;
+    camera.position.set(
+      this.pos.x + Math.cos(this.yaw) * sway,
+      this.pos.y + 1.68 + bob,
+      this.pos.z - Math.sin(this.yaw) * sway
+    );
+    camera.lookAt(
+      this.pos.x + fx * 6,
+      this.pos.y + 1.64 - Math.sin(this.pitch) * 4.5 + bob * 0.5,
+      this.pos.z + fz * 6
+    );
+  }
+
+  private syncAvatar(): void {
+    // No placeholder mannequin in First-Person mode.
+  }
+
+  canMountTank(parkedTankPos: THREE.Vector3): boolean {
+    if (this.insideHq) return false;
+    return Math.hypot(this.pos.x - parkedTankPos.x, this.pos.z - parkedTankPos.z) <= 6.8;
+  }
+
+  getNearestPrompt(): FootPromptAction | null {
+    if (this.insideHq) {
+      let best: InteriorInteractable | null = null;
+      let bestD = Infinity;
+      for (const item of this.hq.interactables) {
+        const wx = this.hq.origin.x + item.localPos.x;
+        const wz = this.hq.origin.z + item.localPos.z;
+        const d = Math.hypot(this.pos.x - wx, this.pos.z - wz);
+        if (d <= item.radius && d < bestD) {
+          best = item;
+          bestD = d;
+        }
+      }
+      return best ? { kind: "interior-item", label: best.promptLabel, item: best } : null;
+    }
+
+    // Check Farmhouse HQ front doors
+    if (Math.hypot(this.pos.x - this.farmhouseDoor.x, this.pos.z - this.farmhouseDoor.z) < 4.8) {
+      return { kind: "enter-hq", label: "Enter Farmhouse Field HQ" };
+    }
+
+    // Check OP-4 Bunker armored observation slit
+    if (Math.hypot(this.pos.x - this.bunkerSlit.x, this.pos.z - this.bunkerSlit.z) < 4.5) {
+      return { kind: "bunker-slit", label: "Peer Inside OP-4 Observation Slit" };
+    }
+
+    // Check WWII Non-Combat NPCs
+    for (const npc of this.people.npcs) {
+      const d = Math.hypot(this.pos.x - npc.spec.x, this.pos.z - npc.spec.z);
+      if (d < 4.2) {
+        return { kind: "npc", label: `Talk to ${npc.spec.name}`, npc };
+      }
+    }
+
+    return null;
+  }
+
+  getZoneLabel(): string {
+    if (this.insideHq) return "Field HQ Interior";
+    if (Math.hypot(this.pos.x + 14, this.pos.z + 76) < 20) return "Normandy Farmyard";
+    if (Math.hypot(this.pos.x - 16, this.pos.z + 100) < 18) return "OP-4 Bunker";
+    if (Math.hypot(this.pos.x - 48, this.pos.z + 32) < 18) return "Old Supply Depot";
+    if (Math.hypot(this.pos.x + 88, this.pos.z + 74) < 22) return "Ridge Overlook";
+    const s = getSurfaceKind(this.pos.x, this.pos.z);
+    if (s === "bridge") return "Timber Bridge";
+    if (s === "mud") return "Mud Test Pit";
+    if (s === "road") return "Dirt Road";
+    return "Countryside";
+  }
+
+  get speedKmh(): number {
+    return Math.round(this.speed * 3.6);
+  }
+}

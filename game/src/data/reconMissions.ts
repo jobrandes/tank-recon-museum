@@ -178,4 +178,31 @@ export const FIELD_MANUAL_ENTRIES: FieldManualEntry[] = [
       "A longer high-velocity tube tipped with a slotted muzzle brake designed to vent gas sideways and soften backward recoil forces.",
     funFact: "Its single-axis gyro-stabilizer was cutting-edge 1940s robotics technology.",
   },
+  {
+    id: "hq-recon-map",
+    category: "FIELD HQ",
+    title: "1944 Aerial Reconnaissance Map",
+    specLine: "1:25,000 Topographic Grid • Aerial Photo Mosaic",
+    summary:
+      "Unarmed photo-reconnaissance planes photographed bridges, hedgerows, and dirt roads from high altitude so tank commanders could plan safe routes.",
+    funFact: "Map readers used magnifying stereoscopes to make flat aerial photos pop out in 3D!",
+  },
+  {
+    id: "hq-field-radio",
+    category: "SIGNALS",
+    title: "WWII Field Radio Transceiver",
+    specLine: "Vacuum-Tube HF/VHF Set • Hand-Crank or Battery",
+    summary:
+      "Connected forward observation posts like OP-4 directly with Farmhouse Field HQs and tank columns miles away.",
+    funFact: "Operators spoke clearly using the 1944 phonetic alphabet: Able, Baker, Charlie, Dog, Easy!",
+  },
+  {
+    id: "hq-dispatch-board",
+    category: "LOGISTICS",
+    title: "Proving Ground Dispatch & Weather Board",
+    specLine: "Daily Soil Moisture • Bridge Tonnage Ratings",
+    summary:
+      "Tracked rainfall, mud depth, fuel deliveries, and bridge weight classifications so 33-tonne Shermans never crossed weak spans.",
+    funFact: "Every bridge received a yellow circular sign listing the maximum safe vehicle weight class.",
+  },
 ];

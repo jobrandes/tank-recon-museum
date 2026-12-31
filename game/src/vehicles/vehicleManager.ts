@@ -1,0 +1,595 @@
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import {
+  OpenWorld,
+  PLAY_RADIUS,
+  getTerrainHeight,
+  getSurfaceKind,
+} from "../world/openWorld";
+import { DustParticles } from "../world/dustParticles";
+import { TrackMarks } from "../world/trackMarks";
+import { buildWillysJeep } from "./willysJeep";
+
+export type VehicleId = "sherman" | "jeep" | "truck";
+export type VehicleCameraMode = "chase" | "hatch" | "orbit";
+export type SurfaceKind = "bridge" | "mud" | "road" | "stream" | "meadow";
+
+export interface VehicleProfile {
+  id: VehicleId;
+  displayName: string;
+  enterLabel: string;
+  shortLabel: string;
+  colorHex: string;
+  maxForward: number;   // m/s
+  maxReverse: number;   // m/s
+  accel: number;        // m/s^2
+  coastDrag: number;    // m/s^2
+  turnRate: number;     // rad/s
+  pivotInPlace: boolean;
+  pivotTurnRate: number;
+  halfLen: number;
+  halfWid: number;
+  colliderRadius: number;
+  interactRadius: number;
+  exitSideOffset: number;
+  chaseDist: number;
+  chaseHeight: number;
+  chaseLookAhead: number;
+  chaseLookY: number;
+  hatchEyeOffset: [number, number, number];
+  hatchLookOffset: [number, number, number];
+  hasTracks: boolean;
+  dustScale: number;
+  spawn: { x: number; z: number; heading: number };
+}
+
+export const VEHICLE_PROFILES: Record<VehicleId, VehicleProfile> = {
+  sherman: {
+    id: "sherman",
+    displayName: "M4A3E8 Sherman",
+    enterLabel: "Enter Sherman",
+    shortLabel: "Sherman",
+    colorHex: "#9fb380",
+    maxForward: 11.6, // ~42 km/h
+    maxReverse: 4.9,
+    accel: 6.2,
+    coastDrag: 2.3,
+    turnRate: 1.18,
+    pivotInPlace: true,
+    pivotTurnRate: 0.86,
+    halfLen: 2.6,
+    halfWid: 1.45,
+    colliderRadius: 2.65,
+    interactRadius: 6.4,
+    exitSideOffset: -3.7,
+    chaseDist: 13.8,
+    chaseHeight: 5.4,
+    chaseLookAhead: 3.8,
+    chaseLookY: 2.35,
+    hatchEyeOffset: [0, 4.45, -0.35],
+    hatchLookOffset: [0, 3.8, 18],
+    hasTracks: true,
+    dustScale: 1.0,
+    spawn: { x: 1.5, z: -50.5, heading: Math.PI - 0.35 },
+  },
+  jeep: {
+    id: "jeep",
+    displayName: "Willys MB Jeep",
+    enterLabel: "Drive Willys Jeep",
+    shortLabel: "Jeep",
+    colorHex: "#f1c764",
+    maxForward: 20.5, // ~74 km/h — fast & nimble!
+    maxReverse: 8.6,
+    accel: 12.8,
+    coastDrag: 3.6,
+    turnRate: 2.25,
+    pivotInPlace: false,
+    pivotTurnRate: 0,
+    halfLen: 1.45,
+    halfWid: 0.72,
+    colliderRadius: 1.55,
+    interactRadius: 4.6,
+    exitSideOffset: -2.15,
+    chaseDist: 7.4,
+    chaseHeight: 3.0,
+    chaseLookAhead: 3.2,
+    chaseLookY: 1.35,
+    hatchEyeOffset: [0.34, 1.55, -0.18],
+    hatchLookOffset: [0.34, 1.38, 16],
+    hasTracks: false,
+    dustScale: 0.62,
+    spawn: { x: -11.5, z: -61.5, heading: 2.35 },
+  },
+  truck: {
+    id: "truck",
+    displayName: "Supply Truck",
+    enterLabel: "Drive Supply Truck",
+    shortLabel: "Truck",
+    colorHex: "#d49b62",
+    maxForward: 14.2, // ~51 km/h — heavy & wide-turning!
+    maxReverse: 5.2,
+    accel: 4.8,
+    coastDrag: 2.0,
+    turnRate: 0.88,
+    pivotInPlace: false,
+    pivotTurnRate: 0,
+    halfLen: 3.1,
+    halfWid: 1.15,
+    colliderRadius: 2.85,
+    interactRadius: 6.2,
+    exitSideOffset: -3.2,
+    chaseDist: 14.6,
+    chaseHeight: 5.9,
+    chaseLookAhead: 4.0,
+    chaseLookY: 2.4,
+    hatchEyeOffset: [0.42, 2.58, 1.1],
+    hatchLookOffset: [0.42, 2.2, 18],
+    hasTracks: false,
+    dustScale: 0.85,
+    spawn: { x: 41.5, z: -35.5, heading: 0.65 },
+  },
+};
+
+export interface ManagedVehicle {
+  profile: VehicleProfile;
+  group: THREE.Group;
+  pos: THREE.Vector3;
+  heading: number;
+  speed: number;
+  displaySpeedKmh: number;
+  pitch: number;
+  roll: number;
+  surface: SurfaceKind;
+  steerAngle: number;
+}
+
+/**
+ * Unified "Fortnite-Style" Vehicle Sandbox Manager:
+ * - Holds all parked/drivable vehicles (M4A3E8 Sherman, Willys Jeep, Supply Truck)
+ * - Each vehicle persists wherever the player parked it
+ * - Distinct handling, acceleration, turning circle, dust, tracks & chase camera
+ * - Dynamic collision between player vehicles, terrain props, and each other
+ */
+export class VehicleManager {
+  readonly vehicles = new Map<VehicleId, ManagedVehicle>();
+  readonly fleetGroup = new THREE.Group();
+  activeId: VehicleId | null = null;
+  cameraMode: VehicleCameraMode = "chase";
+
+  private chaseCamPos = new THREE.Vector3(0, 6, -13);
+  private chaseLookTarget = new THREE.Vector3(0, 2, 0);
+
+  constructor(
+    private shermanGroup: THREE.Group,
+    private world: OpenWorld,
+    private dust: DustParticles,
+    private tracks?: TrackMarks
+  ) {
+    this.fleetGroup.name = "DrivableFleet";
+
+    // Register Sherman right away (mesh is loaded externally by TankController)
+    const sherman = this.createEntry("sherman", shermanGroup);
+    this.vehicles.set("sherman", sherman);
+
+    // Build & register procedural Willys Jeep immediately so it's always ready on frame 1
+    const jeepHolder = new THREE.Group();
+    jeepHolder.add(buildWillysJeep());
+    this.fleetGroup.add(jeepHolder);
+    const jeep = this.createEntry("jeep", jeepHolder);
+    this.vehicles.set("jeep", jeep);
+
+    // Placeholder group for Supply Truck (populated asynchronously from heavy_truck.glb)
+    const truckHolder = new THREE.Group();
+    this.fleetGroup.add(truckHolder);
+    const truck = this.createEntry("truck", truckHolder);
+    this.vehicles.set("truck", truck);
+  }
+
+  private createEntry(id: VehicleId, group: THREE.Group): ManagedVehicle {
+    const p = VEHICLE_PROFILES[id];
+    const v: ManagedVehicle = {
+      profile: p,
+      group,
+      pos: new THREE.Vector3(p.spawn.x, getTerrainHeight(p.spawn.x, p.spawn.z), p.spawn.z),
+      heading: p.spawn.heading,
+      speed: 0,
+      displaySpeedKmh: 0,
+      pitch: 0,
+      roll: 0,
+      surface: getSurfaceKind(p.spawn.x, p.spawn.z),
+      steerAngle: 0,
+    };
+    this.syncTransform(v, 1.0);
+    return v;
+  }
+
+  /** Load optional/external GLB models (Supply Truck GLB + optional Willys Jeep GLB upgrade). */
+  async loadModels(): Promise<void> {
+    const loader = new GLTFLoader();
+
+    // Load Supply Truck GLB into the truck holder
+    try {
+      const gltf = await loader.loadAsync("/assets/vehicles/heavy_truck.glb");
+      const raw = gltf.scene;
+      raw.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+        }
+      });
+      // Exported heavy_truck.glb long axis is X -> rotate -PI/2 so +Z is forward
+      raw.rotation.y = -Math.PI / 2;
+      const truck = this.vehicles.get("truck")!;
+      truck.group.clear();
+      truck.group.add(raw);
+      this.syncTransform(truck, 1.0);
+    } catch (err) {
+      console.warn("Supply truck GLB failed to load:", err);
+    }
+
+    // If a custom willys_jeep.glb is ever placed in public/assets/vehicles/, upgrade automatically
+    try {
+      const head = await fetch("/assets/vehicles/willys_jeep.glb", { method: "HEAD" });
+      if (head.ok) {
+        const gltf = await loader.loadAsync("/assets/vehicles/willys_jeep.glb");
+        const raw = gltf.scene;
+        raw.traverse((o) => {
+          if (o instanceof THREE.Mesh) {
+            o.castShadow = true;
+            o.receiveShadow = true;
+          }
+        });
+        const jeep = this.vehicles.get("jeep")!;
+        jeep.group.clear();
+        jeep.group.add(raw);
+        this.syncTransform(jeep, 1.0);
+      }
+    } catch {
+      // Keep crisp procedural Willys MB Jeep
+    }
+  }
+
+  resetAllToSpawns(): void {
+    for (const v of this.vehicles.values()) {
+      v.pos.set(v.profile.spawn.x, getTerrainHeight(v.profile.spawn.x, v.profile.spawn.z), v.profile.spawn.z);
+      v.heading = v.profile.spawn.heading;
+      v.speed = 0;
+      v.displaySpeedKmh = 0;
+      v.pitch = 0;
+      v.roll = 0;
+      v.steerAngle = 0;
+      this.syncTransform(v, 1.0);
+    }
+    this.dust.clear();
+    this.tracks?.clear();
+  }
+
+  get active(): ManagedVehicle | null {
+    return this.activeId ? this.vehicles.get(this.activeId) ?? null : null;
+  }
+
+  get all(): ManagedVehicle[] {
+    return Array.from(this.vehicles.values());
+  }
+
+  getVehicle(id: VehicleId): ManagedVehicle {
+    return this.vehicles.get(id)!;
+  }
+
+  /** Place every vehicle cleanly on terrain at its spawn point when entering the open world. */
+  ensureShermanInWorld(): void {
+    const sherman = this.vehicles.get("sherman")!;
+    if (sherman.group.parent !== this.fleetGroup) {
+      // Leave Sherman in scene root (managed by TankController) but sync transform cleanly
+    }
+    this.syncTransform(sherman, 1.0);
+  }
+
+  enter(id: VehicleId, currentCamPos: THREE.Vector3, currentCamTarget: THREE.Vector3): ManagedVehicle {
+    const v = this.vehicles.get(id)!;
+    this.activeId = id;
+    this.cameraMode = "chase";
+    v.speed = 0;
+    this.chaseCamPos.copy(currentCamPos);
+    this.chaseLookTarget.copy(currentCamTarget);
+    return v;
+  }
+
+  exit(): { vehicle: ManagedVehicle; exitPos: THREE.Vector3; exitYaw: number } | null {
+    const v = this.active;
+    if (!v) return null;
+    v.speed = 0;
+    v.displaySpeedKmh = 0;
+    this.activeId = null;
+
+    const rx = Math.cos(v.heading);
+    const rz = -Math.sin(v.heading);
+    // Try driver-side door first, fall back to passenger side if near a collider
+    let sideSign = 1;
+    const tryPos = (sign: number) => ({
+      x: v.pos.x + rx * v.profile.exitSideOffset * sign,
+      z: v.pos.z + rz * v.profile.exitSideOffset * sign,
+    });
+    const left = tryPos(1);
+    const blocked = this.world.colliders.some(
+      (c) => Math.hypot(left.x - c.x, left.z - c.z) < c.radius + 0.65
+    );
+    if (blocked) sideSign = -1;
+    const chosen = tryPos(sideSign);
+    return {
+      vehicle: v,
+      exitPos: new THREE.Vector3(chosen.x, getTerrainHeight(chosen.x, chosen.z), chosen.z),
+      exitYaw: v.heading,
+    };
+  }
+
+  /** Nearest drivable vehicle within interaction distance of a player on foot. */
+  findNearestInteractable(playerPos: THREE.Vector3): ManagedVehicle | null {
+    let best: ManagedVehicle | null = null;
+    let bestDist = Infinity;
+    for (const v of this.vehicles.values()) {
+      const d = Math.hypot(playerPos.x - v.pos.x, playerPos.z - v.pos.z);
+      if (d <= v.profile.interactRadius && d < bestDist) {
+        best = v;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  cycleCameraMode(): VehicleCameraMode {
+    const order: VehicleCameraMode[] = ["chase", "hatch", "orbit"];
+    this.cameraMode = order[(order.indexOf(this.cameraMode) + 1) % order.length];
+    return this.cameraMode;
+  }
+
+  /** Resolve a walking player's circle collision against ALL parked vehicles. */
+  collideFootWithVehicles(footPos: THREE.Vector3, footRadius = 0.48): void {
+    for (const v of this.vehicles.values()) {
+      const dx = footPos.x - v.pos.x;
+      const dz = footPos.z - v.pos.z;
+      const minD = v.profile.colliderRadius + footRadius;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < minD * minD && dSq > 0.0001) {
+        const d = Math.sqrt(dSq);
+        footPos.x += (dx / d) * (minD - d);
+        footPos.z += (dz / d) * (minD - d);
+      }
+    }
+  }
+
+  resetActiveToSpawn(): void {
+    const v = this.active;
+    if (!v) return;
+    v.pos.set(v.profile.spawn.x, getTerrainHeight(v.profile.spawn.x, v.profile.spawn.z), v.profile.spawn.z);
+    v.heading = v.profile.spawn.heading;
+    v.speed = 0;
+    v.displaySpeedKmh = 0;
+    v.pitch = 0;
+    v.roll = 0;
+    this.syncTransform(v, 1.0);
+  }
+
+  updateActive(
+    dt: number,
+    keys: Set<string>,
+    camera: THREE.PerspectiveCamera,
+    controls: OrbitControls,
+    stick?: { x: number; y: number }
+  ): ManagedVehicle | null {
+    const v = this.active;
+    if (!v) return null;
+    const p = v.profile;
+
+    const keyFwd =
+      (keys.has("w") || keys.has("arrowup") ? 1 : 0) -
+      (keys.has("s") || keys.has("arrowdown") ? 1 : 0);
+    const keyTurn =
+      (keys.has("a") || keys.has("arrowleft") ? 1 : 0) -
+      (keys.has("d") || keys.has("arrowright") ? 1 : 0);
+    const fwdInput = Math.abs(stick?.y ?? 0) > 0.12 ? (stick?.y ?? 0) : keyFwd;
+    const turnInput = Math.abs(stick?.x ?? 0) > 0.12 ? -(stick?.x ?? 0) : keyTurn;
+    const handbrake = keys.has(" ");
+
+    v.surface = getSurfaceKind(v.pos.x, v.pos.z);
+
+    // Distinct mud/stream resistance per vehicle type:
+    // Sherman HVSS wide tracks handle mud much better than wheeled Jeep/Truck!
+    const mudMult = p.id === "sherman" ? 0.56 : p.id === "jeep" ? 0.44 : 0.42;
+    const surfaceMaxMult =
+      v.surface === "mud"
+        ? mudMult
+        : v.surface === "stream"
+        ? p.id === "sherman"
+          ? 0.68
+          : 0.52
+        : v.surface === "road"
+        ? 1.06
+        : 0.94;
+    const drag = v.surface === "mud" ? p.coastDrag * 1.9 : p.coastDrag;
+
+    if (handbrake) {
+      const brakeForce = p.accel * 1.65;
+      if (Math.abs(v.speed) < brakeForce * dt) v.speed = 0;
+      else v.speed -= Math.sign(v.speed) * brakeForce * dt;
+    } else if (fwdInput > 0) {
+      v.speed = Math.min(p.maxForward * surfaceMaxMult, v.speed + p.accel * dt);
+    } else if (fwdInput < 0) {
+      v.speed = Math.max(-p.maxReverse * surfaceMaxMult, v.speed - p.accel * 0.85 * dt);
+    } else {
+      if (Math.abs(v.speed) < drag * dt) v.speed = 0;
+      else v.speed -= Math.sign(v.speed) * drag * dt;
+    }
+
+    // Steering feel: Sherman neutral-pivots; Jeep & Truck turn proportionally to speed
+    const smoothSteer = THREE.MathUtils.lerp(v.steerAngle, turnInput, 1 - Math.exp(-9 * dt));
+    v.steerAngle = smoothSteer;
+    const dirSign = v.speed < -0.5 ? -1 : 1;
+
+    if (p.pivotInPlace) {
+      const turnRate = Math.abs(v.speed) > 0.6 ? p.turnRate : p.pivotTurnRate;
+      v.heading += smoothSteer * turnRate * dirSign * dt;
+    } else {
+      const speedFactor = THREE.MathUtils.clamp(Math.abs(v.speed) / 3.4, 0, 1);
+      // Slight high-speed steering damping on the nimble Jeep so it feels planted & controllable
+      const hiSpeedDamp = p.id === "jeep" ? 1 - 0.25 * Math.min(1, Math.abs(v.speed) / p.maxForward) : 1;
+      v.heading += smoothSteer * p.turnRate * speedFactor * hiSpeedDamp * dirSign * dt;
+    }
+
+    const fx = Math.sin(v.heading);
+    const fz = Math.cos(v.heading);
+    v.pos.x += fx * v.speed * dt;
+    v.pos.z += fz * v.speed * dt;
+
+    // Perimeter fence clamp
+    const distFromOrigin = Math.hypot(v.pos.x, v.pos.z);
+    if (distFromOrigin > PLAY_RADIUS - 3.5) {
+      const pull = (PLAY_RADIUS - 3.5) / distFromOrigin;
+      v.pos.x *= pull;
+      v.pos.z *= pull;
+      v.speed *= 0.6;
+    }
+
+    // Collide against world trees/boulders/buildings
+    for (const c of this.world.colliders) {
+      const dx = v.pos.x - c.x;
+      const dz = v.pos.z - c.z;
+      const minD = p.colliderRadius + c.radius;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < minD * minD && dSq > 0.0001) {
+        const d = Math.sqrt(dSq);
+        const push = minD - d;
+        v.pos.x += (dx / d) * push;
+        v.pos.z += (dz / d) * push;
+        v.speed *= 0.5;
+      }
+    }
+
+    // Collide against other parked vehicles
+    for (const other of this.vehicles.values()) {
+      if (other.profile.id === v.profile.id) continue;
+      const dx = v.pos.x - other.pos.x;
+      const dz = v.pos.z - other.pos.z;
+      const minD = p.colliderRadius + other.profile.colliderRadius;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < minD * minD && dSq > 0.0001) {
+        const d = Math.sqrt(dSq);
+        const push = minD - d;
+        v.pos.x += (dx / d) * push;
+        v.pos.z += (dz / d) * push;
+        v.speed *= 0.42;
+      }
+    }
+
+    this.syncTransform(v, dt);
+
+    // Emit dust plumes (scaled by vehicle size) + heavy tread tracks only for Sherman
+    this.dust.emitFromTracks(dt, v.pos, v.heading, Math.abs(v.speed) * p.dustScale, v.surface);
+    if (p.hasTracks) {
+      this.tracks?.stampIfMoved(
+        v.pos.x,
+        v.pos.z,
+        v.heading,
+        v.pitch,
+        v.roll,
+        getTerrainHeight,
+        v.surface
+      );
+    }
+
+    const targetKmh = Math.abs(v.speed) * 3.6;
+    v.displaySpeedKmh = THREE.MathUtils.lerp(
+      v.displaySpeedKmh,
+      targetKmh,
+      1 - Math.exp(-(p.id === "jeep" ? 10 : 7) * dt)
+    );
+
+    // Update vehicle camera
+    if (this.cameraMode === "chase") {
+      controls.enabled = false;
+      const backDist = p.chaseDist;
+      const camHeight = p.chaseHeight + Math.max(0, -v.pitch * 4.5);
+      const desiredPos = new THREE.Vector3(
+        v.pos.x - fx * backDist,
+        v.pos.y + camHeight,
+        v.pos.z - fz * backDist
+      );
+      const terrainUnderCam = getTerrainHeight(desiredPos.x, desiredPos.z);
+      if (desiredPos.y < terrainUnderCam + 1.8) {
+        desiredPos.y = terrainUnderCam + 1.8;
+      }
+      const desiredTarget = new THREE.Vector3(
+        v.pos.x + fx * p.chaseLookAhead,
+        v.pos.y + p.chaseLookY,
+        v.pos.z + fz * p.chaseLookAhead
+      );
+      const k = 1 - Math.exp(-5.8 * dt);
+      this.chaseCamPos.lerp(desiredPos, k);
+      this.chaseLookTarget.lerp(desiredTarget, k);
+      camera.position.copy(this.chaseCamPos);
+      camera.lookAt(this.chaseLookTarget);
+    } else if (this.cameraMode === "hatch") {
+      controls.enabled = false;
+      const eyeOffset = new THREE.Vector3(...p.hatchEyeOffset);
+      eyeOffset.applyEuler(v.group.rotation);
+      camera.position.copy(v.pos).add(eyeOffset);
+      const lookOffset = new THREE.Vector3(...p.hatchLookOffset);
+      lookOffset.applyEuler(v.group.rotation);
+      camera.lookAt(v.pos.clone().add(lookOffset));
+    } else {
+      controls.enabled = true;
+      const followTarget = new THREE.Vector3(v.pos.x, v.pos.y + p.chaseLookY, v.pos.z);
+      const delta = followTarget.clone().sub(controls.target);
+      controls.target.add(delta);
+      camera.position.add(delta);
+      controls.update();
+    }
+
+    return v;
+  }
+
+  private syncTransform(v: ManagedVehicle, dt: number): void {
+    const p = v.profile;
+    const fx = Math.sin(v.heading);
+    const fz = Math.cos(v.heading);
+    const rx = Math.cos(v.heading);
+    const rz = -Math.sin(v.heading);
+
+    const hFL = getTerrainHeight(v.pos.x + fx * p.halfLen + rx * p.halfWid, v.pos.z + fz * p.halfLen + rz * p.halfWid);
+    const hFR = getTerrainHeight(v.pos.x + fx * p.halfLen - rx * p.halfWid, v.pos.z + fz * p.halfLen - rz * p.halfWid);
+    const hRL = getTerrainHeight(v.pos.x - fx * p.halfLen + rx * p.halfWid, v.pos.z - fz * p.halfLen + rz * p.halfWid);
+    const hRR = getTerrainHeight(v.pos.x - fx * p.halfLen - rx * p.halfWid, v.pos.z - fz * p.halfLen - rz * p.halfWid);
+
+    const avgH = (hFL + hFR + hRL + hRR) * 0.25;
+    const frontH = (hFL + hFR) * 0.5;
+    const rearH = (hRL + hRR) * 0.5;
+    const leftH = (hFL + hRL) * 0.5;
+    const rightH = (hFR + hRR) * 0.5;
+
+    const targetPitch = -Math.atan2(frontH - rearH, p.halfLen * 2);
+    const targetRoll = Math.atan2(leftH - rightH, p.halfWid * 2);
+
+    const alpha = Math.min(1, 1 - Math.exp(-8.5 * dt));
+    v.pos.y = THREE.MathUtils.lerp(v.pos.y, avgH, alpha);
+    v.pitch = THREE.MathUtils.lerp(v.pitch, THREE.MathUtils.clamp(targetPitch, -0.45, 0.45), alpha);
+    v.roll = THREE.MathUtils.lerp(v.roll, THREE.MathUtils.clamp(targetRoll, -0.4, 0.4), alpha);
+
+    // Subtle body roll feel when turning at speed (especially fun on Jeep & Truck!)
+    const dynamicRoll = !p.pivotInPlace ? -v.steerAngle * Math.min(1, Math.abs(v.speed) / 14) * (p.id === "jeep" ? 0.065 : 0.045) : 0;
+
+    v.group.position.copy(v.pos);
+    v.group.rotation.order = "YXZ";
+    v.group.rotation.set(v.pitch, v.heading, v.roll + dynamicRoll);
+  }
+
+  normalizedSpeed(v: ManagedVehicle | null): number {
+    if (!v) return 0;
+    return Math.min(1, Math.abs(v.speed) / v.profile.maxForward);
+  }
+
+  // Keep reference to unused helper avoided; shermanGroup is accessible via getVehicle("sherman").group
+  getShermanGroup(): THREE.Group {
+    return this.shermanGroup;
+  }
+}

@@ -1,11 +1,16 @@
 import "./style.css";
 import * as THREE from "three";
-import { SceneManager, type LightingPreset } from "./engine/sceneManager";
+import { SceneManager, type LightingPreset, type GraphicsQuality } from "./engine/sceneManager";
 import { TankController } from "./tank/tankController";
-import { DriveController } from "./tank/driveController";
+import { FootController, type FootPromptAction } from "./tank/footController";
+import { VehicleManager, type ManagedVehicle } from "./vehicles/vehicleManager";
 import { OpenWorld, getTerrainHeight } from "./world/openWorld";
+import { LivingWorld } from "./world/livingWorld";
+import { WW2PeopleManager } from "./world/ww2People";
+import { FieldHqInterior } from "./world/fieldHqInterior";
 import { DustParticles } from "./world/dustParticles";
 import { TrackMarks } from "./world/trackMarks";
+import { VirtualThumbstick } from "./ui/touchControls";
 import { loadAssetCatalog, tryLoadOptionalAsset, type LoadedCatalogObject } from "./engine/assetCatalog";
 import { Minimap } from "./ui/minimap";
 import { SHERMAN_HOTSPOTS, type HotspotSpec } from "./data/shermanData";
@@ -13,12 +18,21 @@ import { RECON_MISSIONS, FIELD_MANUAL_ENTRIES, type ReconMission } from "./data/
 import { SoundEngine } from "./audio/soundEngine";
 
 const STORAGE_KEY = "sherman_recon_progress_v1";
+const SETTINGS_KEY = "recon_1944_settings_v1";
 
 interface SavedProgress {
   unlockedIds: string[];
   badgeEarned: boolean;
   bestScore: number;
   discoveredLandmarks: string[];
+  discoveredHqItems: string[];
+}
+
+interface SavedSettings {
+  volume: number;
+  quality: GraphicsQuality;
+  lighting: LightingPreset;
+  touchUi: boolean;
 }
 
 function loadProgress(): SavedProgress {
@@ -31,12 +45,13 @@ function loadProgress(): SavedProgress {
         badgeEarned: Boolean(parsed.badgeEarned),
         bestScore: parsed.bestScore ?? 0,
         discoveredLandmarks: parsed.discoveredLandmarks ?? [],
+        discoveredHqItems: parsed.discoveredHqItems ?? [],
       };
     }
   } catch {
     // Ignore storage issues
   }
-  return { unlockedIds: [], badgeEarned: false, bestScore: 0, discoveredLandmarks: [] };
+  return { unlockedIds: [], badgeEarned: false, bestScore: 0, discoveredLandmarks: [], discoveredHqItems: [] };
 }
 
 function saveProgress(p: SavedProgress): void {
@@ -47,22 +62,109 @@ function saveProgress(p: SavedProgress): void {
   }
 }
 
+function loadSettings(): SavedSettings {
+  const defaultTouch =
+    window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<SavedSettings>;
+      return {
+        volume: typeof parsed.volume === "number" ? parsed.volume : 0.8,
+        quality: parsed.quality ?? "high",
+        lighting: parsed.lighting ?? "golden",
+        touchUi: typeof parsed.touchUi === "boolean" ? parsed.touchUi : defaultTouch,
+      };
+    }
+  } catch {
+    // Ignore storage issues
+  }
+  return { volume: 0.8, quality: "high", lighting: "golden", touchUi: defaultTouch };
+}
+
+function saveSettings(s: SavedSettings): void {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+  } catch {
+    // Ignore storage issues
+  }
+}
+
+type AppMode = "title" | "play" | "archive" | "mission";
+
+type ContextPrompt =
+  | { kind: "vehicle"; label: string; keycap: string; vehicle: ManagedVehicle }
+  | { kind: "foot"; label: string; keycap: string; action: FootPromptAction };
+
 async function bootstrap(): Promise<void> {
   const canvas = document.getElementById("scene-canvas") as HTMLCanvasElement;
   const hotspotLayer = document.getElementById("hotspot-layer")!;
   const loadingOverlay = document.getElementById("loading-overlay")!;
   const loadingStatus = document.getElementById("loading-status")!;
+
+  // Title Screen & Corner HUD
+  const titleScreen = document.getElementById("title-screen")!;
+  const btnTitlePlay = document.getElementById("btn-title-play")!;
+  const btnTitleJournal = document.getElementById("btn-title-journal")!;
+  const btnTitleSettings = document.getElementById("btn-title-settings")!;
+  const hudCorner = document.getElementById("hud-corner")!;
+  const btnHudJournal = document.getElementById("btn-hud-journal")!;
+  const hudJournalCount = document.getElementById("hud-journal-count")!;
+  const btnHudSettings = document.getElementById("btn-hud-settings")!;
+
+  // Settings Modal
+  const settingsModal = document.getElementById("settings-modal")!;
+  const closeSettingsBtn = document.getElementById("close-settings")!;
+  const settingVolume = document.getElementById("setting-volume") as HTMLInputElement;
+  const volumeVal = document.getElementById("volume-val")!;
+  const settingTouchToggle = document.getElementById("setting-touch-toggle")!;
+  const settingsIngameActions = document.getElementById("settings-ingame-actions")!;
+  const btnSettingsResume = document.getElementById("btn-settings-resume")!;
+  const btnSettingsInspect = document.getElementById("btn-settings-inspect")!;
+  const btnSettingsTitle = document.getElementById("btn-settings-title")!;
+
+  // Minimal World HUD (Compass + Bottom-Right Minimap + Speedo + Single Context Prompt)
+  const compassBar = document.getElementById("compass-bar")!;
+  const compassTrack = document.getElementById("compass-track")!;
+  const worldHud = document.getElementById("world-hud")!;
+  const vehicleSpeedo = document.getElementById("vehicle-speedo")!;
+  const speedoVehicleName = document.getElementById("speedo-vehicle-name")!;
+  const speedoSurface = document.getElementById("speedo-surface")!;
+  const speedoValue = document.getElementById("speedo-value")!;
+  const btnVehCam = document.getElementById("btn-veh-cam")!;
+  const btnVehExit = document.getElementById("btn-veh-exit")!;
+  const minimapCanvas = document.getElementById("minimap-canvas") as HTMLCanvasElement;
+
+  const promptStack = document.getElementById("prompt-stack")!;
+  const btnContextPrompt = document.getElementById("btn-context-prompt")!;
+  const promptKeycap = document.getElementById("prompt-keycap")!;
+  const promptLabelText = document.getElementById("prompt-label-text")!;
+
+  // Touch Controls
+  const touchLayer = document.getElementById("touch-layer")!;
+  const thumbZone = document.getElementById("thumbstick-zone")!;
+  const thumbKnob = document.getElementById("thumbstick-knob")!;
+  const touchBinoBtn = document.getElementById("touch-bino-btn")!;
+  const touchInteractBtn = document.getElementById("touch-interact-btn")!;
+  const touchExitBtn = document.getElementById("touch-exit-btn")!;
+  const thumbstick = new VirtualThumbstick(thumbZone, thumbKnob);
+
+  // Archive / Turntable Mode Elements
+  const museumHeader = document.getElementById("museum-header")!;
+  const btnBackToWorld = document.getElementById("btn-back-to-world")!;
+  const btnPlayMission = document.getElementById("btn-play-mission")!;
+  const btnFieldManual = document.getElementById("btn-field-manual")!;
+  const manualCountEl = document.getElementById("manual-count")!;
+  const museumFooter = document.getElementById("museum-footer")!;
   const pivotBadge = document.getElementById("pivot-badge")!;
   const turretSlider = document.getElementById("turret-slider") as HTMLInputElement;
   const barrelSlider = document.getElementById("barrel-slider") as HTMLInputElement;
   const turretLabel = document.getElementById("turret-label")!;
   const turretVal = document.getElementById("turret-val")!;
   const barrelVal = document.getElementById("barrel-val")!;
-
   const specsCard = document.getElementById("specs-card")!;
   const specsBody = document.getElementById("specs-body")!;
   const toggleSpecsBtn = document.getElementById("toggle-specs")!;
-  const museumFooter = document.getElementById("museum-footer")!;
   const detailCard = document.getElementById("detail-card")!;
   const detailTag = document.getElementById("detail-tag")!;
   const detailTitle = document.getElementById("detail-title")!;
@@ -70,12 +172,7 @@ async function bootstrap(): Promise<void> {
   const detailFact = document.getElementById("detail-fact")!;
   const hotspotButtonsEl = document.getElementById("hotspot-buttons")!;
 
-  // Mode & Mission elements
-  const btnExploreMode = document.getElementById("btn-explore-mode")!;
-  const btnDriveMode = document.getElementById("btn-drive-mode")!;
-  const btnPlayMission = document.getElementById("btn-play-mission")!;
-  const btnFieldManual = document.getElementById("btn-field-manual")!;
-  const manualCountEl = document.getElementById("manual-count")!;
+  // Recon Mission Elements
   const missionCard = document.getElementById("mission-card")!;
   const missionCode = document.getElementById("mission-code")!;
   const missionScoreEl = document.getElementById("mission-score")!;
@@ -90,23 +187,33 @@ async function bootstrap(): Promise<void> {
   const missionNextBtn = document.getElementById("mission-next-btn")!;
   const missionExitBtn = document.getElementById("mission-exit-btn")!;
 
-  // Drive Mode elements
-  const driveHud = document.getElementById("drive-hud")!;
-  const driveSpeedEl = document.getElementById("drive-speed")!;
-  const driveSurfaceEl = document.getElementById("drive-surface")!;
-  const driveDiscoveriesEl = document.getElementById("drive-discoveries")!;
-  const driveCamBtn = document.getElementById("drive-cam-btn")!;
-  const driveEngineBtn = document.getElementById("drive-engine-btn")!;
-  const driveRespawnBtn = document.getElementById("drive-respawn-btn")!;
-  const minimapCanvas = document.getElementById("minimap-canvas") as HTMLCanvasElement;
+  // Binoculars, Aerial Map, Radio & Toasts
+  const binoOverlay = document.getElementById("bino-overlay")!;
+  const binoTargetsLayer = document.getElementById("bino-targets-layer")!;
+  const binoSpottedCount = document.getElementById("bino-spotted-count")!;
+  const binoSnapBtn = document.getElementById("bino-snap-btn")!;
+  const binoExitBtn = document.getElementById("bino-exit-btn")!;
+  const shutterFlash = document.getElementById("shutter-flash")!;
+  const mapPhotoPins = document.getElementById("map-photo-pins")!;
+
+  const mapModal = document.getElementById("map-modal")!;
+  const closeMapBtn = document.getElementById("close-map")!;
+  const mapStage = document.getElementById("map-stage")!;
+  const mapZoom = document.getElementById("map-zoom") as HTMLInputElement;
+  const mapNote = document.getElementById("map-note")!;
+
+  const radioModal = document.getElementById("radio-modal")!;
+  const closeRadioBtn = document.getElementById("close-radio")!;
+  const radioPlayBtn = document.getElementById("radio-play-btn")!;
+  const radioMeter = document.getElementById("radio-meter")!;
+  const radioTranscript = document.getElementById("radio-transcript")!;
+
   const discoveryToast = document.getElementById("discovery-toast")!;
   const toastTag = document.getElementById("toast-tag")!;
   const toastTitle = document.getElementById("toast-title")!;
-  const toastSummary = document.getElementById("toast-summary")!;
-  const toastFact = document.getElementById("toast-fact")!;
   const closeToastBtn = document.getElementById("close-toast")!;
 
-  // Manual & Badge modals
+  // Journal & Badge Modals
   const manualModal = document.getElementById("manual-modal")!;
   const closeManualBtn = document.getElementById("close-manual")!;
   const manualGrid = document.getElementById("manual-grid")!;
@@ -121,71 +228,71 @@ async function bootstrap(): Promise<void> {
   const badgeOpenManualBtn = document.getElementById("badge-open-manual")!;
   const badgePlayAgainBtn = document.getElementById("badge-play-again")!;
 
-  // Audio controls
+  // Persistent Settings & Sound Engine
+  const settings = loadSettings();
   const sound = new SoundEngine();
-  const toggleWindBtn = document.getElementById("toggle-wind")!;
-  const toggleEngineBtn = document.getElementById("toggle-engine")!;
-  const toggleMuteBtn = document.getElementById("toggle-mute")!;
-  let isMuted = false;
+  sound.setVolume(settings.volume);
 
-  const syncEngineButtons = () => {
-    toggleEngineBtn.classList.toggle("active", sound.isEngineOn);
-    driveEngineBtn.classList.toggle("active", sound.isEngineOn);
-    driveEngineBtn.textContent = sound.isEngineOn ? "Engine: ON" : "Engine Audio";
+  // Unlock live Title Screen ambience on first pointer interaction
+  const unlockAmbienceOnce = () => {
+    sound.unlock();
+    if (mode === "title" || mode === "play") {
+      sound.setWind(true);
+      sound.setOutdoorNature(true);
+    }
+    window.removeEventListener("pointerdown", unlockAmbienceOnce);
+    window.removeEventListener("keydown", unlockAmbienceOnce);
   };
+  window.addEventListener("pointerdown", unlockAmbienceOnce);
+  window.addEventListener("keydown", unlockAmbienceOnce);
 
-  toggleWindBtn.addEventListener("click", () => {
-    const next = !sound.isWindOn;
-    sound.setWind(next);
-    toggleWindBtn.classList.toggle("active", next);
-    sound.click();
-  });
-
-  toggleEngineBtn.addEventListener("click", () => {
-    sound.setEngine(!sound.isEngineOn);
-    syncEngineButtons();
-    sound.click();
-  });
-
-  driveEngineBtn.addEventListener("click", () => {
-    sound.setEngine(!sound.isEngineOn);
-    syncEngineButtons();
-    sound.click();
-  });
-
-  toggleMuteBtn.addEventListener("click", () => {
-    isMuted = !isMuted;
-    sound.setMuted(isMuted);
-    toggleMuteBtn.textContent = isMuted ? "🔇" : "🔊";
-    toggleMuteBtn.classList.toggle("active", isMuted);
-  });
-
-  // 3D Scene, Tank, Open World & Driving Systems
+  // 3D Scene, Tank, Open World, Unified Fleet & Foot Systems
   const manager = new SceneManager(canvas);
+  manager.applyQuality(settings.quality);
+
   const tank = new TankController();
   manager.scene.add(tank.group);
 
-  loadingStatus.textContent = "Generating 400m countryside proving ground…";
+  loadingStatus.textContent = "Building 1944 Normandy countryside…";
   const openWorld = new OpenWorld();
-  openWorld.group.visible = false;
   manager.scene.add(openWorld.group);
 
-  const dust = new DustParticles(90);
-  dust.group.visible = false;
+  const livingWorld = new LivingWorld(openWorld.colliders);
+  openWorld.group.add(livingWorld.group);
+  livingWorld.load();
+
+  const people = new WW2PeopleManager(openWorld.colliders);
+  openWorld.group.add(people.npcGroup);
+  people.load();
+
+  const fieldHq = new FieldHqInterior();
+  manager.scene.add(fieldHq.group);
+
+  const dust = new DustParticles(110);
   manager.scene.add(dust.group);
 
   const trackMarks = new TrackMarks(200);
-  trackMarks.group.visible = false;
   manager.scene.add(trackMarks.group);
 
-  const driver = new DriveController(tank.group, openWorld, dust, trackMarks);
+  const fleet = new VehicleManager(tank.group, openWorld, dust, trackMarks);
+  openWorld.group.add(fleet.fleetGroup);
+  const fleetLoadPromise = fleet.loadModels();
+
+  const foot = new FootController(canvas, openWorld, people, fieldHq, sound);
   const minimap = new Minimap(minimapCanvas, openWorld);
 
-  // Sprint 2 plug-and-play optional asset loader (silently skips unpopulated slots)
+  // Spawn player at Crossroads/Farmhouse facing the parked Willys Jeep, Sherman & Farmhouse HQ
+  const SPAWN_X = -6.2;
+  const SPAWN_Z = -56.5;
+  const SPAWN_YAW = 2.65; // looking gently NNW toward Jeep, Farmhouse & road bend
+  foot.spawnAt(SPAWN_X, SPAWN_Z, SPAWN_YAW, 0.08);
+
+  // Optional plug-and-play assets from catalog
   const optionalActors: LoadedCatalogObject[] = [];
   loadAssetCatalog().then(async (catalog) => {
     if (!catalog) return;
     for (const entry of catalog.assets) {
+      if (entry.id === "p51_mustang" || entry.id === "heavy_truck" || entry.id === "willys_jeep") continue;
       const loaded = await tryLoadOptionalAsset(entry);
       if (!loaded) continue;
       if (entry.spawn) {
@@ -198,18 +305,19 @@ async function bootstrap(): Promise<void> {
     }
   });
 
-  loadingStatus.textContent = "Loading overcast HDRI environment…";
+  loadingStatus.textContent = "Loading Golden Hour sky & lighting…";
   const hdriPromise = manager.loadHDRI("/assets/hdris/field_overcast.hdr").catch((err) => {
     console.warn("HDRI fallback:", err);
   });
 
-  loadingStatus.textContent = "Loading M4A3E8 Sherman (.glb)…";
+  loadingStatus.textContent = "Loading M4A3E8 Sherman & vehicles…";
   const tankMeta = await tank.load(
     "/assets/tanks/m4_sherman.glb",
     "/assets/tanks/m4_sherman.meta.json"
   );
-  await hdriPromise;
-  manager.setDefaultCameraFromBox(tank.box);
+  await Promise.all([hdriPromise, fleetLoadPromise]);
+  manager.applyPreset(settings.lighting);
+  fleet.ensureShermanInWorld();
 
   if (tank.canControlTurret && tank.canControlBarrel) {
     pivotBadge.className = "pivot-badge ok";
@@ -221,29 +329,34 @@ async function bootstrap(): Promise<void> {
     turretLabel.textContent = "Turntable Yaw";
     barrelSlider.disabled = true;
   }
-
   barrelSlider.min = String(tank.minPitch);
   barrelSlider.max = String(tank.maxPitch);
   if (tankMeta?.display_name) {
-    document.getElementById("tank-name")!.textContent = tankMeta.display_name;
+    const tn = document.getElementById("tank-name");
+    if (tn) tn.textContent = tankMeta.display_name;
   }
 
-  // Persistent Progress / Field Manual / Discovered Landmarks
+  // Persistent Progress / Field Journal / Discovered Landmarks
   const progress = loadProgress();
   const unlockedSet = new Set<string>(progress.unlockedIds);
-  for (const id of progress.discoveredLandmarks) {
-    openWorld.markDiscovered(id);
+  for (const id of progress.discoveredLandmarks) openWorld.markDiscovered(id);
+  for (const id of progress.discoveredHqItems) {
+    const it = fieldHq.interactables.find((x) => x.id === id);
+    if (it) it.discovered = true;
   }
 
   function syncProgressUI(): void {
     const count = FIELD_MANUAL_ENTRIES.filter((e) => unlockedSet.has(e.id)).length;
-    manualCountEl.textContent = `${count}/${FIELD_MANUAL_ENTRIES.length}`;
+    const label = `${count}/${FIELD_MANUAL_ENTRIES.length}`;
+    manualCountEl.textContent = label;
+    hudJournalCount.textContent = label;
     manualSummaryText.textContent = `${count} of ${FIELD_MANUAL_ENTRIES.length} entries discovered`;
     manualBadgeChip.classList.toggle("hidden", !progress.badgeEarned);
-    const lmCount = openWorld.markers.filter((m) => m.discovered).length;
-    driveDiscoveriesEl.textContent = `${lmCount}/${openWorld.markers.length}`;
     progress.unlockedIds = Array.from(unlockedSet);
     progress.discoveredLandmarks = openWorld.markers.filter((m) => m.discovered).map((m) => m.id);
+    progress.discoveredHqItems = fieldHq.interactables
+      .filter((i) => !i.isExit && i.discovered)
+      .map((i) => i.id);
     saveProgress(progress);
   }
 
@@ -270,21 +383,133 @@ async function bootstrap(): Promise<void> {
         card.innerHTML = `
           <span class="card-kicker">🔒 LOCKED • ${entry.category}</span>
           <h3>Field Entry Undiscovered</h3>
-          <p>Complete Recon Mission challenges or inspect this area in Free Explore to unlock its specs.</p>
+          <p>Explore Normandy landmarks, inspect vehicles, or visit Farmhouse HQ to unlock.</p>
         `;
       }
       manualGrid.appendChild(card);
     }
   }
 
-  btnFieldManual.addEventListener("click", () => {
+  // App State
+  let mode: AppMode = "title";
+  let currentPrompt: ContextPrompt | null = null;
+  let binoActive = false;
+  let binoYaw = 0.15;
+
+  // Cinematic swoop transition from Title orbit -> First-Person eye level
+  let transitionActive = false;
+  let transitionT = 0;
+  const transitionStartPos = new THREE.Vector3();
+  const transitionStartLook = new THREE.Vector3();
+  const transitionEndPos = new THREE.Vector3();
+  const transitionEndLook = new THREE.Vector3();
+  const transitionDuration = 1.65;
+
+  // Smooth exit camera glide (from vehicle chase cam -> side door eye level)
+  let exitGlideT = 1;
+  const exitGlideFromPos = new THREE.Vector3();
+  const exitGlideFromLook = new THREE.Vector3();
+
+  // Orbit look-at cache for seamless Title -> Play swoop
+  const orbitTarget = new THREE.Vector3(-8, 3.2, -62);
+  const currentLookVec = new THREE.Vector3(-8, 3.2, -62);
+
+  // Settings UI sync
+  const applyTouchUi = () => {
+    document.body.classList.toggle("touch-ui", settings.touchUi);
+    settingTouchToggle.classList.toggle("on", settings.touchUi);
+    settingTouchToggle.setAttribute("aria-checked", String(settings.touchUi));
+    const showTouch = settings.touchUi && mode === "play" && !binoActive && !isAnyModalOpen();
+    touchLayer.classList.toggle("hidden", !showTouch);
+    touchExitBtn.classList.toggle("hidden", !fleet.activeId);
+    if (!settings.touchUi) thumbstick.reset();
+  };
+
+  const syncSettingsUI = () => {
+    settingVolume.value = String(Math.round(settings.volume * 100));
+    volumeVal.textContent = `${Math.round(settings.volume * 100)}%`;
+    document.querySelectorAll<HTMLButtonElement>("[data-quality]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.quality === settings.quality);
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.preset === settings.lighting);
+    });
+    settingsIngameActions.classList.toggle("hidden", mode === "title");
+    applyTouchUi();
+  };
+
+  settingVolume.addEventListener("input", () => {
+    const v = Number(settingVolume.value) / 100;
+    settings.volume = v;
+    sound.setVolume(v);
+    volumeVal.textContent = `${Math.round(v * 100)}%`;
+    saveSettings(settings);
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-quality]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      sound.click();
+      settings.quality = btn.dataset.quality as GraphicsQuality;
+      manager.applyQuality(settings.quality);
+      saveSettings(settings);
+      syncSettingsUI();
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      sound.click();
+      settings.lighting = btn.dataset.preset as LightingPreset;
+      manager.applyPreset(settings.lighting);
+      saveSettings(settings);
+      syncSettingsUI();
+    });
+  });
+
+  settingTouchToggle.addEventListener("click", () => {
+    sound.click();
+    settings.touchUi = !settings.touchUi;
+    saveSettings(settings);
+    syncSettingsUI();
+  });
+
+  function isAnyModalOpen(): boolean {
+    return (
+      !settingsModal.classList.contains("hidden") ||
+      !manualModal.classList.contains("hidden") ||
+      !mapModal.classList.contains("hidden") ||
+      !radioModal.classList.contains("hidden") ||
+      !badgeModal.classList.contains("hidden")
+    );
+  }
+
+  function openJournal(): void {
     sound.click();
     renderFieldManual();
     manualModal.classList.remove("hidden");
-  });
+    applyTouchUi();
+  }
+
+  function openSettings(): void {
+    sound.click();
+    syncSettingsUI();
+    settingsModal.classList.remove("hidden");
+    applyTouchUi();
+  }
+
+  function closeSettings(): void {
+    sound.click();
+    settingsModal.classList.add("hidden");
+    applyTouchUi();
+  }
+
+  btnTitleJournal.addEventListener("click", openJournal);
+  btnHudJournal.addEventListener("click", openJournal);
+  btnFieldManual.addEventListener("click", openJournal);
   closeManualBtn.addEventListener("click", () => {
     sound.click();
     manualModal.classList.add("hidden");
+    applyTouchUi();
   });
   manualUnlockAllBtn.addEventListener("click", () => {
     sound.success();
@@ -292,20 +517,458 @@ async function bootstrap(): Promise<void> {
     renderFieldManual();
   });
 
-  // App Mode
-  type AppMode = "explore" | "mission" | "drive";
-  let mode: AppMode = "explore";
+  btnTitleSettings.addEventListener("click", openSettings);
+  btnHudSettings.addEventListener("click", openSettings);
+  closeSettingsBtn.addEventListener("click", closeSettings);
+  btnSettingsResume.addEventListener("click", closeSettings);
+
+  // Toast helper
+  let toastTimer: number | null = null;
+  function openInfoToast(tag: string, title: string): void {
+    toastTag.textContent = tag;
+    toastTitle.textContent = title;
+    discoveryToast.classList.remove("hidden");
+    if (toastTimer !== null) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => {
+      discoveryToast.classList.add("hidden");
+      toastTimer = null;
+    }, 3400);
+  }
+  closeToastBtn.addEventListener("click", () => {
+    sound.click();
+    discoveryToast.classList.add("hidden");
+  });
+
+  // OP-4 Binoculars setup
+  const binoSpotted = new Set<string>();
+  const binoTargets = [
+    {
+      id: "bino-sherman",
+      label: "M4A3E8 Sherman",
+      mapLeft: "50%",
+      mapTop: "49%",
+      getPos: () => fleet.getVehicle("sherman").pos.clone().add(new THREE.Vector3(0, 2.2, 0)),
+    },
+    {
+      id: "bino-bridge",
+      label: "East Timber Bridge",
+      mapLeft: "75%",
+      mapTop: "54%",
+      getPos: () => new THREE.Vector3(88, getTerrainHeight(88, 21) + 2.0, 21),
+    },
+    {
+      id: "bino-depot",
+      label: "Old Supply Depot",
+      mapLeft: "64%",
+      mapTop: "40%",
+      getPos: () => new THREE.Vector3(48, getTerrainHeight(48, -32) + 2.2, -32),
+    },
+    {
+      id: "bino-ridge",
+      label: "NW Ridge Overlook",
+      mapLeft: "23%",
+      mapTop: "31%",
+      getPos: () => new THREE.Vector3(-88, getTerrainHeight(-88, -74) + 3.0, -74),
+    },
+  ];
+  const syncPhotoPinsOnMap = () => {
+    mapPhotoPins.innerHTML = "";
+    for (const bt of binoTargets) {
+      if (!binoSpotted.has(bt.id)) continue;
+      const pin = document.createElement("button");
+      pin.className = "map-pin photo-pin";
+      pin.style.left = bt.mapLeft;
+      pin.style.top = bt.mapTop;
+      pin.textContent = `📷 ${bt.label}`;
+      pin.addEventListener("click", () => {
+        sound.click();
+        mapNote.textContent = `Recon Photo Logged: ${bt.label} tagged from OP-4 Bunker.`;
+      });
+      mapPhotoPins.appendChild(pin);
+    }
+  };
+  const binoPinMap = new Map<string, HTMLButtonElement>();
+  for (const bt of binoTargets) {
+    const el = document.createElement("button");
+    el.className = "bino-target";
+    el.textContent = bt.label;
+    el.addEventListener("click", () => {
+      if (!binoSpotted.has(bt.id)) {
+        binoSpotted.add(bt.id);
+        el.classList.add("spotted");
+        sound.shutter();
+        binoSpottedCount.textContent = `${binoSpotted.size}/${binoTargets.length}`;
+        syncPhotoPinsOnMap();
+      } else {
+        sound.click();
+      }
+    });
+    binoTargetsLayer.appendChild(el);
+    binoPinMap.set(bt.id, el);
+  }
+  binoSnapBtn.addEventListener("click", () => {
+    sound.shutter();
+    shutterFlash.classList.remove("hidden");
+    window.setTimeout(() => shutterFlash.classList.add("hidden"), 110);
+    let bestTarget: (typeof binoTargets)[number] | null = null;
+    let bestDist = Infinity;
+    for (const bt of binoTargets) {
+      const p = bt.getPos().project(manager.camera);
+      if (p.z < -1 || p.z > 1) continue;
+      const d = Math.hypot(p.x, p.y);
+      if (d < 0.72 && d < bestDist) {
+        bestDist = d;
+        bestTarget = bt;
+      }
+    }
+    if (bestTarget && !binoSpotted.has(bestTarget.id)) {
+      binoSpotted.add(bestTarget.id);
+      binoPinMap.get(bestTarget.id)?.classList.add("spotted");
+      binoSpottedCount.textContent = `${binoSpotted.size}/${binoTargets.length}`;
+      syncPhotoPinsOnMap();
+      openInfoToast("PHOTO TAGGED", bestTarget.label);
+    } else if (bestTarget) {
+      openInfoToast("SNAPSHOT SAVED", bestTarget.label);
+    } else {
+      openInfoToast("SNAPSHOT SAVED", "Normandy Valley");
+    }
+  });
+
+  function enterBinoculars(): void {
+    binoActive = true;
+    binoYaw = 0.18;
+    binoOverlay.classList.remove("hidden");
+    discoveryToast.classList.add("hidden");
+    manager.camera.fov = 22;
+    manager.camera.updateProjectionMatrix();
+    sound.click();
+    applyTouchUi();
+  }
+  function exitBinoculars(): void {
+    binoActive = false;
+    binoOverlay.classList.add("hidden");
+    manager.camera.fov = 42;
+    manager.camera.updateProjectionMatrix();
+    sound.click();
+    applyTouchUi();
+  }
+  binoExitBtn.addEventListener("click", exitBinoculars);
+  touchBinoBtn.addEventListener("click", () => {
+    if (binoActive) exitBinoculars();
+    else enterBinoculars();
+  });
+
+  let binoDragging = false;
+  let binoLastX = 0;
+  canvas.addEventListener("pointerdown", (e) => {
+    if (binoActive) {
+      binoDragging = true;
+      binoLastX = e.clientX;
+    }
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (binoActive && binoDragging) {
+      const dx = e.clientX - binoLastX;
+      binoLastX = e.clientX;
+      binoYaw -= dx * 0.004;
+    }
+  });
+  window.addEventListener("pointerup", () => {
+    binoDragging = false;
+  });
+
+  // Aerial Map Modal
+  closeMapBtn.addEventListener("click", () => {
+    sound.click();
+    mapModal.classList.add("hidden");
+    applyTouchUi();
+  });
+  mapZoom.addEventListener("input", () => {
+    mapStage.style.transform = `scale(${mapZoom.value})`;
+  });
+  document.querySelectorAll<HTMLButtonElement>(".map-pin").forEach((pin) => {
+    pin.addEventListener("click", () => {
+      sound.click();
+      document.querySelectorAll(".map-pin").forEach((p) => p.classList.remove("active"));
+      pin.classList.add("active");
+      mapNote.textContent = pin.dataset.mapNote ?? "";
+    });
+  });
+
+  // Field Radio Modal
+  let radioTimer: number | null = null;
+  closeRadioBtn.addEventListener("click", () => {
+    sound.click();
+    radioModal.classList.add("hidden");
+    if (radioTimer) {
+      window.clearInterval(radioTimer);
+      radioTimer = null;
+    }
+    applyTouchUi();
+  });
+  radioPlayBtn.addEventListener("click", () => {
+    sound.playRadioBroadcast();
+    radioTranscript.innerHTML =
+      `<strong>[MORSE: . .- ... -.-- / ---.. ]</strong><br/>“Easy Eight Net, OP-4 weather update: Golden skies clearing, East Timber Bridge rated for 40 tonnes. Safe recon, over!”`;
+    if (radioTimer) window.clearInterval(radioTimer);
+    let ticks = 0;
+    radioTimer = window.setInterval(() => {
+      ticks++;
+      radioMeter.style.width = `${28 + Math.round(Math.random() * 68)}%`;
+      if (ticks > 20 && radioTimer) {
+        window.clearInterval(radioTimer);
+        radioTimer = null;
+        radioMeter.style.width = "14%";
+      }
+    }, 120);
+  });
+
+  // Mode Transitions
+  function enterTitleScreen(): void {
+    mode = "title";
+    transitionActive = false;
+    if (fleet.activeId) {
+      fleet.exit();
+    }
+    if (binoActive) exitBinoculars();
+    if (foot.insideHq) foot.exitFieldHq();
+    sound.setEngine(false);
+    sound.setIndoorAmbience(false);
+    sound.setWind(true);
+    sound.setOutdoorNature(true);
+
+    manager.museumGroup.visible = false;
+    openWorld.group.visible = true;
+    dust.group.visible = true;
+    trackMarks.group.visible = true;
+    fieldHq.group.visible = false;
+    hotspotLayer.style.display = "none";
+    manager.controls.enabled = false;
+
+    titleScreen.classList.remove("hidden");
+    hudCorner.classList.add("hidden");
+    compassBar.classList.add("hidden");
+    worldHud.classList.add("hidden");
+    promptStack.classList.add("hidden");
+    vehicleSpeedo.classList.add("hidden");
+    museumHeader.classList.add("hidden");
+    museumFooter.classList.add("hidden");
+    specsCard.classList.add("hidden");
+    missionCard.classList.add("hidden");
+    detailCard.classList.add("hidden");
+    settingsModal.classList.add("hidden");
+    discoveryToast.classList.add("hidden");
+    applyTouchUi();
+  }
+
+  function startPlayingFromTitle(): void {
+    sound.unlock();
+    sound.click();
+    sound.setWind(true);
+    sound.setOutdoorNature(true);
+    sound.setIndoorAmbience(false);
+
+    // Ensure player starts cleanly at Crossroads/Farmhouse on foot
+    foot.spawnAt(SPAWN_X, SPAWN_Z, SPAWN_YAW, 0.08);
+    const eyePose = foot.getEyeCameraPose();
+
+    transitionStartPos.copy(manager.camera.position);
+    transitionStartLook.copy(currentLookVec);
+    transitionEndPos.copy(eyePose.pos);
+    transitionEndLook.copy(eyePose.look);
+    transitionT = 0;
+    transitionActive = true;
+
+    mode = "play";
+    titleScreen.classList.add("hidden");
+    hudCorner.classList.remove("hidden");
+    compassBar.classList.remove("hidden");
+    worldHud.classList.remove("hidden");
+    vehicleSpeedo.classList.add("hidden");
+    museumHeader.classList.add("hidden");
+    museumFooter.classList.add("hidden");
+    specsCard.classList.add("hidden");
+    missionCard.classList.add("hidden");
+    detailCard.classList.add("hidden");
+    applyTouchUi();
+  }
+
+  function enterVehicle(v: ManagedVehicle): void {
+    sound.click();
+    sound.setEngineProfile(v.profile.id);
+    sound.setEngine(true);
+    const target = foot.getEyeCameraPose().look;
+    fleet.enter(v.profile.id, manager.camera.position, target);
+    speedoVehicleName.textContent = v.profile.displayName;
+    vehicleSpeedo.classList.remove("hidden");
+    promptStack.classList.add("hidden");
+    applyTouchUi();
+  }
+
+  function exitActiveVehicle(): void {
+    if (!fleet.activeId) return;
+    sound.click();
+    sound.setEngine(false);
+    exitGlideFromPos.copy(manager.camera.position);
+    const av = fleet.active!;
+    exitGlideFromLook.set(av.pos.x, av.pos.y + 1.8, av.pos.z);
+
+    const result = fleet.exit();
+    if (result) {
+      foot.spawnAt(result.exitPos.x, result.exitPos.z, result.exitYaw, 0.08);
+    }
+    exitGlideT = 0;
+    vehicleSpeedo.classList.add("hidden");
+    manager.controls.enabled = false;
+    applyTouchUi();
+  }
+
+  function executeFootAction(action: FootPromptAction): void {
+    if (action.kind === "enter-hq") {
+      sound.click();
+      discoveryToast.classList.add("hidden");
+      foot.enterFieldHq();
+      sound.setIndoorAmbience(true);
+      sound.setOutdoorNature(false);
+      openInfoToast("FARMHOUSE HQ", "Command Room");
+      return;
+    }
+    if (action.kind === "bunker-slit") {
+      enterBinoculars();
+      return;
+    }
+    if (action.kind === "npc") {
+      const { spec } = action.npc;
+      action.npc.talked = true;
+      sound.radioChirp();
+      if (spec.unlockManualId) unlockEntries([spec.unlockManualId]);
+      openInfoToast(spec.role, spec.name);
+      return;
+    }
+    if (action.kind === "interior-item") {
+      const { item } = action;
+      if (item.isExit) {
+        sound.click();
+        discoveryToast.classList.add("hidden");
+        foot.exitFieldHq();
+        sound.setIndoorAmbience(false);
+        sound.setOutdoorNature(true);
+        return;
+      }
+      item.discovered = true;
+      if (item.unlockManualId) unlockEntries([item.unlockManualId]);
+      else syncProgressUI();
+      if (item.id === "hq-map") {
+        sound.click();
+        mapModal.classList.remove("hidden");
+        applyTouchUi();
+      } else if (item.id === "hq-radio") {
+        sound.click();
+        radioModal.classList.remove("hidden");
+        applyTouchUi();
+      } else {
+        sound.success();
+        openInfoToast(item.tag, item.title);
+      }
+    }
+  }
+
+  function executeContextPrompt(p: ContextPrompt): void {
+    if (p.kind === "vehicle") {
+      enterVehicle(p.vehicle);
+    } else {
+      executeFootAction(p.action);
+    }
+  }
+
+  // Optional Archive / Recon Quiz Mode (tucked neatly inside Settings)
   let missionIdx = 0;
   let score = 0;
   let attempts = 0;
   let correctFirstTry = 0;
   let stepSolved = false;
   let stepMissed = false;
-
-  // Hotspots setup
   let activeHotspotId: string | null = null;
   const pinMap = new Map<string, HTMLButtonElement>();
   const listBtnMap = new Map<string, HTMLButtonElement>();
+
+  function resetTankToMuseumOrigin(): void {
+    tank.group.position.set(0, 0, 0);
+    tank.group.rotation.order = "XYZ";
+    tank.group.rotation.set(0, 0, 0);
+    manager.followShadowTarget(new THREE.Vector3(0, 0, 0));
+    manager.controls.enabled = true;
+    manager.setDefaultCameraFromBox(tank.box);
+    sound.setEngine(false);
+  }
+
+  function enterArchiveMode(quiz = false): void {
+    if (fleet.activeId) fleet.exit();
+    if (foot.insideHq) foot.exitFieldHq();
+    if (binoActive) exitBinoculars();
+    settingsModal.classList.add("hidden");
+    sound.setPlaneProximity(999, false);
+    sound.setOutdoorNature(false);
+    sound.setIndoorAmbience(false);
+
+    mode = quiz ? "mission" : "archive";
+    titleScreen.classList.add("hidden");
+    hudCorner.classList.add("hidden");
+    compassBar.classList.add("hidden");
+    worldHud.classList.add("hidden");
+    promptStack.classList.add("hidden");
+    touchLayer.classList.add("hidden");
+
+    manager.museumGroup.visible = true;
+    openWorld.group.visible = false;
+    dust.group.visible = false;
+    trackMarks.group.visible = false;
+    hotspotLayer.style.display = "block";
+    museumHeader.classList.remove("hidden");
+    museumFooter.classList.remove("hidden");
+    btnPlayMission.classList.toggle("active", quiz);
+
+    resetTankToMuseumOrigin();
+    if (quiz) {
+      missionIdx = 0;
+      score = 0;
+      attempts = 0;
+      correctFirstTry = 0;
+      specsCard.classList.add("hidden");
+      missionCard.classList.remove("hidden");
+      renderMissionStep();
+    } else {
+      specsCard.classList.remove("hidden");
+      missionCard.classList.add("hidden");
+      clearHotspot();
+    }
+  }
+
+  function returnToOpenWorldFromArchive(): void {
+    sound.click();
+    mode = "play";
+    museumHeader.classList.add("hidden");
+    museumFooter.classList.add("hidden");
+    specsCard.classList.add("hidden");
+    missionCard.classList.add("hidden");
+    detailCard.classList.add("hidden");
+    badgeModal.classList.add("hidden");
+    hotspotLayer.style.display = "none";
+
+    manager.museumGroup.visible = false;
+    openWorld.group.visible = true;
+    dust.group.visible = true;
+    trackMarks.group.visible = true;
+    hudCorner.classList.remove("hidden");
+    compassBar.classList.remove("hidden");
+    worldHud.classList.remove("hidden");
+    manager.controls.enabled = false;
+    tank.setYaw(0);
+    fleet.ensureShermanInWorld();
+    sound.setWind(true);
+    sound.setOutdoorNature(true);
+    applyTouchUi();
+  }
 
   function focusHotspot(hs: HotspotSpec): void {
     const worldPos = tank.getHotspotWorldPos(hs.anchorNorm);
@@ -315,7 +978,6 @@ async function bootstrap(): Promise<void> {
     }
     manager.focusOn(worldPos, offset);
   }
-
   function showHotspotDetail(hs: HotspotSpec): void {
     activeHotspotId = hs.id;
     detailTag.textContent = hs.tag;
@@ -323,14 +985,11 @@ async function bootstrap(): Promise<void> {
     detailSummary.textContent = hs.summary;
     detailFact.textContent = hs.funFact;
     detailCard.classList.remove("hidden");
-
     for (const [id, el] of pinMap) el.classList.toggle("active", id === hs.id);
     for (const [id, el] of listBtnMap) el.classList.toggle("active", id === hs.id);
-
     unlockEntries([hs.id]);
     focusHotspot(hs);
   }
-
   function clearHotspot(): void {
     activeHotspotId = null;
     detailCard.classList.add("hidden");
@@ -338,22 +997,18 @@ async function bootstrap(): Promise<void> {
     for (const el of listBtnMap.values()) el.classList.remove("active");
     manager.resetCamera();
   }
-
   function showMissionFeedback(isOk: boolean, msg: string): void {
     missionFeedback.className = `mission-feedback ${isOk ? "ok" : "retry"}`;
     missionFeedback.textContent = msg;
     missionFeedback.classList.remove("hidden");
   }
-
   function setPinPulse(active: boolean): void {
     for (const el of pinMap.values()) el.classList.toggle("pulse", active);
   }
-
   function renderMissionStep(): void {
     const m: ReconMission = RECON_MISSIONS[missionIdx];
     stepSolved = false;
     stepMissed = false;
-
     missionCode.textContent = m.code;
     missionScoreEl.textContent = String(score);
     missionStepLabel.textContent = `Challenge ${missionIdx + 1} of ${RECON_MISSIONS.length}`;
@@ -364,7 +1019,6 @@ async function bootstrap(): Promise<void> {
     missionFeedback.classList.add("hidden");
     missionNextBtn.classList.add("hidden");
     detailCard.classList.add("hidden");
-
     if (m.type === "quiz" && m.options) {
       setPinPulse(false);
       missionLocateTip.classList.add("hidden");
@@ -382,13 +1036,11 @@ async function bootstrap(): Promise<void> {
       missionQuizOptions.classList.add("hidden");
       missionLocateTip.classList.remove("hidden");
     }
-
     missionNextBtn.textContent =
       missionIdx === RECON_MISSIONS.length - 1 ? "Claim Badge ★" : "Next Challenge →";
     manager.resetCamera();
     sound.radioChirp();
   }
-
   function markStepCorrect(m: ReconMission, focusId?: string): void {
     stepSolved = true;
     attempts++;
@@ -405,13 +1057,11 @@ async function bootstrap(): Promise<void> {
     showMissionFeedback(true, m.explanation);
     missionNextBtn.classList.remove("hidden");
     sound.success();
-
     if (focusId) {
       const hs = SHERMAN_HOTSPOTS.find((h) => h.id === focusId);
       if (hs) focusHotspot(hs);
     }
   }
-
   function handleQuizAnswer(m: ReconMission, optId: string, btn: HTMLButtonElement): void {
     if (stepSolved) return;
     if (optId === m.correctOptionId) {
@@ -428,31 +1078,24 @@ async function bootstrap(): Promise<void> {
       sound.tryAgain();
     }
   }
-
   function handleMissionHotspotClick(hs: HotspotSpec): void {
     const m = RECON_MISSIONS[missionIdx];
     if (stepSolved || m.type !== "locate") return;
-
     if (hs.id === m.targetHotspotId) {
       for (const [id, el] of pinMap) el.classList.toggle("active", id === hs.id);
       markStepCorrect(m, hs.id);
     } else {
       stepMissed = true;
-      showMissionFeedback(
-        false,
-        `That’s the ${hs.label}. Keep searching—tap “Need a Hint?” if you want a clue!`
-      );
+      showMissionFeedback(false, `That’s the ${hs.label}. Keep searching!`);
       focusHotspot(hs);
       sound.tryAgain();
     }
   }
-
   function finishMission(): void {
     progress.badgeEarned = true;
     progress.bestScore = Math.max(progress.bestScore, score);
     unlockEntries(FIELD_MANUAL_ENTRIES.map((e) => e.id));
     saveProgress(progress);
-
     const accuracy = attempts > 0 ? Math.round((correctFirstTry / attempts) * 100) : 100;
     badgeFinalScore.textContent = `${score} pts`;
     badgeEntries.textContent = `${FIELD_MANUAL_ENTRIES.length} / ${FIELD_MANUAL_ENTRIES.length}`;
@@ -461,132 +1104,13 @@ async function bootstrap(): Promise<void> {
     sound.badgeUnlock();
   }
 
-  function updateCamBtnLabel(): void {
-    const labels = { chase: "Chase", hatch: "Commander Hatch", orbit: "Free Orbit" };
-    driveCamBtn.innerHTML = `Cam: ${labels[driver.cameraMode]} <kbd>C</kbd>`;
-  }
-
-  function resetTankToMuseumOrigin(): void {
-    tank.group.position.set(0, 0, 0);
-    tank.group.rotation.order = "XYZ";
-    tank.group.rotation.set(0, 0, 0);
-    manager.followShadowTarget(new THREE.Vector3(0, 0, 0));
-    manager.controls.enabled = true;
-    manager.setDefaultCameraFromBox(tank.box);
-    sound.setEngineSpeed(0);
-  }
-
-  function setMode(next: AppMode): void {
-    mode = next;
-    btnExploreMode.classList.toggle("active", next === "explore");
-    btnDriveMode.classList.toggle("active", next === "drive");
-    btnPlayMission.classList.toggle("active", next === "mission");
-
-    const isDrive = next === "drive";
-    manager.museumGroup.visible = !isDrive;
-    openWorld.group.visible = isDrive;
-    dust.group.visible = isDrive;
-    trackMarks.group.visible = isDrive;
-    hotspotLayer.style.display = isDrive ? "none" : "block";
-    museumFooter.classList.toggle("hidden", isDrive);
-    driveHud.classList.toggle("hidden", !isDrive);
-    discoveryToast.classList.add("hidden");
-    detailCard.classList.add("hidden");
-    badgeModal.classList.add("hidden");
-
-    if (next === "explore") {
-      setPinPulse(false);
-      specsCard.classList.remove("hidden");
-      missionCard.classList.add("hidden");
-      resetTankToMuseumOrigin();
-      clearHotspot();
-    } else if (next === "mission") {
-      missionIdx = 0;
-      score = 0;
-      attempts = 0;
-      correctFirstTry = 0;
-      specsCard.classList.add("hidden");
-      missionCard.classList.remove("hidden");
-      resetTankToMuseumOrigin();
-      renderMissionStep();
-    } else {
-      // Drive & Explore
-      setPinPulse(false);
-      specsCard.classList.add("hidden");
-      missionCard.classList.add("hidden");
-      tank.setYaw(0);
-      driver.resetToSpawn();
-      driver.cameraMode = "chase";
-      updateCamBtnLabel();
-      sound.radioChirp();
-    }
-  }
-
-  btnExploreMode.addEventListener("click", () => {
-    sound.click();
-    setMode("explore");
-  });
-  btnDriveMode.addEventListener("click", () => {
-    sound.click();
-    setMode("drive");
-  });
-  btnPlayMission.addEventListener("click", () => {
-    sound.click();
-    setMode("mission");
-  });
-  missionExitBtn.addEventListener("click", () => {
-    sound.click();
-    setMode("explore");
-  });
-  missionHintBtn.addEventListener("click", () => {
-    sound.click();
-    missionHintText.classList.toggle("hidden");
-  });
-  missionNextBtn.addEventListener("click", () => {
-    sound.click();
-    if (missionIdx < RECON_MISSIONS.length - 1) {
-      missionIdx++;
-      renderMissionStep();
-    } else {
-      finishMission();
-    }
-  });
-
-  driveCamBtn.addEventListener("click", () => {
-    sound.click();
-    driver.cycleCameraMode();
-    updateCamBtnLabel();
-  });
-  driveRespawnBtn.addEventListener("click", () => {
-    sound.click();
-    driver.resetToSpawn();
-  });
-  closeToastBtn.addEventListener("click", () => {
-    sound.click();
-    discoveryToast.classList.add("hidden");
-  });
-
-  badgeOpenManualBtn.addEventListener("click", () => {
-    sound.click();
-    badgeModal.classList.add("hidden");
-    setMode("explore");
-    renderFieldManual();
-    manualModal.classList.remove("hidden");
-  });
-  badgePlayAgainBtn.addEventListener("click", () => {
-    sound.click();
-    setMode("mission");
-  });
-
-  // Wire up hotspot pins & sidebar buttons
   for (const hs of SHERMAN_HOTSPOTS) {
     const pin = document.createElement("button");
     pin.className = "hotspot-pin";
     pin.innerHTML = `<span class="hotspot-dot">${hs.number}</span><span>${hs.label}</span>`;
     pin.addEventListener("click", () => {
-      if (mode === "mission") {
-        handleMissionHotspotClick(hs);
-      } else {
+      if (mode === "mission") handleMissionHotspotClick(hs);
+      else {
         sound.click();
         showHotspotDetail(hs);
       }
@@ -605,6 +1129,50 @@ async function bootstrap(): Promise<void> {
     listBtnMap.set(hs.id, item);
   }
 
+  // Wire buttons
+  btnTitlePlay.addEventListener("click", startPlayingFromTitle);
+  btnSettingsInspect.addEventListener("click", () => enterArchiveMode(false));
+  btnSettingsTitle.addEventListener("click", () => {
+    sound.click();
+    enterTitleScreen();
+  });
+  btnBackToWorld.addEventListener("click", returnToOpenWorldFromArchive);
+  btnPlayMission.addEventListener("click", () => {
+    sound.click();
+    enterArchiveMode(true);
+  });
+  missionExitBtn.addEventListener("click", () => enterArchiveMode(false));
+  missionHintBtn.addEventListener("click", () => {
+    sound.click();
+    missionHintText.classList.toggle("hidden");
+  });
+  missionNextBtn.addEventListener("click", () => {
+    sound.click();
+    if (missionIdx < RECON_MISSIONS.length - 1) {
+      missionIdx++;
+      renderMissionStep();
+    } else finishMission();
+  });
+  badgeOpenManualBtn.addEventListener("click", () => {
+    badgeModal.classList.add("hidden");
+    openJournal();
+  });
+  badgePlayAgainBtn.addEventListener("click", () => enterArchiveMode(true));
+
+  btnVehCam.addEventListener("click", () => {
+    sound.click();
+    fleet.cycleCameraMode();
+  });
+  btnVehExit.addEventListener("click", exitActiveVehicle);
+  touchExitBtn.addEventListener("click", exitActiveVehicle);
+
+  btnContextPrompt.addEventListener("click", () => {
+    if (currentPrompt) executeContextPrompt(currentPrompt);
+  });
+  touchInteractBtn.addEventListener("click", () => {
+    if (currentPrompt) executeContextPrompt(currentPrompt);
+  });
+
   document.getElementById("close-detail")!.addEventListener("click", () => {
     sound.click();
     clearHotspot();
@@ -617,25 +1185,11 @@ async function bootstrap(): Promise<void> {
     sound.click();
     clearHotspot();
   });
-
   toggleSpecsBtn.addEventListener("click", () => {
     sound.click();
     const hidden = specsBody.classList.toggle("collapsed");
     toggleSpecsBtn.textContent = hidden ? "+" : "−";
   });
-
-  // Lighting presets
-  document.querySelectorAll<HTMLButtonElement>(".pill-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      sound.click();
-      const preset = btn.dataset.preset as LightingPreset;
-      document.querySelectorAll(".pill-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      manager.applyPreset(preset);
-    });
-  });
-
-  // Turret / barrel sliders
   turretSlider.addEventListener("input", () => {
     const v = Number(turretSlider.value);
     tank.setYaw(v);
@@ -647,47 +1201,120 @@ async function bootstrap(): Promise<void> {
     barrelVal.textContent = `${Math.round(v)}°`;
   });
 
-  // Keyboard controls
+  // Direct 3D tap/click on any parked vehicle or NPC
+  const raycaster = new THREE.Raycaster();
+  const tapNdc = new THREE.Vector2();
+  let downX = 0;
+  let downY = 0;
+  canvas.addEventListener("pointerdown", (e) => {
+    downX = e.clientX;
+    downY = e.clientY;
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    if (mode !== "play" || binoActive || isAnyModalOpen() || fleet.activeId) return;
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 10) return;
+
+    const rect = canvas.getBoundingClientRect();
+    tapNdc.set(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    raycaster.setFromCamera(tapNdc, manager.camera);
+
+    // 1. Check click on any nearby drivable vehicle
+    if (!foot.insideHq) {
+      for (const v of fleet.all) {
+        const dist = Math.hypot(foot.pos.x - v.pos.x, foot.pos.z - v.pos.z);
+        if (dist <= v.profile.interactRadius + 1.5 && raycaster.intersectObject(v.group, true).length > 0) {
+          enterVehicle(v);
+          return;
+        }
+      }
+      // 2. Check click on NPCs
+      const npcHits = raycaster.intersectObject(people.npcGroup, true);
+      if (npcHits.length > 0) {
+        let cur: THREE.Object3D | null = npcHits[0].object;
+        while (cur && !cur.userData.npcId) cur = cur.parent;
+        const npcId = cur?.userData.npcId as string | undefined;
+        const found = people.npcs.find((n) => n.spec.id === npcId);
+        if (found) {
+          executeFootAction({ kind: "npc", label: `Talk to ${found.spec.name}`, npc: found });
+          return;
+        }
+      }
+    }
+  });
+
+  // Keyboard shortcuts
   const keys = new Set<string>();
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
     keys.add(k);
-    if (mode === "drive") {
-      if (k === "c") {
-        sound.click();
-        driver.cycleCameraMode();
-        updateCamBtnLabel();
-      } else if (k === "r") {
-        sound.click();
-        driver.resetToSpawn();
-      }
-    } else if (k === "r") {
-      clearHotspot();
-    }
+
     if (k === "escape") {
-      manualModal.classList.add("hidden");
-      badgeModal.classList.add("hidden");
-      discoveryToast.classList.add("hidden");
-      if (activeHotspotId) clearHotspot();
+      if (binoActive) {
+        exitBinoculars();
+      } else if (!mapModal.classList.contains("hidden")) {
+        mapModal.classList.add("hidden");
+      } else if (!radioModal.classList.contains("hidden")) {
+        radioModal.classList.add("hidden");
+      } else if (!manualModal.classList.contains("hidden")) {
+        manualModal.classList.add("hidden");
+      } else if (!settingsModal.classList.contains("hidden")) {
+        closeSettings();
+      } else if (!badgeModal.classList.contains("hidden")) {
+        badgeModal.classList.add("hidden");
+      } else if (activeHotspotId) {
+        clearHotspot();
+      } else if (mode === "play") {
+        openSettings();
+      }
+      applyTouchUi();
+      return;
+    }
+
+    if (mode === "play" && !isAnyModalOpen() && !binoActive && !transitionActive) {
+      if (fleet.activeId) {
+        if (k === "f" || k === "e") {
+          exitActiveVehicle();
+        } else if (k === "c") {
+          sound.click();
+          fleet.cycleCameraMode();
+        } else if (k === "r") {
+          sound.click();
+          fleet.resetActiveToSpawn();
+        }
+      } else {
+        if ((k === "f" || k === "e") && currentPrompt) {
+          executeContextPrompt(currentPrompt);
+        } else if (k === "r") {
+          if (foot.insideHq) foot.exitFieldHq();
+          foot.spawnAt(SPAWN_X, SPAWN_Z, SPAWN_YAW, 0.08);
+        }
+      }
+    } else if ((mode === "archive" || mode === "mission") && k === "r") {
+      clearHotspot();
     }
   });
   window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
 
+  // Initialize starting Title Screen state
   syncProgressUI();
+  syncSettingsUI();
+  enterTitleScreen();
   loadingOverlay.classList.add("done");
 
-  // Render loop
+  const surfaceLabels: Record<ManagedVehicle["surface"], string> = {
+    road: "Road",
+    mud: "Mud",
+    bridge: "Bridge",
+    stream: "Stream",
+    meadow: "Meadow",
+  };
+
   const projVec = new THREE.Vector3();
   let lastTime = performance.now();
   const startTime = lastTime;
-
-  const surfaceLabels: Record<typeof driver.surface, string> = {
-    road: "Dirt Road",
-    mud: "Mud Test Pit",
-    bridge: "Timber Bridge",
-    stream: "Shallow Stream",
-    meadow: "Meadow",
-  };
 
   function animate(now: number): void {
     requestAnimationFrame(animate);
@@ -695,11 +1322,45 @@ async function bootstrap(): Promise<void> {
     const elapsed = (now - startTime) / 1000;
     lastTime = now;
 
-    if (mode === "drive") {
-      driver.update(dt, keys, manager.camera, manager.controls);
+    // 1. Live Cinematic Title Screen (slow Golden Hour orbit over Normandy Crossroads & Farmhouse)
+    if (mode === "title") {
       openWorld.update(dt, elapsed);
+      livingWorld.update(dt, elapsed, orbitTarget);
+      people.update(dt, elapsed, orbitTarget);
       dust.update(dt);
       trackMarks.update(dt);
+      sound.setPlaneProximity(orbitTarget.distanceTo(livingWorld.planePos), true);
+
+      const angle = elapsed * 0.075 + 0.55;
+      const radius = 39 + Math.sin(elapsed * 0.14) * 3.5;
+      const cx = orbitTarget.x + Math.cos(angle) * radius;
+      const cz = orbitTarget.z + Math.sin(angle) * radius;
+      const cy = Math.max(getTerrainHeight(cx, cz) + 7.5, 13.5 + Math.sin(elapsed * 0.18) * 2.2);
+      manager.camera.position.set(cx, cy, cz);
+      currentLookVec.set(
+        orbitTarget.x + Math.sin(elapsed * 0.1) * 3.5,
+        getTerrainHeight(orbitTarget.x, orbitTarget.z) + 3.2,
+        orbitTarget.z + 6
+      );
+      manager.camera.lookAt(currentLookVec);
+      manager.followShadowTarget(orbitTarget);
+      manager.renderOnly();
+      return;
+    }
+
+    // 2. Unified Open-World Sandbox (Always on foot, hop into any parked vehicle!)
+    if (mode === "play") {
+      const activeVehicle = fleet.active;
+      const activePos = activeVehicle ? activeVehicle.pos : foot.pos;
+      const modalOpen = isAnyModalOpen();
+
+      openWorld.update(dt, elapsed);
+      livingWorld.update(dt, elapsed, activePos);
+      people.update(dt, elapsed, !foot.insideHq ? activePos : orbitTarget);
+      dust.update(dt);
+      trackMarks.update(dt);
+
+      // Update optional catalog actors
       for (const actor of optionalActors) {
         actor.mixer?.update(dt);
         if (actor.entry.role === "aircraft" && actor.entry.flight) {
@@ -710,27 +1371,208 @@ async function bootstrap(): Promise<void> {
           actor.object.rotation.z = 0.22;
         }
       }
-      manager.followShadowTarget(driver.pos);
-      sound.setEngineSpeed(driver.normalizedSpeed);
 
-      driveSpeedEl.textContent = String(driver.speedKmh);
-      driveSurfaceEl.textContent = surfaceLabels[driver.surface];
-      driveSurfaceEl.className = `surface-chip ${driver.surface}`;
-      minimap.render(driver.pos.x, driver.pos.z, driver.heading);
-
-      // Check Field Discovery Marker proximity
+      // Update top-center minimal compass bar
+      const camDir = new THREE.Vector3();
+      manager.camera.getWorldDirection(camDir);
+      const camHeading = Math.atan2(camDir.x, camDir.z);
+      const normDelta = (targetAngle: number) => {
+        let d = targetAngle - camHeading;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        return d;
+      };
+      const items: Array<{ label: string; angle: number; cls: string }> = [
+        { label: "N", angle: Math.PI, cls: "" },
+        { label: "E", angle: Math.PI * 0.5, cls: "" },
+        { label: "S", angle: 0, cls: "" },
+        { label: "W", angle: -Math.PI * 0.5, cls: "" },
+        { label: "HQ", angle: Math.atan2(-14 - activePos.x, -76 - activePos.z), cls: "hq" },
+      ];
+      if (!activeVehicle && !foot.insideHq) {
+        for (const v of fleet.all) {
+          const d = Math.hypot(v.pos.x - activePos.x, v.pos.z - activePos.z);
+          if (d < 85) {
+            items.push({
+              label: `◆ ${v.profile.shortLabel.toUpperCase()}`,
+              angle: Math.atan2(v.pos.x - activePos.x, v.pos.z - activePos.z),
+              cls: "tank",
+            });
+          }
+        }
+      }
       for (const m of openWorld.markers) {
-        if (m.discovered) continue;
-        const d = Math.hypot(driver.pos.x - m.x, driver.pos.z - m.z);
-        if (d < m.radius) {
-          openWorld.markDiscovered(m.id);
-          sound.success();
-          syncProgressUI();
-          toastTag.textContent = `LANDMARK DISCOVERED • ${m.tag}`;
-          toastTitle.textContent = m.title;
-          toastSummary.textContent = m.summary;
-          toastFact.textContent = m.funFact;
-          discoveryToast.classList.remove("hidden");
+        if (!m.discovered) {
+          items.push({
+            label: "●",
+            angle: Math.atan2(m.x - activePos.x, m.z - activePos.z),
+            cls: "landmark",
+          });
+        }
+      }
+      let html = "";
+      for (const it of items) {
+        const diff = normDelta(it.angle);
+        if (Math.abs(diff) > 1.25) continue;
+        const pct = 50 + (diff / 1.25) * 48;
+        html += `<span class="compass-item ${it.cls}" style="left:${pct.toFixed(1)}%">${it.label}</span>`;
+      }
+      compassTrack.innerHTML = html;
+
+      // Handle smooth cinematic swoop from Title Screen -> First-Person Eye Level
+      if (transitionActive) {
+        transitionT = Math.min(1, transitionT + dt / transitionDuration);
+        // Smooth cubic ease-out-in feel
+        const e = 1 - Math.pow(1 - transitionT, 3);
+        manager.camera.position.lerpVectors(transitionStartPos, transitionEndPos, e);
+        const look = new THREE.Vector3().lerpVectors(transitionStartLook, transitionEndLook, e);
+        manager.camera.lookAt(look);
+        manager.followShadowTarget(foot.pos);
+        minimap.render(fleet.all, null, {
+          x: foot.pos.x,
+          z: foot.pos.z,
+          yaw: foot.yaw,
+          insideHq: false,
+        });
+        if (transitionT >= 1) transitionActive = false;
+        manager.renderOnly();
+        return;
+      }
+
+      // OP-4 Binocular View
+      if (binoActive) {
+        binoYaw -= thumbstick.x * 1.1 * dt;
+        const eyeY = getTerrainHeight(16, -99) + 2.25;
+        manager.camera.position.set(16, eyeY, -99);
+        manager.camera.lookAt(
+          16 + Math.sin(binoYaw) * 60,
+          eyeY - 1.8,
+          -99 + Math.cos(binoYaw) * 60
+        );
+        const rect = canvas.getBoundingClientRect();
+        for (const bt of binoTargets) {
+          const el = binoPinMap.get(bt.id)!;
+          const worldPt = bt.getPos();
+          const distM = Math.round(manager.camera.position.distanceTo(worldPt));
+          worldPt.project(manager.camera);
+          const vis = worldPt.z >= -1 && worldPt.z <= 1;
+          el.style.display = vis ? "inline-flex" : "none";
+          if (vis) {
+            el.style.left = `${(worldPt.x * 0.5 + 0.5) * rect.width}px`;
+            el.style.top = `${(-worldPt.y * 0.5 + 0.5) * rect.height}px`;
+            el.textContent = binoSpotted.has(bt.id)
+              ? `✓ ${bt.label} (${distM}m)`
+              : `${bt.label} • ${distM}m`;
+          }
+        }
+        promptStack.classList.add("hidden");
+        manager.renderOnly();
+        return;
+      }
+
+      if (activeVehicle) {
+        // Driving any of the 3 vehicles (Sherman, Willys Jeep, Supply Truck)
+        if (!modalOpen) {
+          fleet.updateActive(
+            dt,
+            keys,
+            manager.camera,
+            manager.controls,
+            settings.touchUi ? thumbstick : undefined
+          );
+        }
+        sound.setPlaneProximity(activeVehicle.pos.distanceTo(livingWorld.planePos), true);
+        sound.setEngineSpeed(fleet.normalizedSpeed(activeVehicle));
+        manager.followShadowTarget(activeVehicle.pos);
+
+        speedoValue.textContent = String(Math.round(activeVehicle.displaySpeedKmh));
+        speedoSurface.textContent = surfaceLabels[activeVehicle.surface];
+        speedoSurface.className = `surface-chip ${activeVehicle.surface}`;
+        promptStack.classList.add("hidden");
+        touchInteractBtn.classList.add("hidden");
+        touchExitBtn.classList.toggle("hidden", !settings.touchUi || modalOpen);
+
+        minimap.render(fleet.all, activeVehicle.profile.id);
+      } else {
+        // Walking on foot in first-person
+        if (!modalOpen) {
+          foot.update(
+            dt,
+            keys,
+            manager.camera,
+            (fp) => fleet.collideFootWithVehicles(fp),
+            settings.touchUi ? thumbstick : undefined
+          );
+        }
+        if (exitGlideT < 1) {
+          exitGlideT = Math.min(1, exitGlideT + dt * 3.1);
+          const e = 1 - Math.pow(1 - exitGlideT, 3);
+          const targetEye = foot.getEyeCameraPose();
+          manager.camera.position.lerpVectors(exitGlideFromPos, targetEye.pos, e);
+          const look = new THREE.Vector3().lerpVectors(exitGlideFromLook, targetEye.look, e);
+          manager.camera.lookAt(look);
+        }
+        fieldHq.update(elapsed);
+        sound.setPlaneProximity(
+          foot.insideHq ? 999 : foot.pos.distanceTo(livingWorld.planePos),
+          !foot.insideHq
+        );
+        if (!foot.insideHq) manager.followShadowTarget(foot.pos);
+
+        minimap.render(fleet.all, null, {
+          x: foot.pos.x,
+          z: foot.pos.z,
+          yaw: foot.yaw,
+          insideHq: foot.insideHq,
+        });
+
+        // Compute single clean floating context prompt (nearest vehicle OR NPC/HQ/bunker)
+        const nearVeh = !foot.insideHq ? fleet.findNearestInteractable(foot.pos) : null;
+        const footAction = foot.getNearestPrompt();
+        if (nearVeh && !modalOpen) {
+          currentPrompt = {
+            kind: "vehicle",
+            label: nearVeh.profile.enterLabel,
+            keycap: "F",
+            vehicle: nearVeh,
+          };
+        } else if (footAction && !modalOpen) {
+          currentPrompt = {
+            kind: "foot",
+            label: footAction.label,
+            keycap: "E",
+            action: footAction,
+          };
+        } else {
+          currentPrompt = null;
+        }
+
+        if (currentPrompt && !modalOpen) {
+          promptKeycap.textContent = currentPrompt.keycap;
+          promptLabelText.textContent = currentPrompt.label;
+          btnContextPrompt.classList.remove("hidden");
+          promptStack.classList.remove("hidden");
+          touchInteractBtn.textContent = currentPrompt.label;
+          touchInteractBtn.classList.remove("hidden");
+        } else {
+          btnContextPrompt.classList.add("hidden");
+          promptStack.classList.add("hidden");
+          touchInteractBtn.classList.add("hidden");
+        }
+        touchExitBtn.classList.add("hidden");
+      }
+
+      // Check landmark discovery (works seamlessly on foot AND in any vehicle!)
+      if (activeVehicle || !foot.insideHq) {
+        for (const m of openWorld.markers) {
+          if (m.discovered) continue;
+          const d = Math.hypot(activePos.x - m.x, activePos.z - m.z);
+          if (d < m.radius) {
+            openWorld.markDiscovered(m.id);
+            sound.success();
+            syncProgressUI();
+            openInfoToast("LANDMARK DISCOVERED", m.title);
+          }
         }
       }
 
@@ -738,7 +1580,7 @@ async function bootstrap(): Promise<void> {
       return;
     }
 
-    // Explore / Mission mode controls
+    // 3. Archive / Recon Quiz Turntable Mode
     const yawSpeed = 52;
     const pitchSpeed = 24;
     if (keys.has("a") || keys.has("arrowleft")) {
