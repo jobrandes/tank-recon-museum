@@ -1335,8 +1335,29 @@ body.touch-ui kbd {
   margin-bottom: 0;
 }
 
-.discovery-toast p,
+.discovery-toast p {
+  margin: 0.38rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.38;
+  color: rgba(243, 239, 230, 0.9);
+}
+
 .discovery-toast .fun-fact {
+  margin-top: 0.48rem;
+  padding: 0.42rem 0.56rem;
+  border-radius: 7px;
+  background: rgba(216, 180, 108, 0.12);
+  border-left: 2px solid var(--accent);
+}
+
+.discovery-toast .fun-fact p {
+  margin: 0.16rem 0 0;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.discovery-toast p.toast-empty,
+.discovery-toast .fun-fact.toast-empty {
   display: none;
 }
 

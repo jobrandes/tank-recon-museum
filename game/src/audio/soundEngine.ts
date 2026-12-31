@@ -17,6 +17,9 @@ export class SoundEngine {
   private propGain: GainNode | null = null;
   private propOsc: OscillatorNode | null = null;
   private propFilter: BiquadFilterNode | null = null;
+  private convoyGain: GainNode | null = null;
+  private convoyOsc: OscillatorNode | null = null;
+  private convoyFilter: BiquadFilterNode | null = null;
   private hqActive = false;
   private clockTimer: number | null = null;
   private birdTimer: number | null = null;
@@ -481,6 +484,63 @@ export class SoundEngine {
     this.propGain.gain.setTargetAtTime(vol, this.ctx.currentTime, 0.25);
     this.propOsc.frequency.setTargetAtTime(84 + prox * 16, this.ctx.currentTime, 0.25);
     this.propFilter.frequency.setTargetAtTime(125 + prox * 130, this.ctx.currentTime, 0.25);
+  }
+
+  private setupConvoyHum(ctx: AudioContext): void {
+    if (this.convoyGain || !this.masterGain) return;
+    const osc = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    osc.type = "sawtooth";
+    osc2.type = "triangle";
+    osc.frequency.value = 42;
+    osc2.frequency.value = 84;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 135;
+    filter.Q.value = 1.2;
+
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.frequency.value = 6.8;
+    lfoGain.gain.value = 0.022;
+
+    const gain = ctx.createGain();
+    gain.gain.value = 0.0001;
+
+    lfo.connect(lfoGain);
+    lfoGain.connect(gain.gain);
+    osc.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+
+    osc.start();
+    osc2.start();
+    lfo.start();
+
+    this.convoyOsc = osc;
+    this.convoyFilter = filter;
+    this.convoyGain = gain;
+  }
+
+  /** Subtle passing diesel hum for ambient AI supply trucks based on nearest distance (meters). */
+  setConvoyProximity(distanceM: number, active: boolean): void {
+    if (!active) {
+      if (this.ctx && this.convoyGain) {
+        this.convoyGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.25);
+      }
+      return;
+    }
+    if (!this.ctx || !this.masterGain || this.muted) return;
+    this.setupConvoyHum(this.ctx);
+    if (!this.convoyGain || !this.convoyOsc || !this.convoyFilter) return;
+
+    const prox = Math.max(0, 1 - distanceM / 48);
+    const vol = prox * prox * 0.085;
+    this.convoyGain.gain.setTargetAtTime(vol, this.ctx.currentTime, 0.2);
+    this.convoyOsc.frequency.setTargetAtTime(38 + prox * 12, this.ctx.currentTime, 0.2);
+    this.convoyFilter.frequency.setTargetAtTime(105 + prox * 115, this.ctx.currentTime, 0.2);
   }
 
   /** Cozy indoor Farmhouse HQ ambience: subtle wooden wall-clock tick & outdoor fade. */

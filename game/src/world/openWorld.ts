@@ -7,7 +7,12 @@ import {
   attachWindSwayShader,
   type WindUniformRef,
 } from "./foliageFactory";
-import { buildObservationBunker, buildStoneFarmhouse, buildVillageCrossroads } from "./landmarks";
+import {
+  buildObservationBunker,
+  buildStoneFarmhouse,
+  buildVillageCrossroads,
+  makeMilitaryCrateMaterial,
+} from "./landmarks";
 import { loadScannedScenery, type InstancePlacement } from "./scannedScenery";
 
 export interface CircleCollider {
@@ -804,7 +809,7 @@ export class OpenWorld {
   }
 
   private buildDiscoveryDepots(): void {
-    const crateMat = new THREE.MeshStandardMaterial({ color: 0x7b6143, roughness: 0.88 });
+    const crateMat = makeMilitaryCrateMaterial(733, "U.S. ORD");
     const sandbagMat = new THREE.MeshStandardMaterial({ color: 0x8f8368, roughness: 0.95 });
     const jerryMat = new THREE.MeshStandardMaterial({ color: 0x455038, roughness: 0.55, metalness: 0.25 });
 

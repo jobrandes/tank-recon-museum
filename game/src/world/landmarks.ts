@@ -1,6 +1,14 @@
 import * as THREE from "three";
 import type { CircleCollider } from "./openWorld";
 
+function makeRng(seedStart: number): () => number {
+  let s = seedStart;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
 function makeTiledPBR(
   texLoader: THREE.TextureLoader,
   folder: string,
@@ -26,26 +34,513 @@ function makeTiledPBR(
   });
 }
 
-function makeStencilSign(top: string, bottom: string, bg = "#b8aa8d"): THREE.CanvasTexture {
+/**
+ * Generates weathered Normandy enamel/painted wood stencil signs that auto-fit
+ * text cleanly inside generous padding margins so long titles never clip.
+ */
+function makeStencilSign(
+  top: string,
+  bottom: string,
+  bg = "#b8aa8d",
+  widthPx = 768,
+  heightPx = 192
+): THREE.CanvasTexture {
   const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 192;
+  c.width = widthPx;
+  c.height = heightPx;
   const ctx = c.getContext("2d")!;
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 512, 192);
+
+  // Base aged paint gradient
+  const grad = ctx.createLinearGradient(0, 0, 0, heightPx);
+  grad.addColorStop(0, bg);
+  grad.addColorStop(1, "#9a8d73");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, widthPx, heightPx);
+
+  // Subtle grime & weathering speckles
+  const rng = makeRng(top.length * 131 + bottom.length * 37);
+  for (let i = 0; i < 420; i++) {
+    const px = rng() * widthPx;
+    const py = rng() * heightPx;
+    const r = 1 + rng() * 3.5;
+    ctx.fillStyle = rng() > 0.45 ? "rgba(46,38,26,0.08)" : "rgba(255,248,230,0.07)";
+    ctx.fillRect(px, py, r, r);
+  }
+  // Slight edge darkening around frame
+  ctx.strokeStyle = "rgba(38,31,22,0.28)";
+  ctx.lineWidth = 22;
+  ctx.strokeRect(0, 0, widthPx, heightPx);
+
+  // Crisp double painted border
   ctx.strokeStyle = "#2b2923";
-  ctx.lineWidth = 12;
-  ctx.strokeRect(8, 8, 496, 176);
-  ctx.fillStyle = "#1d1b16";
-  ctx.font = "bold 54px monospace";
+  ctx.lineWidth = 10;
+  ctx.strokeRect(10, 10, widthPx - 20, heightPx - 20);
+  ctx.strokeStyle = "rgba(43,41,35,0.45)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(24, 24, widthPx - 48, heightPx - 48);
+
+  // Corner mounting bolt heads
+  for (const [bx, by] of [
+    [36, 36],
+    [widthPx - 36, 36],
+    [36, heightPx - 36],
+    [widthPx - 36, heightPx - 36],
+  ]) {
+    ctx.fillStyle = "#3c372f";
+    ctx.beginPath();
+    ctx.arc(bx, by, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Auto-fit main heading with comfortable horizontal margins
+  const maxTextW = widthPx - 96;
   ctx.textAlign = "center";
-  ctx.fillText(top, 256, 86);
-  ctx.font = "bold 28px sans-serif";
-  ctx.fillStyle = "#3a3529";
-  ctx.fillText(bottom, 256, 138);
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#1d1b16";
+  let mainSize = bottom ? 54 : Math.round(heightPx * 0.44);
+  ctx.font = `800 ${mainSize}px "Trebuchet MS", "Segoe UI", sans-serif`;
+  while (ctx.measureText(top).width > maxTextW && mainSize > 22) {
+    mainSize -= 2;
+    ctx.font = `800 ${mainSize}px "Trebuchet MS", "Segoe UI", sans-serif`;
+  }
+  ctx.fillText(top, widthPx / 2, bottom ? heightPx * 0.43 : heightPx * 0.52, maxTextW);
+
+  if (bottom) {
+    let subSize = 26;
+    ctx.font = `700 ${subSize}px "Trebuchet MS", "Segoe UI", sans-serif`;
+    while (ctx.measureText(bottom).width > maxTextW && subSize > 16) {
+      subSize -= 1;
+      ctx.font = `700 ${subSize}px "Trebuchet MS", "Segoe UI", sans-serif`;
+    }
+    ctx.fillStyle = "#3c3528";
+    ctx.fillText(bottom, widthPx / 2, heightPx * 0.74, maxTextW);
+  }
+
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
+}
+
+/**
+ * Generates wooden military supply crate PBR materials (planks, wood grain,
+ * darker corner bracing, diagonal cross-brace, nail heads & stencil marks)
+ * with plank-by-plank roughness variation.
+ */
+export function makeMilitaryCrateMaterial(seed = 101, stencil = "U.S. ORD"): THREE.MeshStandardMaterial {
+  const size = 512;
+  const col = document.createElement("canvas");
+  col.width = size;
+  col.height = size;
+  const ctx = col.getContext("2d")!;
+
+  const rgh = document.createElement("canvas");
+  rgh.width = size;
+  rgh.height = size;
+  const rctx = rgh.getContext("2d")!;
+
+  const rng = makeRng(seed);
+
+  // Horizontal wooden slats with distinct plank variation
+  const planks = 6;
+  const ph = size / planks;
+  for (let p = 0; p < planks; p++) {
+    const shade = 122 + Math.floor((rng() - 0.5) * 34);
+    const r = shade + 12;
+    const g = shade - 4;
+    const b = shade - 28;
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.fillRect(0, p * ph, size, ph);
+
+    // Matching roughness per slat (wood matte 0.78..0.95)
+    const rVal = 198 + Math.floor(rng() * 44);
+    rctx.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
+    rctx.fillRect(0, p * ph, size, ph);
+
+    // Wood grain streaks
+    for (let s = 0; s < 26; s++) {
+      const gy = p * ph + rng() * ph;
+      ctx.fillStyle = rng() > 0.5 ? "rgba(55,38,20,0.12)" : "rgba(210,185,140,0.09)";
+      ctx.fillRect(0, gy, size, 1 + rng() * 2.5);
+    }
+
+    // Dark recessed plank seam
+    ctx.fillStyle = "rgba(32,24,14,0.82)";
+    ctx.fillRect(0, p * ph, size, 4);
+    rctx.fillStyle = "rgb(250,250,250)";
+    rctx.fillRect(0, p * ph, size, 4);
+  }
+
+  // Darker wooden corner bracing frame & diagonal cross brace
+  const frameW = 46;
+  ctx.fillStyle = "rgba(72,53,32,0.86)";
+  ctx.fillRect(0, 0, size, frameW);
+  ctx.fillRect(0, size - frameW, size, frameW);
+  ctx.fillRect(0, 0, frameW, size);
+  ctx.fillRect(size - frameW, 0, frameW, size);
+
+  rctx.fillStyle = "rgb(228,228,228)";
+  rctx.fillRect(0, 0, size, frameW);
+  rctx.fillRect(0, size - frameW, size, frameW);
+  rctx.fillRect(0, 0, frameW, size);
+  rctx.fillRect(size - frameW, 0, frameW, size);
+
+  // Diagonal bracing strap
+  ctx.save();
+  ctx.strokeStyle = "rgba(68,50,30,0.82)";
+  ctx.lineWidth = 34;
+  ctx.beginPath();
+  ctx.moveTo(frameW * 0.6, size - frameW * 0.6);
+  ctx.lineTo(size - frameW * 0.6, frameW * 0.6);
+  ctx.stroke();
+  // Highlight edge along diagonal plank
+  ctx.strokeStyle = "rgba(182,150,104,0.22)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(frameW * 0.6, size - frameW * 0.6 - 16);
+  ctx.lineTo(size - frameW * 0.6 - 16, frameW * 0.6);
+  ctx.stroke();
+  ctx.restore();
+
+  // Inner frame dark outline shadow
+  ctx.strokeStyle = "rgba(28,20,11,0.58)";
+  ctx.lineWidth = 5;
+  ctx.strokeRect(frameW, frameW, size - frameW * 2, size - frameW * 2);
+
+  // Subtle grime around lower edge
+  const dirt = ctx.createLinearGradient(0, size * 0.65, 0, size);
+  dirt.addColorStop(0, "rgba(42,32,20,0)");
+  dirt.addColorStop(1, "rgba(38,29,18,0.42)");
+  ctx.fillStyle = dirt;
+  ctx.fillRect(0, size * 0.65, size, size * 0.35);
+
+  // Nail heads along corner bracing
+  ctx.fillStyle = "#2b251d";
+  for (let n = 0; n < 4; n++) {
+    const pos = 22 + n * 156;
+    ctx.beginPath();
+    ctx.arc(pos, 22, 4, 0, Math.PI * 2);
+    ctx.arc(pos, size - 22, 4, 0, Math.PI * 2);
+    ctx.arc(22, pos, 4, 0, Math.PI * 2);
+    ctx.arc(size - 22, pos, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Faint military stencil marking
+  ctx.fillStyle = "rgba(28,24,18,0.55)";
+  ctx.font = "bold 46px monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(stencil, size * 0.5, size * 0.3);
+  ctx.font = "bold 24px monospace";
+  ctx.fillText("FRAGILE • 1944", size * 0.5, size * 0.72);
+
+  const map = new THREE.CanvasTexture(col);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+
+  const roughnessMap = new THREE.CanvasTexture(rgh);
+  roughnessMap.anisotropy = 4;
+
+  return new THREE.MeshStandardMaterial({
+    map,
+    roughnessMap,
+    bumpMap: roughnessMap,
+    bumpScale: 0.028,
+    roughness: 0.94,
+    metalness: 0.04,
+  });
+}
+
+/**
+ * Generates weathered olive-drab or rusted-oxide steel fuel drum PBR material
+ * with chipped paint, rust streaks, stencil band, and realistic roughness contrast.
+ */
+function makeFuelBarrelMaterial(variant: "olive" | "rust", seed: number): THREE.MeshStandardMaterial {
+  const w = 512;
+  const h = 512;
+  const col = document.createElement("canvas");
+  col.width = w;
+  col.height = h;
+  const ctx = col.getContext("2d")!;
+
+  const rgh = document.createElement("canvas");
+  rgh.width = w;
+  rgh.height = h;
+  const rctx = rgh.getContext("2d")!;
+
+  const rng = makeRng(seed);
+
+  // Base painted steel tone
+  ctx.fillStyle = variant === "olive" ? "#4e5a3d" : "#6c4835";
+  ctx.fillRect(0, 0, w, h);
+  rctx.fillStyle = variant === "olive" ? "rgb(142,142,142)" : "rgb(190,190,190)";
+  rctx.fillRect(0, 0, w, h);
+
+  // Subtle vertical grime & oil gradient
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, "rgba(255,248,225,0.08)");
+  grad.addColorStop(0.5, "rgba(0,0,0,0)");
+  grad.addColorStop(1, "rgba(28,20,14,0.42)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Stencil band across middle of drum
+  ctx.fillStyle = variant === "olive" ? "rgba(224,205,152,0.72)" : "rgba(218,188,136,0.5)";
+  ctx.fillRect(0, h * 0.41, w, h * 0.085);
+  ctx.fillStyle = "rgba(30,26,20,0.78)";
+  ctx.font = "bold 28px monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(variant === "olive" ? "GASOLINE • 80 OCT" : "DIESEL • FUEL", w * 0.25, h * 0.453);
+  ctx.fillText(variant === "olive" ? "US ARMY • ORD" : "FLAMMABLE", w * 0.75, h * 0.453);
+
+  // Rust patches & paint chipping (rough matte rust vs bare steel scratches)
+  const rustCount = variant === "olive" ? 95 : 185;
+  for (let i = 0; i < rustCount; i++) {
+    const px = rng() * w;
+    const py = rng() * h;
+    const rx = 4 + rng() * 18;
+    const ry = 3 + rng() * 14;
+    ctx.fillStyle =
+      rng() > 0.35
+        ? `rgba(${96 + Math.floor(rng() * 44)},${52 + Math.floor(rng() * 26)},${30 + Math.floor(rng() * 18)},${0.28 + rng() * 0.42})`
+        : "rgba(130,132,126,0.34)"; // chipped bare steel glint
+    ctx.beginPath();
+    ctx.ellipse(px, py, rx, ry, rng() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rust is much rougher (white), chipped metal slightly shinier (dark grey)
+    rctx.fillStyle = rng() > 0.25 ? "rgb(235,235,235)" : "rgb(92,92,92)";
+    rctx.beginPath();
+    rctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+    rctx.fill();
+  }
+
+  // Vertical rain/rust drip streaks down from the rolling ribs
+  for (const ry of [h * 0.25, h * 0.75, 18]) {
+    for (let s = 0; s < 34; s++) {
+      const sx = rng() * w;
+      const len = 18 + rng() * 68;
+      ctx.fillStyle = "rgba(64,38,22,0.28)";
+      ctx.fillRect(sx, ry, 2 + rng() * 3.5, len);
+      rctx.fillStyle = "rgb(225,225,225)";
+      rctx.fillRect(sx, ry, 3, len);
+    }
+  }
+
+  const map = new THREE.CanvasTexture(col);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const roughnessMap = new THREE.CanvasTexture(rgh);
+  roughnessMap.anisotropy = 4;
+
+  return new THREE.MeshStandardMaterial({
+    map,
+    roughnessMap,
+    bumpMap: roughnessMap,
+    bumpScale: 0.018,
+    roughness: 0.85,
+    metalness: variant === "olive" ? 0.44 : 0.34,
+  });
+}
+
+function makeWeatheredBarrel(
+  x: number,
+  y: number,
+  z: number,
+  bodyMat: THREE.Material,
+  bandMat: THREE.Material
+): THREE.Group {
+  const b = new THREE.Group();
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.88, 16), bodyMat);
+  drum.position.y = 0.44;
+  drum.castShadow = true;
+  drum.receiveShadow = true;
+  b.add(drum);
+
+  // Stamped steel rolling hoops + top/bottom lip chimes
+  for (const by of [0.03, 0.26, 0.62, 0.85]) {
+    const band = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.336, 0.336, by === 0.03 || by === 0.85 ? 0.045 : 0.052, 16),
+      bandMat
+    );
+    band.position.y = by;
+    band.castShadow = true;
+    b.add(band);
+  }
+  // Small bung filler cap on drum lid
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 8), bandMat);
+  cap.position.set(0.14, 0.89, 0.06);
+  b.add(cap);
+
+  b.position.set(x, y, z);
+  return b;
+}
+
+/**
+ * High-res weathered Normandy cobblestone plaza texture with irregular stones,
+ * packed dirt/mud wheel wear patches, mossy mortar seams, and a radial feathered
+ * alpha edge so the apron blends organically into the surrounding Normandy mud.
+ */
+function makeCobblePlazaTextures(): {
+  map: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
+  const size = 1024;
+  const col = document.createElement("canvas");
+  col.width = size;
+  col.height = size;
+  const ctx = col.getContext("2d")!;
+
+  const rgh = document.createElement("canvas");
+  rgh.width = size;
+  rgh.height = size;
+  const rctx = rgh.getContext("2d")!;
+
+  const rng = makeRng(4412);
+
+  // Warm earthy Normandy mortar base
+  ctx.fillStyle = "#544c3e";
+  ctx.fillRect(0, 0, size, size);
+  rctx.fillStyle = "rgb(232,232,232)";
+  rctx.fillRect(0, 0, size, size);
+
+  // Irregular multi-toned worn granite & limestone cobbles
+  const rows = 28;
+  const rowH = size / rows;
+  for (let r = 0; r < rows; r++) {
+    let x = r % 2 === 0 ? -8 : -26;
+    while (x < size + 24) {
+      const w = 26 + Math.floor(rng() * 24);
+      const h = rowH - (4 + Math.floor(rng() * 3));
+      const jitterY = (rng() - 0.5) * 3;
+      const base = 98 + Math.floor(rng() * 44);
+      const hueShift = rng();
+      const cr = base + (hueShift > 0.65 ? 16 : hueShift < 0.25 ? 4 : 10);
+      const cg = base + (hueShift < 0.25 ? 8 : 2);
+      const cb = base - (hueShift > 0.65 ? 10 : 8);
+
+      ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
+      ctx.beginPath();
+      ctx.roundRect(x + 2, r * rowH + 2 + jitterY, w - 4, h, 4 + rng() * 4);
+      ctx.fill();
+
+      // Subtle bevel edge shadow
+      ctx.strokeStyle = "rgba(32,28,22,0.52)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Cobble crowns catch slight sunlight sheen (roughness 0.72..0.88)
+      const rv = 182 + Math.floor(rng() * 44);
+      rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
+      rctx.beginPath();
+      rctx.roundRect(x + 3, r * rowH + 3 + jitterY, w - 6, h - 2, 4);
+      rctx.fill();
+
+      x += w;
+    }
+  }
+
+  // Organic packed dirt / mud drift patches breaking up stone uniformity
+  for (let i = 0; i < 65; i++) {
+    const px = rng() * size;
+    const py = rng() * size;
+    const rad = 28 + rng() * 115;
+    const dirtGrad = ctx.createRadialGradient(px, py, rad * 0.1, px, py, rad);
+    dirtGrad.addColorStop(0, `rgba(98,82,58,${0.32 + rng() * 0.34})`);
+    dirtGrad.addColorStop(1, "rgba(98,82,58,0)");
+    ctx.fillStyle = dirtGrad;
+    ctx.beginPath();
+    ctx.arc(px, py, rad, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Dirt stays rougher (matte)
+    const rg = rctx.createRadialGradient(px, py, rad * 0.1, px, py, rad);
+    rg.addColorStop(0, "rgba(246,246,246,0.7)");
+    rg.addColorStop(1, "rgba(246,246,246,0)");
+    rctx.fillStyle = rg;
+    rctx.beginPath();
+    rctx.arc(px, py, rad, 0, Math.PI * 2);
+    rctx.fill();
+  }
+
+  // Subtle moss patches around perimeter & damp corners (especially near Café apron)
+  for (let i = 0; i < 85; i++) {
+    const angle = rng() * Math.PI * 2;
+    const dist = size * (0.24 + rng() * 0.24);
+    const px = size * 0.5 + Math.cos(angle) * dist;
+    const py = size * 0.5 + Math.sin(angle) * dist;
+    const rad = 16 + rng() * 54;
+    const mossGrad = ctx.createRadialGradient(px, py, 2, px, py, rad);
+    mossGrad.addColorStop(0, `rgba(74,84,48,${0.28 + rng() * 0.28})`);
+    mossGrad.addColorStop(1, "rgba(74,84,48,0)");
+    ctx.fillStyle = mossGrad;
+    ctx.beginPath();
+    ctx.arc(px, py, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Soft radial dirt/alpha feather at the outer rim so plaza blends into Normandy mud
+  const cx = size / 2;
+  const cy = size / 2;
+  const mudRim = ctx.createRadialGradient(cx, cy, size * 0.34, cx, cy, size * 0.5);
+  mudRim.addColorStop(0, "rgba(116,98,70,0)");
+  mudRim.addColorStop(0.75, "rgba(116,98,70,0.45)");
+  mudRim.addColorStop(1, "rgba(110,92,66,0.88)");
+  ctx.fillStyle = mudRim;
+  ctx.fillRect(0, 0, size, size);
+
+  // Fade alpha cleanly along the outer 12% of the circle for organic feathered edges
+  ctx.globalCompositeOperation = "destination-in";
+  const alphaMask = ctx.createRadialGradient(cx, cy, size * 0.38, cx, cy, size * 0.495);
+  alphaMask.addColorStop(0, "rgba(0,0,0,1)");
+  alphaMask.addColorStop(0.65, "rgba(0,0,0,0.82)");
+  alphaMask.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = alphaMask;
+  ctx.fillRect(0, 0, size, size);
+  ctx.globalCompositeOperation = "source-over";
+
+  const map = new THREE.CanvasTexture(col);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+
+  const roughnessMap = new THREE.CanvasTexture(rgh);
+  roughnessMap.anisotropy = 4;
+
+  return { map, roughnessMap };
+}
+
+/** Soft translucent mud/gravel apron decal placed beneath Café, Garage & crates to ground them. */
+function makeGroundDecal(radius: number, colorHex: string, opacity: number): THREE.Mesh {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext("2d")!;
+  const grad = ctx.createRadialGradient(128, 128, 18, 128, 128, 124);
+  grad.addColorStop(0, colorHex);
+  grad.addColorStop(0.6, colorHex);
+  grad.addColorStop(1, "rgba(96,82,58,0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const geo = new THREE.CircleGeometry(radius, 24);
+  geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex,
+    transparent: true,
+    opacity,
+    roughness: 0.98,
+    metalness: 0.0,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  });
+  const m = new THREE.Mesh(geo, mat);
+  m.receiveShadow = true;
+  return m;
 }
 
 /**
@@ -68,52 +563,44 @@ export function buildObservationBunker(
   g.position.set(x, y - 0.18, z);
   g.rotation.y = 0.25;
 
-  // Lower poured concrete foundation & thick walls
   const base = new THREE.Mesh(new THREE.BoxGeometry(9.6, 2.2, 6.4), concreteMat);
   base.position.y = 1.1;
   base.castShadow = true;
   base.receiveShadow = true;
   g.add(base);
 
-  // Dark horizontal armored observation slit facing south toward road
   const slit = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.55, 0.35), darkInteriorMat);
   slit.position.set(0, 1.95, 3.12);
   g.add(slit);
 
-  // Heavy overhanging concrete blast roof slab
   const roof = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.85, 7.2), concreteMat);
   roof.position.y = 2.65;
   roof.castShadow = true;
   roof.receiveShadow = true;
   g.add(roof);
 
-  // Sloped earth-berm cap on top edge for realism
   const topCap = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.45, 5.6), concreteMat);
   topCap.position.y = 3.25;
   topCap.castShadow = true;
   g.add(topCap);
 
-  // Side recessed entry steel door
   const door = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.9, 1.15), steelMat);
   door.position.set(4.78, 1.0, 0.3);
   g.add(door);
 
-  // Painted bunker stencil sign "OP-4"
-  const signTex = makeStencilSign("OP-4", "OBSERVATION BUNKER", "#b6b1a5");
+  const signTex = makeStencilSign("OP-4", "OBSERVATION BUNKER", "#b6b1a5", 640, 192);
   const sign = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.6, 0.95),
-    new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.85 })
+    new THREE.PlaneGeometry(3.2, 0.96),
+    new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.86 })
   );
   sign.position.set(0, 2.68, 3.62);
   g.add(sign);
 
-  // Vertical field radio antenna mast
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 6.5, 8), steelMat);
   mast.position.set(-3.2, 6.4, -1.6);
   mast.castShadow = true;
   g.add(mast);
 
-  // Sandbag parapet arc in front
   for (let i = -4; i <= 4; i++) {
     const bag = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.46, 0.56), sandbagMat);
     bag.position.set(i * 1.12, 0.25, 4.9 - Math.abs(i) * 0.14);
@@ -149,14 +636,12 @@ export function buildStoneFarmhouse(
   g.position.set(x, y - 0.25, z);
   g.rotation.y = -0.32;
 
-  // Main thick stone farmhouse body
   const body = new THREE.Mesh(new THREE.BoxGeometry(12.4, 5.6, 8.2), stoneMat);
   body.position.y = 2.8;
   body.castShadow = true;
   body.receiveShadow = true;
   g.add(body);
 
-  // Pitched slate/timber gable roof (two angled slabs + gable triangle fills)
   for (const side of [-1, 1]) {
     const slab = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.36, 5.6), roofMat);
     slab.position.set(0, 7.1, side * 2.15);
@@ -166,7 +651,6 @@ export function buildStoneFarmhouse(
     g.add(slab);
   }
 
-  // Stone gable triangles on ends
   const triShape = new THREE.Shape();
   triShape.moveTo(-4.1, 0);
   triShape.lineTo(4.1, 0);
@@ -179,19 +663,16 @@ export function buildStoneFarmhouse(
   gable.castShadow = true;
   g.add(gable);
 
-  // Tall stone chimney
   const chimney = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.8, 1.2), stoneMat);
   chimney.position.set(-4.1, 7.6, -1.2);
   chimney.castShadow = true;
   g.add(chimney);
 
-  // Double timber barn doors on front face
   const doors = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.4, 0.24), plankMat);
   doors.position.set(2.4, 1.7, 4.14);
   doors.castShadow = true;
   g.add(doors);
 
-  // Farmhouse windows with painted green shutters
   for (const wx of [-3.6, -1.2]) {
     for (const wy of [2.1, 4.25]) {
       const win = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.25, 0.14), winMat);
@@ -205,7 +686,6 @@ export function buildStoneFarmhouse(
     }
   }
 
-  // Stacked hay bales beside the barn
   const baleSpecs: Array<[number, number, number]> = [
     [-7.4, 0.55, 2.2],
     [-7.5, 0.55, 0.8],
@@ -225,69 +705,11 @@ export function buildStoneFarmhouse(
   return g;
 }
 
-function makeCobbleTexture(): THREE.CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 512;
-  const ctx = c.getContext("2d")!;
-  ctx.fillStyle = "#5f584c";
-  ctx.fillRect(0, 0, 512, 512);
-
-  let s = 4412;
-  const rng = () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
-
-  const rows = 14;
-  const rowH = 512 / rows;
-  for (let r = 0; r < rows; r++) {
-    let x = r % 2 === 0 ? 0 : -18;
-    while (x < 520) {
-      const w = 30 + Math.floor(rng() * 18);
-      const h = rowH - 4;
-      const shade = 112 + Math.floor(rng() * 34);
-      const warm = Math.floor(rng() * 14);
-      ctx.fillStyle = `rgb(${shade + warm},${shade + 4},${shade - 10})`;
-      ctx.beginPath();
-      ctx.roundRect(x + 2, r * rowH + 2, w - 4, h, 5);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(42,38,30,0.55)";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      x += w;
-    }
-  }
-
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = THREE.RepeatWrapping;
-  t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(7, 7);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
-
-function makeWoodBarrel(x: number, y: number, z: number, mat: THREE.Material, bandMat: THREE.Material): THREE.Group {
-  const b = new THREE.Group();
-  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.88, 12), mat);
-  drum.position.y = 0.44;
-  drum.castShadow = true;
-  drum.receiveShadow = true;
-  b.add(drum);
-  for (const by of [0.22, 0.66]) {
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.335, 0.05, 12), bandMat);
-    band.position.y = by;
-    b.add(band);
-  }
-  b.position.set(x, y, z);
-  return b;
-}
-
 /**
- * Sprint 6: Normandy "Village Crossroads" landmark zone.
- * Clusters 3 weathered buildings (Stone Corner House, Timber/Stone Barn, Field Motor Pool)
- * around a cobblestone crossroads apron with supply crates, barrels, courtyard walls & signpost.
+ * Sprint 6 & 7: Normandy "Village Crossroads" landmark zone.
+ * Clusters 3 weathered buildings (Stone Corner Café, Timber/Stone Barn, Field Motor Pool)
+ * around a blended cobblestone plaza with auto-fitted 3D framed signage, PBR wooden supply crates,
+ * weathered olive-drab & rusted fuel drums, and dirt/moss wear decals.
  */
 export function buildVillageCrossroads(
   cx: number,
@@ -306,29 +728,38 @@ export function buildVillageCrossroads(
   const shutterBlueMat = new THREE.MeshStandardMaterial({ color: 0x49616e, roughness: 0.8 });
   const shutterGreenMat = new THREE.MeshStandardMaterial({ color: 0x44533c, roughness: 0.82 });
   const winMat = new THREE.MeshStandardMaterial({ color: 0x1d2326, roughness: 0.28, metalness: 0.45 });
-  const crateMat = new THREE.MeshStandardMaterial({ color: 0x7c6242, roughness: 0.88 });
   const hayMat = new THREE.MeshStandardMaterial({ color: 0xbfa15c, roughness: 0.96 });
-  const barrelOliveMat = new THREE.MeshStandardMaterial({ color: 0x465138, roughness: 0.56, metalness: 0.35 });
-  const barrelRustMat = new THREE.MeshStandardMaterial({ color: 0x6c4636, roughness: 0.72, metalness: 0.28 });
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0x2f312c, roughness: 0.55, metalness: 0.65 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x2f312c, roughness: 0.55, metalness: 0.68 });
+  const signFrameMat = new THREE.MeshStandardMaterial({ color: 0x3b3328, roughness: 0.88, metalness: 0.08 });
   const postMat = new THREE.MeshStandardMaterial({ color: 0x5c4b37, roughness: 0.92 });
+
+  // Upgraded PBR materials for crates and fuel barrels
+  const crateMatA = makeMilitaryCrateMaterial(211, "U.S. ORD");
+  const crateMatB = makeMilitaryCrateMaterial(307, "RATIONS");
+  const barrelOliveMat = makeFuelBarrelMaterial("olive", 509);
+  const barrelRustMat = makeFuelBarrelMaterial("rust", 613);
 
   const root = new THREE.Group();
   root.name = "VillageCrossroads";
   root.position.set(cx, cy, cz);
 
-  // Helper to register collider in world coordinates
   const addCollider = (lx: number, lz: number, radius: number) => {
     colliders.push({ x: cx + lx, z: cz + lz, radius, kind: "prop" });
   };
 
-  // 1. Cobblestone Crossroads Plaza Apron (sits flush above leveled ground)
-  const plazaGeo = new THREE.CircleGeometry(19.5, 40);
+  // 1. Blended Weathered Cobblestone Plaza Apron (non-repeating wear + radial feathered mud edge)
+  const plazaTex = makeCobblePlazaTextures();
+  const plazaGeo = new THREE.CircleGeometry(21.5, 48);
   plazaGeo.rotateX(-Math.PI / 2);
   const plazaMat = new THREE.MeshStandardMaterial({
-    map: makeCobbleTexture(),
+    map: plazaTex.map,
+    roughnessMap: plazaTex.roughnessMap,
+    bumpMap: plazaTex.roughnessMap,
+    bumpScale: 0.032,
+    transparent: true,
     roughness: 0.92,
     metalness: 0.04,
+    depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
   });
@@ -337,7 +768,21 @@ export function buildVillageCrossroads(
   plaza.receiveShadow = true;
   root.add(plaza);
 
-  // Slight stone curb border on the 4 corners (wide road openings on N, S, E, W)
+  // Subtle dirt/moss ground blending decals around the Café apron, Barn yard & Motor Pool edge
+  const decalSpecs: Array<[number, number, number, string, number]> = [
+    [-11.8, -11.4, 7.6, "#655842", 0.5], // Café apron wear
+    [12.0, -9.8, 7.2, "#5c533c", 0.44],  // Barn muddy threshold
+    [11.2, 12.6, 8.2, "#524938", 0.54],  // Motor Pool oil/mud apron
+    [-10.2, 11.8, 5.5, "#60543f", 0.46], // Signpost / crate corner mud
+    [0.5, 0.2, 6.8, "#6f5d44", 0.28],    // Center wheel-worn dirt patch
+  ];
+  for (const [dx, dz, rad, colHex, op] of decalSpecs) {
+    const decal = makeGroundDecal(rad, colHex, op);
+    decal.position.set(dx, 0.056, dz);
+    root.add(decal);
+  }
+
+  // Low weathered stone courtyard walls on the 4 corners (wide road openings on N, S, E, W)
   const cornerArcs = [
     { start: 0.26, len: 1.05 },
     { start: 1.83, len: 1.05 },
@@ -370,7 +815,6 @@ export function buildVillageCrossroads(
   cafeBody.receiveShadow = true;
   cafe.add(cafeBody);
 
-  // Pitched slate roof
   for (const side of [-1, 1]) {
     const slab = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.34, 5.4), slateRoofMat);
     slab.position.set(0, 8.15, side * 2.15);
@@ -392,7 +836,6 @@ export function buildVillageCrossroads(
   gableA.castShadow = true;
   cafe.add(gableA);
 
-  // Twin stone chimneys
   for (const chx of [-3.6, 3.6]) {
     const ch = new THREE.Mesh(new THREE.BoxGeometry(1.1, 3.2, 1.1), stoneMat);
     ch.position.set(chx, 9.1, -0.9);
@@ -400,7 +843,6 @@ export function buildVillageCrossroads(
     cafe.add(ch);
   }
 
-  // Front doorway & awning + stencil sign facing crossroads
   const door = new THREE.Mesh(new THREE.BoxGeometry(1.75, 2.55, 0.24), plankMat);
   door.position.set(0, 1.28, 4.12);
   cafe.add(door);
@@ -409,17 +851,22 @@ export function buildVillageCrossroads(
   awning.rotation.x = 0.26;
   awning.castShadow = true;
   cafe.add(awning);
+
+  // Widened, framed signboard so "CAFÉ DU CARREFOUR" fits cleanly with generous margins
+  const cafeFrame = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.18, 0.12), signFrameMat);
+  cafeFrame.position.set(0, 3.74, 4.12);
+  cafeFrame.castShadow = true;
+  cafe.add(cafeFrame);
   const cafeSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.4, 1.05),
+    new THREE.PlaneGeometry(5.0, 1.04),
     new THREE.MeshStandardMaterial({
-      map: makeStencilSign("CAFÉ DU CARREFOUR", "NORMANDY • 1944", "#d6c8a8"),
-      roughness: 0.85,
+      map: makeStencilSign("CAFÉ DU CARREFOUR", "NORMANDY • 1944", "#d6c8a8", 896, 192),
+      roughness: 0.84,
     })
   );
-  cafeSign.position.set(0, 3.72, 4.14);
+  cafeSign.position.set(0, 3.74, 4.19);
   cafe.add(cafeSign);
 
-  // Windows with blue shutters
   for (const wx of [-3.2, 3.2]) {
     for (const wy of [2.05, 4.95]) {
       const w = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.4, 0.16), winMat);
@@ -473,7 +920,6 @@ export function buildVillageCrossroads(
   barnGable.castShadow = true;
   barn.add(barnGable);
 
-  // Double barn doors facing plaza
   const doorL = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.8, 0.22), shutterGreenMat);
   doorL.position.set(-1.1, 1.9, 4.35);
   doorL.rotation.y = 0.25;
@@ -484,7 +930,6 @@ export function buildVillageCrossroads(
   darkBay.position.set(0, 1.85, 4.22);
   barn.add(darkBay, doorL, doorR);
 
-  // Hay bales stacked outside barn
   for (const [hx, hy, hz, ry] of [
     [-7.6, 0.52, 2.1, 0.2],
     [-7.5, 0.52, 0.6, -0.1],
@@ -506,7 +951,6 @@ export function buildVillageCrossroads(
   garage.position.set(16.8, -0.2, 17.5);
   garage.rotation.y = Math.PI - 0.35;
 
-  // Rear & side concrete/stone walls (open vehicle bay front)
   const rearWall = new THREE.Mesh(new THREE.BoxGeometry(11.4, 4.1, 0.65), concreteMat);
   rearWall.position.set(0, 2.05, -3.9);
   rearWall.castShadow = true;
@@ -519,48 +963,49 @@ export function buildVillageCrossroads(
     sideW.receiveShadow = true;
     garage.add(sideW);
   }
-  // Support posts framing the open service bay
   const midPost = new THREE.Mesh(new THREE.BoxGeometry(0.32, 4.1, 0.32), steelMat);
   midPost.position.set(0, 2.05, 3.8);
   midPost.castShadow = true;
   garage.add(midPost);
-  // Slanted corrugated metal/timber roof
   const gRoof = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.28, 9.2), metalRoofMat);
   gRoof.position.set(0, 4.35, 0.15);
   gRoof.rotation.x = 0.08;
   gRoof.castShadow = true;
   gRoof.receiveShadow = true;
   garage.add(gRoof);
-  // Concrete service pad
   const pad = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.12, 11.4), concreteMat);
   pad.position.set(0, 0.08, 1.4);
   pad.receiveShadow = true;
   garage.add(pad);
-  // Sign above open bay
+
+  // Widened, framed Motor Pool sign so "MOTOR POOL NO. 2" has clean breathing room
+  const mpFrame = new THREE.Mesh(new THREE.BoxGeometry(6.0, 1.24, 0.14), signFrameMat);
+  mpFrame.position.set(0, 4.12, 4.78);
+  mpFrame.castShadow = true;
+  garage.add(mpFrame);
   const mpSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.2, 1.05),
+    new THREE.PlaneGeometry(5.8, 1.08),
     new THREE.MeshStandardMaterial({
-      map: makeStencilSign("MOTOR POOL NO. 2", "REPAIR & FUEL DEPOT", "#b8aa8d"),
+      map: makeStencilSign("MOTOR POOL NO. 2", "REPAIR & FUEL DEPOT", "#c4b699", 896, 192),
       roughness: 0.85,
     })
   );
-  mpSign.position.set(0, 4.1, 4.82);
+  mpSign.position.set(0, 4.12, 4.86);
   garage.add(mpSign);
 
   root.add(garage);
-  // Register collider on rear/side mass so player can still pull near the apron
   addCollider(18.6, 19.6, 5.4);
 
-  // 5. Parked Supply Crates, Fuel Barrels & Sandbags tucked around the apron perimeter
-  const crateSpecs: Array<[number, number, number, number, number, number]> = [
-    [-9.8, 0.55, 11.4, 1.7, 1.1, 1.2],
-    [-8.1, 0.45, 12.1, 1.3, 0.9, 1.0],
-    [-9.3, 1.5, 11.5, 1.1, 0.8, 0.9],
-    [11.2, 0.55, -8.2, 1.6, 1.1, 1.1],
-    [-11.8, 0.48, -9.2, 1.4, 0.95, 1.0],
+  // 5. Upgraded Wooden Supply Crates & Weathered Fuel Drums
+  const crateSpecs: Array<[number, number, number, number, number, number, boolean]> = [
+    [-9.8, 0.55, 11.4, 1.7, 1.1, 1.2, true],
+    [-8.1, 0.45, 12.1, 1.3, 0.9, 1.0, false],
+    [-9.3, 1.5, 11.5, 1.1, 0.8, 0.9, false],
+    [11.2, 0.55, -8.2, 1.6, 1.1, 1.1, true],
+    [-11.8, 0.48, -9.2, 1.4, 0.95, 1.0, false],
   ];
-  for (const [bx, by, bz, w, h, d] of crateSpecs) {
-    const c = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), crateMat);
+  for (const [bx, by, bz, w, h, d, isOrd] of crateSpecs) {
+    const c = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), isOrd ? crateMatA : crateMatB);
     c.position.set(bx, by, bz);
     c.rotation.y = bx * 0.18;
     c.castShadow = true;
@@ -569,12 +1014,12 @@ export function buildVillageCrossroads(
   }
   addCollider(-9.2, 11.6, 1.7);
 
-  // Steel fuel barrels near Motor Pool & Cafe
-  root.add(makeWoodBarrel(9.6, 0, 12.4, barrelOliveMat, steelMat));
-  root.add(makeWoodBarrel(10.35, 0, 12.1, barrelRustMat, steelMat));
-  root.add(makeWoodBarrel(9.9, 0, 13.15, barrelOliveMat, steelMat));
-  root.add(makeWoodBarrel(-10.8, 0, 12.6, barrelRustMat, steelMat));
-  root.add(makeWoodBarrel(-10.1, 0, 13.2, barrelOliveMat, steelMat));
+  // Weathered olive-drab & rusted steel fuel drums with rolling hoops & bung caps
+  root.add(makeWeatheredBarrel(9.6, 0, 12.4, barrelOliveMat, steelMat));
+  root.add(makeWeatheredBarrel(10.35, 0, 12.1, barrelRustMat, steelMat));
+  root.add(makeWeatheredBarrel(9.9, 0, 13.15, barrelOliveMat, steelMat));
+  root.add(makeWeatheredBarrel(-10.8, 0, 12.6, barrelRustMat, steelMat));
+  root.add(makeWeatheredBarrel(-10.1, 0, 13.2, barrelOliveMat, steelMat));
 
   // 6. Classic French Crossroads Directional Signpost on SW grass corner
   const signGroup = new THREE.Group();
@@ -591,12 +1036,12 @@ export function buildVillageCrossroads(
     { text: "←  COAST ROAD", rot: Math.PI + 0.25, y: 1.95 },
   ];
   for (const al of arrowLabels) {
-    const tex = makeStencilSign(al.text, "", "#e0d3b3");
+    const tex = makeStencilSign(al.text, "", "#e0d3b3", 640, 128);
     const board = new THREE.Mesh(
-      new THREE.BoxGeometry(2.1, 0.36, 0.08),
+      new THREE.BoxGeometry(2.6, 0.4, 0.08),
       new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 })
     );
-    board.position.set(0.75 * Math.cos(al.rot), al.y, -0.75 * Math.sin(al.rot));
+    board.position.set(0.95 * Math.cos(al.rot), al.y, -0.95 * Math.sin(al.rot));
     board.rotation.y = al.rot;
     board.castShadow = true;
     signGroup.add(board);

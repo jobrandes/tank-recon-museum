@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { getTerrainHeight, type CircleCollider } from "./openWorld";
+import { getTerrainHeight, VILLAGE_CROSSROADS, type CircleCollider } from "./openWorld";
 
 export interface NpcDialogueSpec {
   id: string;
@@ -15,6 +15,11 @@ export interface NpcDialogueSpec {
   x: number;
   z: number;
   facingDeg: number;
+  heightScale?: number;
+  /** Gentle idle look-around yaw sway amplitude in radians (0 = steady watch). */
+  lookSwayRad?: number;
+  /** Idle cycle speed multiplier for natural variety across the staging area. */
+  idleRate?: number;
 }
 
 export interface SpawnedNpc {
@@ -22,16 +27,28 @@ export interface SpawnedNpc {
   root: THREE.Group;
   inner: THREE.Group;
   baseYaw: number;
+  phase: number;
   talked: boolean;
 }
 
+const OFFICER_GLB = "/assets/characters/ww2_soldier_officer.glb";
+const HELMET_GLB = "/assets/characters/ww2_soldier_helmet.glb";
+const VX = VILLAGE_CROSSROADS.x;
+const VZ = VILLAGE_CROSSROADS.z;
+
+/**
+ * 10 real CC-BY-4.0 Sketchfab WWII soldiers (normalized in Blender with lowered arms)
+ * staged naturally across Farmhouse HQ, OP-4 Bunker, Village Crossroads / Motor Pool No. 2,
+ * and East Timber Bridge.
+ */
 export const SKETCHFAB_NPCS: NpcDialogueSpec[] = [
+  // --- Farmhouse HQ (2 soldiers) ---
   {
-    id: "npc-farmhouse",
+    id: "npc-farmhouse-lt",
     name: "Lt. Arthur Miller",
-    role: "Recon Officer • Farmhouse Outpost",
+    role: "Recon Officer • Farmhouse HQ",
     locationLabel: "Normandy Farmhouse",
-    modelUrl: "/assets/characters/ww2_soldier_officer.glb",
+    modelUrl: OFFICER_GLB,
     greeting: "Field HQ is open inside the stone doors—check the aerial map and SCR-300 radio.",
     historicalNote: "Thick stone farmhouses kept topographic maps dry and field radios working through overcast Normandy weather.",
     scoutTip: "Tap the farmhouse doors to enter Field HQ.",
@@ -39,13 +56,35 @@ export const SKETCHFAB_NPCS: NpcDialogueSpec[] = [
     x: -10.8,
     z: -68.8,
     facingDeg: 22,
+    heightScale: 1.01,
+    lookSwayRad: 0.14,
+    idleRate: 0.95,
   },
   {
-    id: "npc-op4",
+    id: "npc-farmhouse-guard",
+    name: "Pfc. Sam Callahan",
+    role: "HQ Sentry • Farmhouse Yard",
+    locationLabel: "Normandy Farmhouse",
+    modelUrl: HELMET_GLB,
+    greeting: "Morning, Scout! Willys Jeep is fueled up right outside the stone yard.",
+    historicalNote: "Field headquarters kept a 24-hour perimeter watch and painted unit codes faintly on yard gates to guide couriers.",
+    scoutTip: "Follow the dirt road southwest to reach Village Crossroads.",
+    unlockManualId: "farmhouse",
+    x: -16.2,
+    z: -68.4,
+    facingDeg: 48,
+    heightScale: 0.98,
+    lookSwayRad: 0.18,
+    idleRate: 1.08,
+  },
+
+  // --- OP-4 Bunker (2 spotters) ---
+  {
+    id: "npc-op4-spotter-w",
     name: "Sgt. Mateo Reyes",
     role: "Forward Observer • OP-4 Bunker",
     locationLabel: "OP-4 Observation Bunker",
-    modelUrl: "/assets/characters/ww2_soldier_helmet.glb",
+    modelUrl: HELMET_GLB,
     greeting: "Look south through the bunker slit with your 6×30 binoculars and tag the Sherman and bridge.",
     historicalNote: "US paratroopers and rangers wore netted M1 helmets stuffed with burlap strips to break up their outline in hedgerows.",
     scoutTip: "Use the Binoculars shutter to snap targets onto the HQ map!",
@@ -53,26 +92,135 @@ export const SKETCHFAB_NPCS: NpcDialogueSpec[] = [
     x: 13.3,
     z: -97.6,
     facingDeg: 14,
+    heightScale: 1.0,
+    lookSwayRad: 0.22,
+    idleRate: 0.88,
   },
   {
-    id: "npc-depot",
+    id: "npc-op4-spotter-e",
+    name: "Cpl. Ben Delgado",
+    role: "Rangefinder • OP-4 Bunker",
+    locationLabel: "OP-4 Observation Bunker",
+    modelUrl: HELMET_GLB,
+    greeting: "Convoy dust coming up from the east valley—visibility is crystal clear today.",
+    historicalNote: "Forward observers logged convoy timing, bridge weight limits, and weather changes using waterproof grease pencils.",
+    scoutTip: "Try spotting the East Timber Bridge through OP-4’s rangefinder.",
+    x: 19.4,
+    z: -97.2,
+    facingDeg: -18,
+    heightScale: 1.03,
+    lookSwayRad: 0.2,
+    idleRate: 1.02,
+  },
+
+  // --- Village Crossroads & Motor Pool No. 2 (4 soldiers) ---
+  {
+    id: "npc-village-cafe",
+    name: "Lt. Paul Laurent",
+    role: "Liaison • Café du Carrefour",
+    locationLabel: "Village Crossroads",
+    modelUrl: OFFICER_GLB,
+    greeting: "Welcome to the Carrefour! This corner café still keeps hot coffee for passing dispatch riders.",
+    historicalNote: "After liberation, Normandy cafés quickly became unofficial bulletin boards where locals shared bridge and road conditions.",
+    scoutTip: "Follow the yellow directional signpost for HQ, OP-4, and the Depot.",
+    unlockManualId: "village-crossroads",
+    x: VX - 11.4,
+    z: VZ - 10.6,
+    facingDeg: 35,
+    heightScale: 1.02,
+    lookSwayRad: 0.16,
+    idleRate: 0.92,
+  },
+  {
+    id: "npc-motorpool-fuel",
     name: "Cpl. Hank Kowalski",
-    role: "Motor Pool • Old Supply Depot",
-    locationLabel: "Old Supply Depot",
-    modelUrl: "/assets/characters/ww2_soldier_helmet.glb",
-    greeting: "Fuel cans are topped off and the supply truck yields whenever you roll past on the loop.",
-    historicalNote: "Every armored column depended on motor pool crews servicing HVSS bogies, tracks, and V8 filters daily.",
+    role: "Fuel Crew • Motor Pool No. 2",
+    locationLabel: "Motor Pool No. 2",
+    modelUrl: HELMET_GLB,
+    greeting: "80-octane drums are topped off and the supply trucks loop right past the garage bay.",
+    historicalNote: "Every armored column depended on motor pool crews servicing HVSS bogies, tracks, and 5-gallon jerry cans daily.",
     scoutTip: "Drive the Easy Eight through the mud pit to feel the wide tracks grip.",
     unlockManualId: "hvss",
-    x: 44.2,
-    z: -31.8,
-    facingDeg: -42,
+    x: VX + 7.6,
+    z: VZ + 11.8,
+    facingDeg: -58,
+    heightScale: 0.99,
+    lookSwayRad: 0.15,
+    idleRate: 1.12,
+  },
+  {
+    id: "npc-village-signpost",
+    name: "Pvt. Eddie Novak",
+    role: "Traffic MP • Village Crossroads",
+    locationLabel: "Village Crossroads",
+    modelUrl: HELMET_GLB,
+    greeting: "Convoys have right-of-way across the cobbles—watch the dust plume before pulling out!",
+    historicalNote: "Military Police painted and nailed temporary wooden route arrows at every key French crossroads to keep armor moving.",
+    scoutTip: "Stand in front of a convoy truck to watch it gently yield for you.",
+    unlockManualId: "village-crossroads",
+    x: VX - 10.6,
+    z: VZ + 10.8,
+    facingDeg: 122,
+    heightScale: 0.97,
+    lookSwayRad: 0.24,
+    idleRate: 0.97,
+  },
+  {
+    id: "npc-village-barn",
+    name: "Pfc. Leo Morales",
+    role: "Supply Clerk • Village Barn",
+    locationLabel: "Village Crossroads",
+    modelUrl: HELMET_GLB,
+    greeting: "Spare canvas tarps and ordnance crates are stacked dry beside the stone barn doors.",
+    historicalNote: "Stenciled wooden crates carried everything from field rations and radio batteries to spare Sherman track links.",
+    scoutTip: "Check behind the barn for hay bales and sheltered staging cover.",
+    x: VX + 10.2,
+    z: VZ - 5.8,
+    facingDeg: -125,
+    heightScale: 1.04,
+    lookSwayRad: 0.12,
+    idleRate: 0.85,
+  },
+
+  // --- East Timber Bridge / Road (2 sentries) ---
+  {
+    id: "npc-bridge-west",
+    name: "Pfc. Walt Mercer",
+    role: "Bridge Sentry • West Crossing",
+    locationLabel: "East Timber Bridge",
+    modelUrl: HELMET_GLB,
+    greeting: "Bridge planks are inspected and rated for 40 tonnes—take her slow across the timber.",
+    historicalNote: "Engineers checked stringers and abutments after every heavy armored crossing to catch shifted planks early.",
+    scoutTip: "Cross the bridge east to reach the outer Normandy countryside loop.",
+    x: 72.6,
+    z: 15.0,
+    facingDeg: -72,
+    heightScale: 1.01,
+    lookSwayRad: 0.2,
+    idleRate: 1.05,
+  },
+  {
+    id: "npc-bridge-east",
+    name: "Sgt. Ray Bennett",
+    role: "Road Guard • East Crossing",
+    locationLabel: "East Timber Bridge",
+    modelUrl: OFFICER_GLB,
+    greeting: "East road is wide open and climbs up toward the outer ridge overlook.",
+    historicalNote: "Senior NCOs directed staging traffic at single-lane bridges so heavy cargo trucks never met head-on mid-span.",
+    scoutTip: "Follow the outer loop road south or north for sweeping valley views.",
+    x: 106.2,
+    z: 27.0,
+    facingDeg: 102,
+    heightScale: 1.0,
+    lookSwayRad: 0.17,
+    idleRate: 0.9,
   },
 ];
 
 /**
- * Loads the real CC-BY-4.0 Sketchfab WWII soldiers normalized in Blender 5.3.1
- * (`1.78 m`, feet at `Z = 0`, 1K WebP PBR). Adds subtle grounded breathing and
+ * Loads our real CC-BY-4.0 Sketchfab WWII soldiers normalized in Blender
+ * (lowered arms, ~1.78 m, feet at Z = 0, 1K WebP PBR). Adds varied subtle idle
+ * breathing, gentle head/torso scanning turns, slight height variation, and
  * friendly turn-to-look-at-player motion.
  */
 export class WW2PeopleManager {
@@ -117,11 +265,14 @@ export class WW2PeopleManager {
       })
     );
 
-    for (const spec of SKETCHFAB_NPCS) {
+    SKETCHFAB_NPCS.forEach((spec, idx) => {
       const proto = cache.get(spec.modelUrl);
-      if (!proto) continue;
+      if (!proto) return;
 
       const inner = proto.clone(true);
+      const hScale = spec.heightScale ?? 1.0;
+      inner.scale.setScalar(hScale);
+
       const root = new THREE.Group();
       root.userData.npcId = spec.id;
       const y = getTerrainHeight(spec.x, spec.z) - 0.02; // seat boot soles flush into terrain
@@ -132,10 +283,10 @@ export class WW2PeopleManager {
 
       // Subtle overhead brass diamond so players can spot and tap the soldier in 3D when playing
       const pin = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.075, 0),
-        new THREE.MeshBasicMaterial({ color: 0xf1c764, transparent: true, opacity: 0.45 })
+        new THREE.OctahedronGeometry(0.068, 0),
+        new THREE.MeshBasicMaterial({ color: 0xf1c764, transparent: true, opacity: 0.42 })
       );
-      pin.position.y = 2.04;
+      pin.position.y = 2.04 * hScale;
       pin.name = "NpcIndicator";
       pin.userData.npcId = spec.id;
       pin.visible = this.pinsVisible;
@@ -143,34 +294,64 @@ export class WW2PeopleManager {
 
       this.npcGroup.add(root);
       this.colliders.push({ x: spec.x, z: spec.z, radius: 0.62, kind: "prop" });
-      this.npcs.push({ spec, root, inner, baseYaw, talked: false });
-    }
+      this.npcs.push({
+        spec,
+        root,
+        inner,
+        baseYaw,
+        phase: idx * 1.37 + 0.4,
+        talked: false,
+      });
+    });
   }
 
   update(dt: number, elapsed: number, playerPos?: THREE.Vector3): void {
     for (let i = 0; i < this.npcs.length; i++) {
       const npc = this.npcs[i];
-      // Subtle natural breathing rise/expansion (static high-detail mesh feels alive)
-      const breath = Math.sin(elapsed * 1.9 + i * 1.4) * 0.008;
-      npc.inner.scale.set(1 + breath * 0.4, 1 + breath, 1 + breath * 0.4);
+      const hScale = npc.spec.heightScale ?? 1.0;
+      const rate = npc.spec.idleRate ?? 1.0;
+      const t = elapsed * rate + npc.phase;
+
+      // Subtle varied breathing rise/chest expansion
+      const breath = Math.sin(t * 1.85) * 0.0085 + Math.sin(t * 0.72) * 0.003;
+      npc.inner.scale.set(
+        hScale * (1 + breath * 0.45),
+        hScale * (1 + breath),
+        hScale * (1 + breath * 0.45)
+      );
+
+      // Gentle torso/head weight shift so no soldier looks frozen like a statue
+      const swayZ = Math.sin(t * 0.58) * 0.016;
+      const swayX = Math.cos(t * 0.43) * 0.011;
+      npc.inner.rotation.z = swayZ;
+      npc.inner.rotation.x = swayX;
 
       const pin = npc.root.getObjectByName("NpcIndicator") as THREE.Mesh | undefined;
       if (pin) {
-        pin.rotation.y = elapsed * 1.6;
-        pin.position.y = 2.08 + Math.sin(elapsed * 2.4 + i) * 0.05;
+        pin.rotation.y = elapsed * 1.5 + i;
+        pin.position.y = (2.06 + Math.sin(elapsed * 2.2 + i) * 0.045) * hScale;
       }
 
-      // Friendly turn toward player when nearby
+      // Friendly turn toward player when nearby; subtle watchful scanning when idle
+      const scanYaw =
+        npc.baseYaw +
+        Math.sin(t * 0.46) * (npc.spec.lookSwayRad ?? 0.16) +
+        Math.sin(t * 0.19) * 0.06;
+
+      let targetYaw = scanYaw;
       if (playerPos) {
         const dx = playerPos.x - npc.spec.x;
         const dz = playerPos.z - npc.spec.z;
         const dist = Math.hypot(dx, dz);
-        const targetYaw = dist < 7.5 ? Math.atan2(dx, dz) : npc.baseYaw;
-        let diff = targetYaw - npc.root.rotation.y;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        npc.root.rotation.y += diff * Math.min(1, dt * 3.8);
+        if (dist < 7.8) {
+          targetYaw = Math.atan2(dx, dz);
+        }
       }
+
+      let diff = targetYaw - npc.root.rotation.y;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      npc.root.rotation.y += diff * Math.min(1, dt * 3.6);
     }
   }
 }

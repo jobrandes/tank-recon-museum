@@ -211,6 +211,10 @@ async function bootstrap(): Promise<void> {
   const discoveryToast = document.getElementById("discovery-toast")!;
   const toastTag = document.getElementById("toast-tag")!;
   const toastTitle = document.getElementById("toast-title")!;
+  const toastSummary = document.getElementById("toast-summary")!;
+  const toastFact = document.getElementById("toast-fact")!;
+  const toastFactWrap = toastFact.parentElement as HTMLElement;
+  const toastFactLabel = toastFactWrap.querySelector(".fun-fact-label") as HTMLElement;
   const closeToastBtn = document.getElementById("close-toast")!;
 
   // Journal & Badge Modals
@@ -257,7 +261,10 @@ async function bootstrap(): Promise<void> {
   const openWorld = new OpenWorld();
   manager.scene.add(openWorld.group);
 
-  const livingWorld = new LivingWorld(openWorld.colliders);
+  const dust = new DustParticles(130);
+  manager.scene.add(dust.group);
+
+  const livingWorld = new LivingWorld(openWorld.colliders, dust);
   openWorld.group.add(livingWorld.group);
   livingWorld.load();
 
@@ -267,9 +274,6 @@ async function bootstrap(): Promise<void> {
 
   const fieldHq = new FieldHqInterior();
   manager.scene.add(fieldHq.group);
-
-  const dust = new DustParticles(110);
-  manager.scene.add(dust.group);
 
   const trackMarks = new TrackMarks(200);
   manager.scene.add(trackMarks.group);
@@ -524,15 +528,20 @@ async function bootstrap(): Promise<void> {
 
   // Toast helper
   let toastTimer: number | null = null;
-  function openInfoToast(tag: string, title: string): void {
+  function openInfoToast(tag: string, title: string, summary = "", fact = "", durationMs = 3600): void {
     toastTag.textContent = tag;
     toastTitle.textContent = title;
+    toastSummary.textContent = summary;
+    toastSummary.classList.toggle("toast-empty", !summary);
+    toastFact.textContent = fact;
+    toastFactLabel.textContent = fact ? "FIELD NOTE" : "";
+    toastFactWrap.classList.toggle("toast-empty", !fact);
     discoveryToast.classList.remove("hidden");
     if (toastTimer !== null) window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => {
       discoveryToast.classList.add("hidden");
       toastTimer = null;
-    }, 3400);
+    }, durationMs);
   }
   closeToastBtn.addEventListener("click", () => {
     sound.click();
@@ -846,7 +855,7 @@ async function bootstrap(): Promise<void> {
       action.npc.talked = true;
       sound.radioChirp();
       if (spec.unlockManualId) unlockEntries([spec.unlockManualId]);
-      openInfoToast(spec.role, spec.name);
+      openInfoToast(spec.role, spec.name, `“${spec.greeting}”`, spec.historicalNote, 6200);
       return;
     }
     if (action.kind === "interior-item") {
@@ -912,6 +921,7 @@ async function bootstrap(): Promise<void> {
     if (binoActive) exitBinoculars();
     settingsModal.classList.add("hidden");
     sound.setPlaneProximity(999, false);
+    sound.setConvoyProximity(999, false);
     sound.setOutdoorNature(false);
     sound.setIndoorAmbience(false);
 
@@ -1336,6 +1346,7 @@ async function bootstrap(): Promise<void> {
       dust.update(dt);
       trackMarks.update(dt);
       sound.setPlaneProximity(orbitTarget.distanceTo(livingWorld.planePos), true);
+      sound.setConvoyProximity(livingWorld.nearestConvoyDist, true);
 
       const angle = elapsed * 0.075 + 0.55;
       const radius = 39 + Math.sin(elapsed * 0.14) * 3.5;
@@ -1493,6 +1504,7 @@ async function bootstrap(): Promise<void> {
           );
         }
         sound.setPlaneProximity(activeVehicle.pos.distanceTo(livingWorld.planePos), true);
+        sound.setConvoyProximity(livingWorld.nearestConvoyDist, true);
         sound.setEngineSpeed(fleet.normalizedSpeed(activeVehicle));
         manager.followShadowTarget(activeVehicle.pos);
 
@@ -1511,7 +1523,10 @@ async function bootstrap(): Promise<void> {
             dt,
             keys,
             manager.camera,
-            (fp) => fleet.collideFootWithVehicles(fp),
+            (fp) => {
+              fleet.collideFootWithVehicles(fp);
+              livingWorld.collideCircle(fp, 0.48);
+            },
             settings.touchUi ? thumbstick : undefined
           );
         }
@@ -1528,6 +1543,7 @@ async function bootstrap(): Promise<void> {
           foot.insideHq ? 999 : foot.pos.distanceTo(livingWorld.planePos),
           !foot.insideHq
         );
+        sound.setConvoyProximity(livingWorld.nearestConvoyDist, !foot.insideHq);
         if (!foot.insideHq) manager.followShadowTarget(foot.pos);
 
         minimap.render(fleet.all, null, {
