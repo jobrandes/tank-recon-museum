@@ -283,8 +283,12 @@ export class OpenWorld {
   readonly markers: DiscoveryMarker[] = [];
 
   private waterMesh: THREE.Mesh;
-  private waterNormalTex: THREE.CanvasTexture | null = null;
-  private waterColorTex: THREE.CanvasTexture | null = null;
+  private waterUniforms = {
+    uTime: { value: 0 },
+    uSunDir: { value: new THREE.Vector3(0.58, 0.42, -0.69).normalize() },
+    uFogColor: { value: new THREE.Color("#c8c1a8") },
+    uFogDensity: { value: 0.0022 },
+  };
   private windUniform: WindUniformRef = { uTime: { value: 0 } };
   private fallbackSceneryGroup = new THREE.Group();
   private scannedSceneryGroup = new THREE.Group();
@@ -341,10 +345,15 @@ export class OpenWorld {
         tmpColor.lerp(rockColor, THREE.MathUtils.clamp((slope - 0.22) * 2.2, 0, 0.78));
       }
 
-      // Stream sandy bank
+      // Stream wet muddy bank transition (darker near waterline, earthy sand higher up)
       const sd = Math.abs(x - getStreamCenterX(z));
-      if (sd < 12) {
-        tmpColor.lerp(bankColor, 1 - THREE.MathUtils.smoothstep(sd, 4, 12));
+      if (sd < 12.5) {
+        const bankBlend = 1 - THREE.MathUtils.smoothstep(sd, 5.2, 12.5);
+        tmpColor.lerp(bankColor, bankBlend);
+        if (sd < 8.4) {
+          const wetBlend = 1 - THREE.MathUtils.smoothstep(sd, 3.8, 8.4);
+          tmpColor.lerp(new THREE.Color("#363125"), wetBlend * 0.72);
+        }
       }
 
       // Mud pit darker wet tone
@@ -421,122 +430,10 @@ export class OpenWorld {
     this.group.add(mesh);
   }
 
-  private createStreamNormalTexture(): THREE.CanvasTexture {
-    const size = 256;
-    const heights = new Float32Array(size * size);
-    const twoPi = Math.PI * 2;
-    for (let y = 0; y < size; y++) {
-      const v = (y / size) * twoPi;
-      for (let x = 0; x < size; x++) {
-        const u = (x / size) * twoPi;
-        heights[y * size + x] =
-          Math.sin(u * 2 + v * 3) * 0.28 +
-          Math.cos(u * 4 - v * 2) * 0.2 +
-          Math.sin(u * 3 + Math.sin(v * 2) * 1.4) * 0.18 +
-          Math.cos(u * 6 + v * 5) * 0.1 +
-          Math.sin(u * 8 - v * 7) * 0.06;
-      }
-    }
-    const c = document.createElement("canvas");
-    c.width = size;
-    c.height = size;
-    const ctx = c.getContext("2d")!;
-    const img = ctx.createImageData(size, size);
-    const strength = 2.6;
-    for (let y = 0; y < size; y++) {
-      const ym = (y - 1 + size) % size;
-      const yp = (y + 1) % size;
-      for (let x = 0; x < size; x++) {
-        const xm = (x - 1 + size) % size;
-        const xp = (x + 1) % size;
-        const dx = (heights[y * size + xp] - heights[y * size + xm]) * strength;
-        const dy = (heights[yp * size + x] - heights[ym * size + x]) * strength;
-        const dz = 1.0;
-        const inv = 1 / Math.hypot(dx, dy, dz);
-        const idx = (y * size + x) * 4;
-        img.data[idx] = Math.round((-dx * inv * 0.5 + 0.5) * 255);
-        img.data[idx + 1] = Math.round((-dy * inv * 0.5 + 0.5) * 255);
-        img.data[idx + 2] = Math.round((dz * inv * 0.5 + 0.5) * 255);
-        img.data[idx + 3] = 255;
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(1.6, 26);
-    return tex;
-  }
-
-  private createStreamColorTexture(): THREE.CanvasTexture {
-    const size = 256;
-    const c = document.createElement("canvas");
-    c.width = size;
-    c.height = size;
-    const ctx = c.getContext("2d")!;
-    const grad = ctx.createLinearGradient(0, 0, size, 0);
-    grad.addColorStop(0.0, "#3d3d2f");
-    grad.addColorStop(0.22, "#243934");
-    grad.addColorStop(0.5, "#1a3033");
-    grad.addColorStop(0.78, "#243934");
-    grad.addColorStop(1.0, "#3d3d2f");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, size, size);
-
-    // Subtle organic flow streaks & murky olive silt variation
-    const twoPi = Math.PI * 2;
-    const img = ctx.getImageData(0, 0, size, size);
-    for (let y = 0; y < size; y++) {
-      const v = (y / size) * twoPi;
-      for (let x = 0; x < size; x++) {
-        const u = (x / size) * twoPi;
-        const streak =
-          0.5 +
-          0.32 * Math.sin(u * 3 + Math.sin(v * 2) * 1.1) +
-          0.18 * Math.cos(u * 5 - v * 4);
-        const mod = 0.88 + streak * 0.24;
-        const idx = (y * size + x) * 4;
-        img.data[idx] = Math.min(255, Math.round(img.data[idx] * mod));
-        img.data[idx + 1] = Math.min(255, Math.round(img.data[idx + 1] * mod));
-        img.data[idx + 2] = Math.min(255, Math.round(img.data[idx + 2] * mod));
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.ClampToEdgeWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(1, 18);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
-  private createStreamAlphaTexture(): THREE.CanvasTexture {
-    const w = 128;
-    const h = 4;
-    const c = document.createElement("canvas");
-    c.width = w;
-    c.height = h;
-    const ctx = c.getContext("2d")!;
-    const grad = ctx.createLinearGradient(0, 0, w, 0);
-    grad.addColorStop(0.0, "#000000");
-    grad.addColorStop(0.14, "#5a5a5a");
-    grad.addColorStop(0.28, "#cfcfcf");
-    grad.addColorStop(0.5, "#f0f0f0");
-    grad.addColorStop(0.72, "#cfcfcf");
-    grad.addColorStop(0.86, "#5a5a5a");
-    grad.addColorStop(1.0, "#000000");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.ClampToEdgeWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    return tex;
-  }
-
   private buildStreamWater(): THREE.Mesh {
-    // Multi-segment Normandy creek ribbon seated deep inside the carved bed with feathered banks
+    // Multi-segment Normandy creek ribbon seated deep inside the carved bed
     const ribbonW = 14.5;
-    const geo = new THREE.PlaneGeometry(ribbonW, WORLD_SIZE, 8, 180);
+    const geo = new THREE.PlaneGeometry(ribbonW, WORLD_SIZE, 10, 180);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
@@ -552,32 +449,111 @@ export class OpenWorld {
         // Keep creek surface cleanly underneath the 1.15m timber bridge deck
         waterY = Math.min(waterY, 0.34);
       }
-      // Gently tuck outer edges into the muddy bank so no floating seam ever appears on slopes
+      // Gently tuck outer edges into the muddy bank so no floating seam appears on slopes
       const edgeT = Math.min(1, Math.abs(localX) / (ribbonW * 0.5));
-      waterY -= edgeT * edgeT * 0.14;
+      waterY -= edgeT * edgeT * 0.16;
       pos.setX(i, localX + sx);
       pos.setY(i, waterY);
     }
     geo.computeVertexNormals();
 
-    this.waterNormalTex = this.createStreamNormalTexture();
-    this.waterColorTex = this.createStreamColorTexture();
-    const alphaTex = this.createStreamAlphaTexture();
-
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: this.waterColorTex,
-      normalMap: this.waterNormalTex,
-      normalScale: new THREE.Vector2(0.48, 0.48),
-      alphaMap: alphaTex,
-      roughness: 0.2,
-      metalness: 0.32,
+    // Custom animated Normandy creek shader: dual scrolling wave normals, earthy olive-blue tint,
+    // warm sky Fresnel, crisp golden-hour sun glint, and organic feathered shoreline blending.
+    const mat = new THREE.ShaderMaterial({
+      uniforms: this.waterUniforms,
       transparent: true,
-      opacity: 0.86,
       depthWrite: false,
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying float vCamDist;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vec4 mv = viewMatrix * wp;
+          vCamDist = -mv.z;
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform vec3 uSunDir;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying float vCamDist;
+
+        // Smooth value-style trig wave height for dual counter-scrolling ripples
+        float waveHeight(vec2 p, float t) {
+          float w = 0.0;
+          // Layer 1: downstream flowing ripples
+          vec2 p1 = p * 0.62 + vec2(t * 0.11, -t * 0.58);
+          w += sin(p1.x * 1.7 + sin(p1.y * 1.1) * 0.9) * 0.34;
+          w += cos(p1.y * 2.3 - p1.x * 0.9) * 0.24;
+          // Layer 2: cross-current capillary chop
+          vec2 p2 = mat2(0.82, -0.57, 0.57, 0.82) * p * 1.15 + vec2(-t * 0.22, -t * 0.39);
+          w += sin(p2.x * 2.8 + p2.y * 1.9) * 0.16;
+          w += cos(p2.x * 4.1 - p2.y * 3.4) * 0.09;
+          // Layer 3: fine sparkling micro-ripples
+          vec2 p3 = p * 2.4 + vec2(sin(t * 0.3) * 0.4, -t * 0.85);
+          w += sin(p3.x * 3.3 + p3.y * 2.7) * 0.055;
+          return w;
+        }
+
+        void main() {
+          vec2 wp = vWorldPos.xz;
+          float eps = 0.16;
+          float h0 = waveHeight(wp, uTime);
+          float hx = waveHeight(wp + vec2(eps, 0.0), uTime);
+          float hz = waveHeight(wp + vec2(0.0, eps), uTime);
+          vec3 N = normalize(vec3((h0 - hx) * 1.65, 1.0, (h0 - hz) * 1.65));
+
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float NdotV = max(dot(N, V), 0.0);
+
+          // Earthy Normandy olive-blue creek depth & shoreline transition
+          float edgeDist = 1.0 - abs(vUv.x * 2.0 - 1.0); // 0 at bank, 1 at center
+          float shoreNoise =
+            0.055 * sin(vWorldPos.z * 0.31 + h0 * 1.2) +
+            0.035 * cos(vWorldPos.z * 0.77 - vUv.x * 4.0);
+          float shore = clamp(edgeDist + shoreNoise, 0.0, 1.0);
+
+          vec3 deepCol = vec3(0.075, 0.132, 0.118);   // dark olive-blue creek center
+          vec3 shallowCol = vec3(0.185, 0.168, 0.112); // murky olive-mud shallows
+          float siltStreak = 0.5 + 0.5 * sin(vWorldPos.x * 0.9 + sin(vWorldPos.z * 0.12 - uTime * 0.18) * 1.5);
+          vec3 baseCol = mix(shallowCol, deepCol, smoothstep(0.12, 0.62, shore));
+          baseCol *= 0.90 + 0.18 * siltStreak;
+
+          // Muted warm overcast-golden sky reflection (no icy pale blue!)
+          float fresnel = pow(1.0 - NdotV, 3.6);
+          vec3 skyRefl = mix(vec3(0.24, 0.27, 0.24), vec3(0.46, 0.44, 0.36), clamp(N.x * 0.5 + 0.5, 0.0, 1.0));
+          vec3 col = mix(baseCol, skyRefl, fresnel * 0.52);
+
+          // Subtle golden-hour sun specular glint on animated ripples
+          vec3 H = normalize(uSunDir + V);
+          float spec = pow(max(dot(N, H), 0.0), 120.0);
+          float broadSpec = pow(max(dot(N, H), 0.0), 24.0);
+          col += vec3(0.95, 0.86, 0.66) * (spec * 0.68 + broadSpec * 0.12);
+
+          // Organic shoreline wet foam hint along very shallow edge
+          float foam = smoothstep(0.12, 0.22, shore) * (1.0 - smoothstep(0.22, 0.36, shore));
+          col = mix(col, vec3(0.38, 0.39, 0.32), foam * 0.22 * (0.6 + 0.4 * h0));
+
+          // Soft atmospheric distance fog matching the golden-hour countryside
+          float fogFactor = 1.0 - exp(-pow(vCamDist * uFogDensity, 2.0));
+          col = mix(col, uFogColor, clamp(fogFactor, 0.0, 0.85));
+
+          // Feathered bank alpha fade so creek melts smoothly into muddy grass
+          float alpha = smoothstep(0.03, 0.40, shore) * mix(0.68, 0.90, smoothstep(0.15, 0.72, shore));
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
     });
+
     const water = new THREE.Mesh(geo, mat);
-    water.receiveShadow = true;
     water.renderOrder = 2;
     this.group.add(water);
     return water;
@@ -1220,19 +1196,13 @@ export class OpenWorld {
     m.beaconGroup.visible = false;
   }
 
-  update(dt: number, time: number): void {
+  update(_dt: number, time: number): void {
     // Update GPU ambient wind sway shader uniform
     this.windUniform.uTime.value = time;
 
-    // Gentle animated Normandy creek ripple & flow scroll
-    if (this.waterNormalTex) {
-      this.waterNormalTex.offset.y -= dt * 0.13;
-      this.waterNormalTex.offset.x = Math.sin(time * 0.24) * 0.04;
-    }
-    if (this.waterColorTex) {
-      this.waterColorTex.offset.y -= dt * 0.05;
-    }
-    this.waterMesh.position.y = Math.sin(time * 1.15) * 0.012;
+    // Drive dual counter-scrolling Normandy creek ripple shader
+    this.waterUniforms.uTime.value = time;
+    this.waterMesh.position.y = Math.sin(time * 1.15) * 0.01;
 
     // Animate subtle undiscovered discovery beacons when playing
     if (!this.markersEnabled) return;
