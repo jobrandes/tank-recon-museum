@@ -242,7 +242,95 @@ export class FieldHqInterior {
     this.registerInteractables(D);
   }
 
-  /** Builds a clean planked timber field table with apron rails, tapered legs & stretcher (no bare boxes!). */
+  /** Generates a worn dark-oak wood-grain PBR material for field & radio tables. */
+  private makeDarkOakTableMaterial(tintHex: number): THREE.MeshStandardMaterial {
+    const w = 512;
+    const h = 256;
+    const col = document.createElement("canvas");
+    col.width = w;
+    col.height = h;
+    const ctx = col.getContext("2d")!;
+
+    const rgh = document.createElement("canvas");
+    rgh.width = w;
+    rgh.height = h;
+    const rctx = rgh.getContext("2d")!;
+
+    const base = new THREE.Color(tintHex);
+    const br = Math.round(base.r * 255);
+    const bg = Math.round(base.g * 255);
+    const bb = Math.round(base.b * 255);
+
+    ctx.fillStyle = `rgb(${br},${bg},${bb})`;
+    ctx.fillRect(0, 0, w, h);
+    rctx.fillStyle = "rgb(186,186,186)";
+    rctx.fillRect(0, 0, w, h);
+
+    // 4 joined horizontal oak planks with subtle tone shift
+    const planks = 4;
+    const ph = h / planks;
+    for (let p = 0; p < planks; p++) {
+      const shift = p % 2 === 0 ? 10 : -8;
+      ctx.fillStyle = `rgb(${Math.max(18, Math.min(255, br + shift))},${Math.max(14, Math.min(255, bg + shift))},${Math.max(10, Math.min(255, bb + shift))})`;
+      ctx.fillRect(0, p * ph, w, ph);
+
+      // Rich organic wood grain fibers
+      for (let g = 0; g < 36; g++) {
+        const gy = p * ph + ((g * 19 + p * 7) % ph);
+        ctx.fillStyle = g % 3 === 0 ? "rgba(22,14,8,0.22)" : g % 3 === 1 ? "rgba(155,116,74,0.12)" : "rgba(38,24,14,0.14)";
+        ctx.fillRect(0, gy, w, 1 + (g % 2));
+      }
+
+      // Subtle knot oval
+      const kx = 90 + ((p * 143) % 340);
+      const ky = p * ph + ph * (0.35 + (p % 2) * 0.3);
+      ctx.fillStyle = "rgba(24,15,9,0.30)";
+      ctx.beginPath();
+      ctx.ellipse(kx, ky, 14, 5, 0.08, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dark plank join seam
+      ctx.fillStyle = "rgba(18,12,7,0.68)";
+      ctx.fillRect(0, p * ph, w, 2);
+      rctx.fillStyle = "rgb(245,245,245)";
+      rctx.fillRect(0, p * ph, w, 2);
+    }
+
+    // Subtle map-edge / tool scratches & worn sheen variation
+    for (let s = 0; s < 55; s++) {
+      const sx = (s * 97) % w;
+      const sy = (s * 53) % h;
+      const len = 18 + (s % 42);
+      ctx.strokeStyle = s % 2 === 0 ? "rgba(168,136,96,0.16)" : "rgba(28,18,10,0.18)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + len, sy + ((s % 5) - 2) * 2.5);
+      ctx.stroke();
+
+      rctx.strokeStyle = "rgb(142,142,142)";
+      rctx.beginPath();
+      rctx.moveTo(sx, sy);
+      rctx.lineTo(sx + len, sy + ((s % 5) - 2) * 2.5);
+      rctx.stroke();
+    }
+
+    const map = new THREE.CanvasTexture(col);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    const roughnessMap = new THREE.CanvasTexture(rgh);
+
+    return new THREE.MeshStandardMaterial({
+      map,
+      roughnessMap,
+      bumpMap: roughnessMap,
+      bumpScale: 0.014,
+      roughness: 0.80,
+      metalness: 0.04,
+    });
+  }
+
+  /** Builds a clean planked dark-oak field table with apron rails, tapered legs, stretcher & slim brass L-brackets. */
   private makeFieldTable(
     width: number,
     height: number,
@@ -252,9 +340,9 @@ export class FieldHqInterior {
     withCornerPlates = false
   ): THREE.Group {
     const g = new THREE.Group();
-    const topMat = new THREE.MeshStandardMaterial({ color: topColor, roughness: 0.80 });
+    const topMat = this.makeDarkOakTableMaterial(topColor);
     const frameMat = new THREE.MeshStandardMaterial({ color: frameColor, roughness: 0.86 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0x9c8248, metalness: 0.65, roughness: 0.42 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0x9c8248, metalness: 0.72, roughness: 0.38 });
 
     const topThick = 0.055;
     const top = new THREE.Mesh(new THREE.BoxGeometry(width, topThick, depth), topMat);
@@ -267,7 +355,7 @@ export class FieldHqInterior {
     for (let i = -1; i <= 1; i++) {
       const seam = new THREE.Mesh(
         new THREE.BoxGeometry(width - 0.02, 0.008, 0.012),
-        new THREE.MeshStandardMaterial({ color: 0x2f2317, roughness: 0.95 })
+        new THREE.MeshStandardMaterial({ color: 0x241910, roughness: 0.95 })
       );
       seam.position.set(0, height - 0.002, i * (depth * 0.24));
       g.add(seam);
@@ -301,10 +389,38 @@ export class FieldHqInterior {
         leg.receiveShadow = true;
         g.add(leg);
 
+        // Slim, flush brass corner L-brackets (replaces chunky solid-gold blocks)
         if (withCornerPlates) {
-          const cap = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.11), brassMat);
-          cap.position.set(sx * (width * 0.5 - 0.045), height - topThick * 0.5, sz * (depth * 0.5 - 0.045));
-          g.add(cap);
+          const armLen = 0.095;
+          const plateT = 0.012;
+          const edgeX = new THREE.Mesh(new THREE.BoxGeometry(armLen, topThick + 0.004, plateT), brassMat);
+          edgeX.position.set(
+            sx * (width * 0.5 - armLen * 0.5 + 0.003),
+            height - topThick * 0.5,
+            sz * (depth * 0.5 + 0.002)
+          );
+          g.add(edgeX);
+          const edgeZ = new THREE.Mesh(new THREE.BoxGeometry(plateT, topThick + 0.004, armLen), brassMat);
+          edgeZ.position.set(
+            sx * (width * 0.5 + 0.002),
+            height - topThick * 0.5,
+            sz * (depth * 0.5 - armLen * 0.5 + 0.003)
+          );
+          g.add(edgeZ);
+          const topLipX = new THREE.Mesh(new THREE.BoxGeometry(armLen, 0.005, 0.022), brassMat);
+          topLipX.position.set(
+            sx * (width * 0.5 - armLen * 0.5 + 0.003),
+            height + 0.001,
+            sz * (depth * 0.5 - 0.009)
+          );
+          g.add(topLipX);
+          const topLipZ = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.005, armLen), brassMat);
+          topLipZ.position.set(
+            sx * (width * 0.5 - 0.009),
+            height + 0.001,
+            sz * (depth * 0.5 - armLen * 0.5 + 0.003)
+          );
+          g.add(topLipZ);
         }
       }
     }
@@ -1030,72 +1146,247 @@ export class FieldHqInterior {
   }
 
   private buildReconMapAndCorkboard(roomD: number): void {
-    // 1. Aged 1944 Normandy Topographic Contour Map spread flat atop the command table (y = 0.786)
+    // 1. Rich August 1944 Normandy 1:25,000 Topographic Contour Map spread flat atop the command table (y = 0.786)
     const mc = document.createElement("canvas");
-    mc.width = 512;
-    mc.height = 384;
+    mc.width = 1024;
+    mc.height = 768;
     const ctx = mc.getContext("2d")!;
-    ctx.fillStyle = "#d9c9a6";
-    ctx.fillRect(0, 0, 512, 384);
+    ctx.fillStyle = "#d9c9a2";
+    ctx.fillRect(0, 0, 1024, 768);
 
-    // Subtle paper creases & wear
-    ctx.strokeStyle = "rgba(85,68,46,0.16)";
+    // Subtle linen paper grain & foxing speckles
+    for (let i = 0; i < 1600; i++) {
+      const px = (i * 193) % 1024;
+      const py = (i * 137) % 768;
+      ctx.fillStyle = i % 3 === 0 ? "rgba(92,74,48,0.08)" : "rgba(255,248,225,0.08)";
+      ctx.fillRect(px, py, 3 + (i % 5), 2);
+    }
+
+    // Olive-green Normandy bocage hedgerow field polygons
+    ctx.fillStyle = "rgba(116, 134, 86, 0.28)";
+    ctx.strokeStyle = "rgba(72, 86, 52, 0.42)";
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(256, 0); ctx.lineTo(256, 384); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, 192); ctx.lineTo(512, 192); ctx.stroke();
-
-    // Grid lines
-    ctx.strokeStyle = "rgba(65,56,42,0.28)";
-    ctx.lineWidth = 1;
-    for (let x = 0; x < 512; x += 32) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 384); ctx.stroke();
-    }
-    for (let y = 0; y < 384; y += 32) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
-    }
-
-    // Contour rings
-    ctx.strokeStyle = "rgba(110,82,50,0.5)";
-    ctx.lineWidth = 1.5;
-    for (const r of [28, 52, 78, 104]) {
-      ctx.beginPath(); ctx.ellipse(135, 122, r * 1.2, r * 0.82, 0.3, 0, Math.PI * 2); ctx.stroke();
-    }
-
-    // Stream + bridge + road loop matching Normandy sector
-    ctx.strokeStyle = "#48707c";
-    ctx.lineWidth = 10;
-    ctx.beginPath();
-    ctx.moveTo(392, 0);
-    ctx.bezierCurveTo(366, 120, 414, 240, 382, 384);
-    ctx.stroke();
-
-    ctx.strokeStyle = "#7d5d3a";
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.ellipse(256, 196, 142, 116, 0, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Tactical survey pins
-    const pins: Array<[number, number, string]> = [
-      [232, 92, "HQ"],
-      [295, 56, "OP-4"],
-      [392, 210, "BRIDGE 40T"],
-      [130, 122, "VILLAGE"],
+    const fields: Array<Array<[number, number]>> = [
+      [[80, 90], [230, 70], [250, 180], [95, 195]],
+      [[270, 80], [420, 95], [405, 210], [260, 195]],
+      [[110, 225], [245, 215], [235, 345], [88, 330]],
+      [[105, 420], [275, 405], [295, 560], [120, 585]],
+      [[320, 480], [500, 460], [515, 620], [335, 640]],
+      [[560, 120], [720, 105], [705, 260], [545, 245]],
+      [[575, 420], [715, 400], [700, 565], [560, 580]],
+      [[820, 140], [945, 125], [960, 310], [835, 325]],
+      [[835, 430], [955, 415], [945, 610], [820, 625]],
     ];
-    ctx.font = "bold 13px monospace";
-    for (const [px, py, lbl] of pins) {
-      ctx.fillStyle = "#943225";
-      ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#221c14";
-      ctx.fillText(lbl, px + 9, py + 4);
+    for (const poly of fields) {
+      ctx.beginPath();
+      poly.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     }
 
-    ctx.strokeStyle = "#332a1d";
-    ctx.lineWidth = 8;
-    ctx.strokeRect(10, 10, 492, 364);
-    ctx.fillStyle = "#231d15";
-    ctx.font = "bold 16px monospace";
-    ctx.fillText("NORMANDY • AUG 1944 • 1:25,000", 24, 355);
+    // Dense sepia topographic contour rings (4 Normandy hills/ridges)
+    const drawHillContours = (hx: number, hy: number, maxR: number, rings: number, angle: number, elevs: string[]) => {
+      for (let i = 0; i < rings; i++) {
+        const r = maxR * ((i + 1) / rings);
+        ctx.strokeStyle = i % 2 === 0 ? "rgba(112, 78, 44, 0.56)" : "rgba(128, 92, 54, 0.36)";
+        ctx.lineWidth = i % 2 === 0 ? 2.0 : 1.2;
+        ctx.beginPath();
+        ctx.ellipse(hx, hy, r * 1.25, r * 0.86, angle, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "rgba(86, 56, 28, 0.82)";
+      ctx.font = "bold 16px monospace";
+      if (elevs[0]) ctx.fillText(elevs[0], hx - 12, hy + 6);
+      if (elevs[1]) ctx.fillText(elevs[1], hx + maxR * 0.58, hy - 14);
+    };
+    drawHillContours(255, 225, 155, 6, 0.28, ["105", "84"]);
+    drawHillContours(620, 180, 118, 5, -0.35, ["76", "60"]);
+    drawHillContours(380, 560, 128, 5, 0.14, ["68", "52"]);
+    drawHillContours(860, 510, 112, 4, -0.22, ["64", "48"]);
+
+    // Crisp military UTM grid lines & coordinate labels
+    ctx.strokeStyle = "rgba(56, 52, 42, 0.24)";
+    ctx.lineWidth = 1;
+    ctx.font = "bold 14px monospace";
+    ctx.fillStyle = "rgba(44, 38, 28, 0.70)";
+    const cols = ["41", "42", "43", "44", "45", "46", "47"];
+    cols.forEach((lbl, idx) => {
+      const gx = 96 + idx * 128;
+      ctx.beginPath(); ctx.moveTo(gx, 24); ctx.lineTo(gx, 744); ctx.stroke();
+      ctx.fillText(lbl, gx + 4, 44);
+    });
+    const rows = ["A", "B", "C", "D", "E"];
+    rows.forEach((lbl, idx) => {
+      const gy = 96 + idx * 128;
+      ctx.beginPath(); ctx.moveTo(24, gy); ctx.lineTo(1000, gy); ctx.stroke();
+      ctx.fillText(lbl, 34, gy - 6);
+    });
+
+    // Winding blue East Stream + tributary bend
+    ctx.strokeStyle = "#3c6f82";
+    ctx.lineWidth = 18;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(780, 20);
+    ctx.bezierCurveTo(735, 195, 830, 360, 765, 555);
+    ctx.bezierCurveTo(745, 625, 790, 690, 770, 748);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(182, 212, 224, 0.45)";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Tan / sienna Normandy road network matching sector layout
+    const drawRoad = (pts: Array<[number, number]>, width: number, fill = "#8b6640") => {
+      ctx.strokeStyle = "rgba(48, 36, 22, 0.55)";
+      ctx.lineWidth = width + 4;
+      ctx.beginPath();
+      pts.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+      ctx.stroke();
+      ctx.strokeStyle = fill;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    };
+    ctx.save();
+    ctx.strokeStyle = "rgba(48, 36, 22, 0.52)";
+    ctx.lineWidth = 16;
+    ctx.beginPath(); ctx.ellipse(490, 385, 245, 192, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "#916b44";
+    ctx.lineWidth = 11;
+    ctx.stroke();
+    ctx.restore();
+
+    drawRoad([[250, 390], [490, 360], [772, 415], [990, 415]], 12); // Crossroads -> East Bridge
+    drawRoad([[465, 185], [490, 360], [475, 620]], 11);             // HQ -> South Loop
+    drawRoad([[465, 185], [250, 390], [45, 390]], 11);              // HQ -> Crossroads -> West
+    drawRoad([[465, 185], [600, 120], [720, 40]], 10);              // HQ -> OP-4 -> North
+
+    // Bridge 40T crossing bars across East Stream
+    ctx.strokeStyle = "#2b2218";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(748, 396); ctx.lineTo(796, 404);
+    ctx.moveTo(748, 424); ctx.lineTo(796, 432);
+    ctx.stroke();
+
+    // Red grease-pencil German patrol loops & roadblock markings
+    ctx.save();
+    ctx.strokeStyle = "rgba(176, 38, 28, 0.80)";
+    ctx.lineWidth = 4;
+    ctx.setLineDash([12, 8]);
+    ctx.beginPath(); ctx.ellipse(310, 325, 68, 44, -0.35, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(245, 470, 62, 38, 0.25, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(176, 38, 28, 0.86)";
+    ctx.font = "bold 17px monospace";
+    ctx.fillText("PATROL α", 274, 274);
+    ctx.fillText("PATROL β", 204, 528);
+    // Roadblock chevrons
+    for (const [rx, ry] of [[342, 378], [588, 392]] as Array<[number, number]>) {
+      ctx.beginPath();
+      ctx.moveTo(rx - 10, ry - 10); ctx.lineTo(rx + 10, ry + 10);
+      ctx.moveTo(rx + 10, ry - 10); ctx.lineTo(rx - 10, ry + 10);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Blue US armored convoy advance arrows from HQ toward Bridge 40T
+    ctx.save();
+    ctx.strokeStyle = "rgba(32, 84, 152, 0.86)";
+    ctx.fillStyle = "rgba(32, 84, 152, 0.86)";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(490, 210);
+    ctx.quadraticCurveTo(605, 310, 725, 405);
+    ctx.stroke();
+    // Arrowhead
+    ctx.beginPath();
+    ctx.moveTo(738, 412); ctx.lineTo(712, 414); ctx.lineTo(722, 392); ctx.closePath(); ctx.fill();
+    // NATO armored unit rectangle
+    ctx.lineWidth = 3;
+    ctx.strokeRect(528, 260, 48, 28);
+    ctx.beginPath(); ctx.ellipse(552, 274, 14, 7, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.font = "bold 15px monospace";
+    ctx.fillText("M4A3(76)W", 582, 279);
+    ctx.restore();
+
+    // Tactical red pins & crisp labels
+    const pins: Array<[number, number, string]> = [
+      [465, 185, "HQ"],
+      [595, 120, "OP-4"],
+      [772, 418, "BRIDGE 40T"],
+      [250, 390, "VILLAGE"],
+      [608, 308, "DEPOT"],
+    ];
+    ctx.font = "bold 20px monospace";
+    for (const [px, py, lbl] of pins) {
+      ctx.fillStyle = "#96281c";
+      ctx.beginPath(); ctx.arc(px, py, 8.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#f2e5c2";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#1f1912";
+      ctx.fillText(lbl, px + 14, py + 7);
+    }
+
+    // Folded paper crease shadows/highlights (authentic folded field map!)
+    for (const fx of [256, 512, 768]) {
+      const fg = ctx.createLinearGradient(fx - 12, 0, fx + 12, 0);
+      fg.addColorStop(0, "rgba(68,52,32,0)");
+      fg.addColorStop(0.46, "rgba(58,44,26,0.20)");
+      fg.addColorStop(0.54, "rgba(255,246,220,0.22)");
+      fg.addColorStop(1, "rgba(68,52,32,0)");
+      ctx.fillStyle = fg;
+      ctx.fillRect(fx - 12, 0, 24, 768);
+    }
+    for (const fy of [256, 512]) {
+      const fg = ctx.createLinearGradient(0, fy - 12, 0, fy + 12);
+      fg.addColorStop(0, "rgba(68,52,32,0)");
+      fg.addColorStop(0.46, "rgba(58,44,26,0.22)");
+      fg.addColorStop(0.54, "rgba(255,246,220,0.20)");
+      fg.addColorStop(1, "rgba(68,52,32,0)");
+      ctx.fillStyle = fg;
+      ctx.fillRect(0, fy - 12, 1024, 24);
+    }
+
+    // Compass rose & scale bar
+    ctx.save();
+    ctx.translate(928, 102);
+    ctx.strokeStyle = "#261f16";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#261f16";
+    ctx.beginPath(); ctx.moveTo(0, -28); ctx.lineTo(8, 0); ctx.lineTo(0, -6); ctx.lineTo(-8, 0); ctx.closePath(); ctx.fill();
+    ctx.font = "bold 18px monospace";
+    ctx.fillText("N", -6, -38);
+    ctx.restore();
+
+    // Border & title legend + SECRET stamp
+    ctx.strokeStyle = "#2e261b";
+    ctx.lineWidth = 14;
+    ctx.strokeRect(14, 14, 996, 740);
+    ctx.fillStyle = "#1f1912";
+    ctx.font = "bold 24px monospace";
+    ctx.fillText("NORMANDY • AUG 1944 • 1:25,000", 38, 718);
+    // Scale bar
+    ctx.fillStyle = "#1f1912";
+    ctx.fillRect(540, 704, 100, 10);
+    ctx.strokeStyle = "#1f1912";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(640, 704, 100, 10);
+    ctx.font = "bold 15px monospace";
+    ctx.fillText("0    250   500 m", 536, 696);
+
+    ctx.save();
+    ctx.translate(870, 698);
+    ctx.rotate(-0.12);
+    ctx.strokeStyle = "rgba(156, 36, 26, 0.72)";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(-72, -20, 144, 38);
+    ctx.fillStyle = "rgba(156, 36, 26, 0.78)";
+    ctx.font = "bold 22px monospace";
+    ctx.fillText("SECRET", -40, 8);
+    ctx.restore();
 
     const mapTex = new THREE.CanvasTexture(mc);
     mapTex.colorSpace = THREE.SRGBColorSpace;

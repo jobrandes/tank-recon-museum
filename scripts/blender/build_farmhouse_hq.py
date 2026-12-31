@@ -165,9 +165,16 @@ def make_slate_roof_mat(name: str) -> bpy.types.Material:
         rgba = np.ones((h, w, 4), dtype=np.float32)
         rgba[:, :, :3] = np.clip(rgb, 0.0, 1.0)
         img.pixels.foreach_set(rgba.ravel())
-        img.colorspace_settings.name = "sRGB" if is_color else "Non-Color"
-        img.pack()
-        return img
+        img.update()
+        tmp_path = f"/tmp/{img_name}.png"
+        img.filepath_raw = tmp_path
+        img.file_format = "PNG"
+        img.save()
+        bpy.data.images.remove(img)
+        loaded = bpy.data.images.load(tmp_path, check_existing=False)
+        loaded.name = img_name
+        loaded.colorspace_settings.name = "sRGB" if is_color else "Non-Color"
+        return loaded
 
     img_col = make_blender_img("HQ_SlateDiff", col_arr, True)
     img_rgh = make_blender_img("HQ_SlateRough", np.repeat(rgh_arr[:, :, None], 3, axis=-1), False)
@@ -208,64 +215,87 @@ def make_slate_roof_mat(name: str) -> bpy.types.Material:
 
 
 def make_vestibule_mat(name: str) -> bpy.types.Material:
-    """Generates a warm fake-interior vestibule depth texture (dim stone wall edges, dark oak
-    floorboards receding inward, overhead timber rafter, and soft tungsten lantern pool) so
-    opening the HQ double oak doors invites you into a real room before the cross-fade."""
+    """Generates a warm, readable sRGB fake-interior vestibule depth texture (dim stone wall
+    edges, warm dark oak floorboards receding inward, subtle command table & hanging lantern
+    silhouette, and amber tungsten glow) so opening the HQ doors clearly invites you inside."""
     import numpy as np
 
     w, h = 256, 384
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
     u = xx / (w - 1)          # 0 = left, 1 = right
-    v = 1.0 - yy / (h - 1)    # Blender image V=0 is bottom, V=1 is top
+    v = 1.0 - yy / (h - 1)    # Blender image V=0 bottom, V=1 top
 
     rgb = np.zeros((h, w, 3), dtype=np.float32)
 
-    # Warm amber tungsten lantern glow radiating from upper-center interior depth
-    glow_r2 = ((u - 0.5) * 1.45) ** 2 + ((v - 0.54) * 1.05) ** 2
-    glow = np.exp(-glow_r2 * 4.2)
-    far_glow = np.exp(-(((u - 0.5) * 1.2) ** 2 + ((v - 0.44) * 1.1) ** 2) * 1.9)
+    # Bright warm sRGB interior gradient so it stays inviting even against overcast daylight
+    glow_r2 = ((u - 0.5) * 1.35) ** 2 + ((v - 0.56) * 1.05) ** 2
+    glow = np.exp(-glow_r2 * 3.1)
+    wide_glow = np.exp(-(((u - 0.5) * 0.95) ** 2 + ((v - 0.48) * 1.0) ** 2) * 1.55)
 
-    # Base deep warm-charcoal room depth
-    rgb[:, :, 0] = 0.025 + far_glow * 0.22 + glow * 0.48
-    rgb[:, :, 1] = 0.020 + far_glow * 0.14 + glow * 0.30
-    rgb[:, :, 2] = 0.015 + far_glow * 0.06 + glow * 0.11
+    # Warm back plaster/stone room depth (sRGB readable tones, NOT near-zero linear!)
+    rgb[:, :, 0] = 0.20 + wide_glow * 0.34 + glow * 0.44
+    rgb[:, :, 1] = 0.15 + wide_glow * 0.24 + glow * 0.32
+    rgb[:, :, 2] = 0.10 + wide_glow * 0.12 + glow * 0.16
 
-    # Dark oak floorboards receding toward vanishing point (0.5, 0.48)
-    floor_mask = v < 0.30
-    denom = np.maximum(0.50 - v, 0.04)
+    # Hanging overhead tungsten lamp shade + warm bulb glow near top-center
+    bulb_r2 = ((u - 0.5) * 3.4) ** 2 + ((v - 0.77) * 4.5) ** 2
+    bulb = np.exp(-bulb_r2 * 6.0)
+    rgb[:, :, 0] = np.clip(rgb[:, :, 0] + bulb * 0.55, 0.0, 1.0)
+    rgb[:, :, 1] = np.clip(rgb[:, :, 1] + bulb * 0.46, 0.0, 1.0)
+    rgb[:, :, 2] = np.clip(rgb[:, :, 2] + bulb * 0.28, 0.0, 1.0)
+    shade_mask = (v > 0.79) & (v < 0.85) & (np.abs(u - 0.5) < (0.04 + (0.85 - v) * 1.6))
+    rgb[shade_mask] = np.array([0.14, 0.16, 0.13], dtype=np.float32)
+
+    # Dark oak floorboards receding toward vanishing point (0.5, 0.46)
+    floor_mask = v < 0.32
+    denom = np.maximum(0.48 - v, 0.05)
     persp_u = (u - 0.5) / denom
-    plank_seam = np.abs(np.sin(persp_u * np.pi * 2.8))
-    plank_dark = 0.62 + 0.38 * np.clip(plank_seam * 3.0, 0.0, 1.0)
-    floor_light = (0.04 + np.exp(-((u - 0.5) * 1.8) ** 2) * (0.20 + 0.35 * (v / 0.30))) * plank_dark
-    rgb[floor_mask, 0] = floor_light[floor_mask] * 1.05
-    rgb[floor_mask, 1] = floor_light[floor_mask] * 0.68
-    rgb[floor_mask, 2] = floor_light[floor_mask] * 0.36
+    plank_seam = np.abs(np.sin(persp_u * np.pi * 2.6))
+    plank_tone = 0.68 + 0.32 * np.clip(plank_seam * 3.2, 0.0, 1.0)
+    floor_lit = (0.32 + np.exp(-((u - 0.5) * 1.7) ** 2) * (0.28 + 0.22 * (v / 0.32))) * plank_tone
+    rgb[floor_mask, 0] = floor_lit[floor_mask] * 0.96
+    rgb[floor_mask, 1] = floor_lit[floor_mask] * 0.68
+    rgb[floor_mask, 2] = floor_lit[floor_mask] * 0.42
 
-    # Dim stone wall edges framing left & right interior jambs (soft perspective falloff)
+    # Subtle silhouette of the command table inside the center depth
+    table_top = (v > 0.30) & (v < 0.38) & (np.abs(u - 0.5) < 0.26)
+    rgb[table_top] *= np.array([0.62, 0.55, 0.46], dtype=np.float32)
+    table_legs = (v > 0.21) & (v < 0.31) & ((np.abs(u - 0.28) < 0.025) | (np.abs(u - 0.72) < 0.025))
+    rgb[table_legs] *= 0.45
+
+    # Dim textured stone wall jambs framing left & right doorway edges
     edge = np.minimum(u, 1.0 - u)
-    wall_mask = edge < 0.18
-    stone_wave = 0.72 + 0.28 * np.sin(v * 38.0 + np.floor(edge * 22.0) * 1.7) * np.cos(u * 60.0)
-    wall_fade = np.clip(1.0 - edge / 0.18, 0.0, 1.0) ** 1.3
-    rgb[wall_mask, 0] = rgb[wall_mask, 0] * (1.0 - wall_fade[wall_mask]) + 0.095 * stone_wave[wall_mask] * wall_fade[wall_mask]
-    rgb[wall_mask, 1] = rgb[wall_mask, 1] * (1.0 - wall_fade[wall_mask]) + 0.080 * stone_wave[wall_mask] * wall_fade[wall_mask]
-    rgb[wall_mask, 2] = rgb[wall_mask, 2] * (1.0 - wall_fade[wall_mask]) + 0.062 * stone_wave[wall_mask] * wall_fade[wall_mask]
+    wall_mask = edge < 0.20
+    stone_var = 0.76 + 0.24 * np.sin(v * 34.0 + np.floor(edge * 24.0) * 1.8) * np.cos(u * 52.0)
+    wall_fade = np.clip(1.0 - edge / 0.20, 0.0, 1.0) ** 1.15
+    rgb[wall_mask, 0] = rgb[wall_mask, 0] * (1.0 - wall_fade[wall_mask]) + 0.30 * stone_var[wall_mask] * wall_fade[wall_mask]
+    rgb[wall_mask, 1] = rgb[wall_mask, 1] * (1.0 - wall_fade[wall_mask]) + 0.26 * stone_var[wall_mask] * wall_fade[wall_mask]
+    rgb[wall_mask, 2] = rgb[wall_mask, 2] * (1.0 - wall_fade[wall_mask]) + 0.21 * stone_var[wall_mask] * wall_fade[wall_mask]
 
-    # Subtle ceiling rafters near top of doorway opening
-    ceil_mask = v > 0.78
-    ceil_fade = np.clip((v - 0.78) / 0.22, 0.0, 1.0)
-    rgb[ceil_mask] *= (1.0 - 0.72 * ceil_fade[ceil_mask, None])
+    # Subtle dark timber ceiling beam across top of opening
+    ceil_mask = v > 0.86
+    ceil_fade = np.clip((v - 0.86) / 0.14, 0.0, 1.0)
+    rgb[ceil_mask] *= (1.0 - 0.62 * ceil_fade[ceil_mask, None])
 
-    # Crisp vignette around doorframe edges for authentic recessed depth
-    vig = np.clip(1.0 - 0.75 * np.exp(-edge * 16.0), 0.22, 1.0)
+    # Gentle edge shadow framing the doorway
+    vig = np.clip(1.0 - 0.42 * np.exp(-edge * 18.0), 0.52, 1.0)
     rgb *= vig[:, :, None]
-    rgb = np.clip(rgb, 0.01, 0.92)
+    rgb = np.clip(rgb, 0.06, 0.98)
 
     img = bpy.data.images.new(name + "_Img", width=w, height=h, alpha=False)
     rgba = np.ones((h, w, 4), dtype=np.float32)
     rgba[:, :, :3] = rgb
     img.pixels.foreach_set(rgba.ravel())
-    img.colorspace_settings.name = "sRGB"
-    img.pack()
+    img.update()
+    tmp_path = f"/tmp/{name}_Img.png"
+    img.filepath_raw = tmp_path
+    img.file_format = "PNG"
+    img.save()
+    bpy.data.images.remove(img)
+    loaded = bpy.data.images.load(tmp_path, check_existing=False)
+    loaded.name = name + "_Img"
+    loaded.colorspace_settings.name = "sRGB"
+    img = loaded
 
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
@@ -273,9 +303,9 @@ def make_vestibule_mat(name: str) -> bpy.types.Material:
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Roughness"].default_value = 0.96
+    bsdf.inputs["Roughness"].default_value = 0.95
     bsdf.inputs["Specular IOR Level"].default_value = 0.05
-    bsdf.inputs["Emission Strength"].default_value = 0.85
+    bsdf.inputs["Emission Strength"].default_value = 1.15
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
     tex = nt.nodes.new("ShaderNodeTexImage")
@@ -472,9 +502,9 @@ def main() -> None:
     parts.append(add_box("DoorFrameL", (0.22, 0.28, 2.42), (-0.96, -hd - 0.06, 1.38), mat_plinth, 1.6))
     parts.append(add_box("DoorFrameR", (0.22, 0.28, 2.42), (0.96, -hd - 0.06, 1.38), mat_plinth, 1.6))
     parts.append(add_box("DoorLintel", (2.30, 0.32, 0.24), (0, -hd - 0.08, 2.66), mat_timber, 1.8))
-    # Fake-interior depth card behind the double oak doors (direct 0..1 UVs, warm lantern glow + floorboards)
+    # Fake-interior depth card behind the double oak doors (pushed cleanly proud of MainWalls to avoid z-fight)
     vest_w, vest_h = 1.72, 2.28
-    vest_y = -hd - 0.008
+    vest_y = -hd - 0.022
     vest_z0, vest_z1 = 1.38 - vest_h * 0.5, 1.38 + vest_h * 0.5
     v_verts = [
         (-vest_w * 0.5, vest_y, vest_z0),
