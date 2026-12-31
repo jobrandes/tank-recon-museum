@@ -55,8 +55,8 @@ export class SceneManager {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.AgXToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.06;
 
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
@@ -88,8 +88,8 @@ export class SceneManager {
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 65;
-    const d = 18;
+    this.sunLight.shadow.camera.far = 90;
+    const d = 24;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
@@ -363,23 +363,23 @@ export class SceneManager {
       this.skyUniforms.uSunColor.value.set("#ffe1a6");
       this.skyUniforms.uSunGlow.value = 1.0;
       this.skyUniforms.uCloudOpacity.value = 0.36;
-      this.sunOffset.set(62, 18.5, 32);
+      this.sunOffset.set(68, 22, 34);
       this.skyUniforms.uSunDir.value.copy(this.sunOffset).normalize();
 
       this.scene.environment = this.hdriEnv;
-      this.scene.environmentIntensity = 0.88;
+      this.scene.environmentIntensity = 0.84;
       this.scene.background = new THREE.Color("#a8b4be");
       // Soft atmospheric golden-blue horizon haze across the expanded 700 m Normandy world
-      this.scene.fog = new THREE.FogExp2("#c8bba4", 0.00175);
-      this.sunLight.color.set("#ffd199");
-      this.sunLight.intensity = 3.2;
+      this.scene.fog = new THREE.FogExp2("#c8bba4", 0.00168);
+      this.sunLight.color.set("#ffd59e");
+      this.sunLight.intensity = 3.15;
       this.sunLight.position.copy(this.sunOffset);
-      this.hemiLight.color.set("#9ec0e6");
-      this.hemiLight.groundColor.set("#6c5d42");
-      this.hemiLight.intensity = 0.95;
+      this.hemiLight.color.set("#92b7e0");
+      this.hemiLight.groundColor.set("#5e5139");
+      this.hemiLight.intensity = 0.9;
       this.fillLight.color.set("#7aa3d1");
-      this.fillLight.intensity = 0.88;
-      this.renderer.toneMappingExposure = 1.06;
+      this.fillLight.intensity = 0.78;
+      this.renderer.toneMappingExposure = 1.08;
     } else {
       // Museum Hangar
       this.skyDome.visible = false;

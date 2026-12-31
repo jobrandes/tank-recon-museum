@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { getTerrainHeight, VILLAGE_CROSSROADS, type CircleCollider } from "./openWorld";
+import { makeContactShadow } from "./contactShadow";
 
 export interface NpcDialogueSpec {
   id: string;
@@ -280,6 +281,7 @@ export class WW2PeopleManager {
       const baseYaw = THREE.MathUtils.degToRad(spec.facingDeg);
       root.rotation.y = baseYaw;
       root.add(inner);
+      root.add(makeContactShadow(0.56, 0.56, 0.52, 0.045));
 
       // Subtle overhead brass diamond so players can spot and tap the soldier in 3D when playing
       const pin = new THREE.Mesh(

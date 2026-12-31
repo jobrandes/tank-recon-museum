@@ -64,21 +64,30 @@ export class DustParticles {
     tankPos: THREE.Vector3,
     headingRad: number,
     speedAbs: number,
-    surface: "bridge" | "mud" | "road" | "stream" | "meadow"
+    surface: "bridge" | "mud" | "road" | "stream" | "meadow",
+    wheelHalfWidth = 1.38,
+    rearOffset = 3.1
   ): void {
     if (speedAbs < 0.7 || surface === "bridge") return;
 
-    const rate = THREE.MathUtils.lerp(4, 24, THREE.MathUtils.clamp(speedAbs / 11, 0, 1));
+    // Richer dust plumes at higher off-road speeds (dirt/mud/meadow vs softer cobblestone spray)
+    const speedFactor = THREE.MathUtils.clamp(speedAbs / 12, 0, 1.35);
+    const surfaceRate =
+      surface === "mud" ? 1.25 : surface === "road" ? 0.92 : surface === "stream" ? 1.15 : 1.08;
+    const rate = THREE.MathUtils.lerp(4.5, 28, Math.min(1, speedFactor)) * surfaceRate;
     this.spawnAccum += dt * rate;
 
     const tint =
       surface === "road"
-        ? 0xc8b28d
+        ? 0xcab591
         : surface === "mud"
-        ? 0x6f5a43
+        ? 0x67523b
         : surface === "stream"
-        ? 0xc9dbe0
-        : 0x9ca186;
+        ? 0xd2e2e8
+        : 0x9aa07f;
+
+    const baseOpacity =
+      surface === "mud" ? 0.5 : surface === "road" ? 0.38 : surface === "stream" ? 0.34 : 0.44;
 
     const fx = Math.sin(headingRad);
     const fz = Math.cos(headingRad);
@@ -92,20 +101,21 @@ export class DustParticles {
         if (!puff) break;
         puff.active = true;
         puff.age = 0;
-        puff.maxAge = 0.85 + Math.random() * 0.75;
-        puff.startScale = 0.7 + Math.min(1.0, speedAbs / 10) * 0.9;
+        puff.maxAge = 0.8 + Math.random() * 0.85;
+        puff.startScale = 0.62 + Math.min(1.15, speedAbs / 10) * 0.95;
         puff.pos.set(
-          tankPos.x - fx * 3.1 + rx * side * 1.38 + (Math.random() - 0.5) * 0.4,
-          tankPos.y + 0.35 + Math.random() * 0.25,
-          tankPos.z - fz * 3.1 + rz * side * 1.38 + (Math.random() - 0.5) * 0.4
+          tankPos.x - fx * rearOffset + rx * side * wheelHalfWidth + (Math.random() - 0.5) * 0.36,
+          tankPos.y + 0.3 + Math.random() * 0.22,
+          tankPos.z - fz * rearOffset + rz * side * wheelHalfWidth + (Math.random() - 0.5) * 0.36
         );
         puff.vel.set(
-          -fx * (0.6 + Math.random() * 0.8) + (Math.random() - 0.5) * 0.9,
-          0.65 + Math.random() * 0.75,
-          -fz * (0.6 + Math.random() * 0.8) + (Math.random() - 0.5) * 0.9
+          -fx * (0.7 + Math.random() * 0.9) + (Math.random() - 0.5) * 0.85,
+          0.58 + Math.random() * 0.72,
+          -fz * (0.7 + Math.random() * 0.9) + (Math.random() - 0.5) * 0.85
         );
         puff.color.setHex(tint);
         puff.sprite.material.color.copy(puff.color);
+        puff.sprite.userData.baseOpacity = baseOpacity;
         puff.sprite.visible = true;
       }
     }
@@ -124,9 +134,10 @@ export class DustParticles {
       p.pos.addScaledVector(p.vel, dt);
       p.vel.y *= 0.96;
       p.sprite.position.copy(p.pos);
-      const scale = p.startScale + t * 2.9;
+      const scale = p.startScale + t * 3.1;
       p.sprite.scale.set(scale, scale, 1);
-      p.sprite.material.opacity = (1 - t) * (1 - t) * 0.42;
+      const baseOp = (p.sprite.userData.baseOpacity as number | undefined) ?? 0.42;
+      p.sprite.material.opacity = (1 - t) * (1 - t) * baseOp;
     }
   }
 

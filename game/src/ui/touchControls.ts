@@ -41,12 +41,13 @@ export class VirtualThumbstick {
     let dx = e.clientX - cx;
     let dy = e.clientY - cy;
     const dist = Math.hypot(dx, dy);
-    if (dist > this.maxRadius) {
-      dx = (dx / dist) * this.maxRadius;
-      dy = (dy / dist) * this.maxRadius;
+    const maxR = Math.max(36, Math.min(rect.width, rect.height) * 0.36);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
     }
-    this.x = dx / this.maxRadius;
-    this.y = -dy / this.maxRadius; // pushing up = +1 forward
+    this.x = dx / maxR;
+    this.y = -dy / maxR; // pushing up = +1 forward
     this.knob.style.transform = `translate(${dx}px, ${dy}px)`;
   }
 

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { getTerrainHeight, getSurfaceKind, VILLAGE_CROSSROADS, type CircleCollider } from "./openWorld";
 import type { DustParticles } from "./dustParticles";
+import { makeContactShadow, collectWheelNodes, type WheelRig } from "./contactShadow";
 
 interface ConvoyTruck {
   group: THREE.Group;
@@ -14,6 +15,56 @@ interface ConvoyTruck {
   pitch: number;
   roll: number;
   pos: THREE.Vector3;
+  wheelRig: WheelRig;
+}
+
+function makePropBlurDisc(radius = 1.42): THREE.Mesh {
+  const size = 256;
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext("2d")!;
+  const cx = size / 2;
+  const cy = size / 2;
+
+  // Soft circular spinning blade blur with 4 faint streaked arcs
+  const ring = ctx.createRadialGradient(cx, cy, size * 0.08, cx, cy, size * 0.49);
+  ring.addColorStop(0, "rgba(215, 212, 198, 0.28)");
+  ring.addColorStop(0.55, "rgba(195, 196, 188, 0.16)");
+  ring.addColorStop(0.88, "rgba(240, 212, 118, 0.22)"); // faint yellow prop tip ring!
+  ring.addColorStop(1, "rgba(240, 212, 118, 0)");
+  ctx.fillStyle = ring;
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.49, 0, Math.PI * 2);
+  ctx.fill();
+
+  for (let b = 0; b < 4; b++) {
+    const a = (b * Math.PI) / 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a);
+    const bladeGrad = ctx.createLinearGradient(0, -18, 0, 18);
+    bladeGrad.addColorStop(0, "rgba(40,42,40,0)");
+    bladeGrad.addColorStop(0.5, "rgba(38,40,36,0.34)");
+    bladeGrad.addColorStop(1, "rgba(40,42,40,0)");
+    ctx.fillStyle = bladeGrad;
+    ctx.fillRect(size * 0.08, -18, size * 0.39, 36);
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  const disc = new THREE.Mesh(
+    new THREE.CircleGeometry(radius, 32),
+    new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  disc.name = "PropBlurDisc";
+  return disc;
 }
 
 const outerLoopPt = (deg: number): [number, number] => {
@@ -39,6 +90,8 @@ export class LivingWorld {
   readonly group = new THREE.Group();
   private planeGroup: THREE.Group | null = null;
   private planeInner: THREE.Group | null = null;
+  private planePropMesh: THREE.Object3D | null = null;
+  private planePropDisc: THREE.Mesh | null = null;
   private convoys: ConvoyTruck[] = [];
   readonly planePos = new THREE.Vector3(0, 50, 120);
   nearestConvoyDist = 999;
@@ -64,6 +117,18 @@ export class LivingWorld {
       this.planeInner = new THREE.Group();
       raw.rotation.y = 0;
       this.planeInner.add(raw);
+
+      // Hook for separate propeller node if split in Blender later (currently single-mesh GLB)
+      raw.traverse((o) => {
+        if (!this.planePropMesh && o instanceof THREE.Mesh && /(prop|blade|spinner)/i.test(o.name)) {
+          this.planePropMesh = o;
+        }
+      });
+
+      // Add translucent spinning prop-disc blur right at the P-51 propeller plane
+      this.planePropDisc = makePropBlurDisc(1.42);
+      this.planePropDisc.position.set(0.02, 0.51, 4.56);
+      this.planeInner.add(this.planePropDisc);
 
       this.planeGroup = new THREE.Group();
       this.planeGroup.add(this.planeInner);
@@ -149,6 +214,7 @@ export class LivingWorld {
         // Front cab/mirrors in GLB sit at -X -> rotate +PI/2 so +Z is forward
         mesh.rotation.y = Math.PI / 2;
         wrapper.add(mesh);
+        wrapper.add(makeContactShadow(1.55, 3.85, 0.58, 0.035));
         this.group.add(wrapper);
 
         const p = spec.curve.getPointAt(spec.startU);
@@ -163,6 +229,7 @@ export class LivingWorld {
           pitch: 0,
           roll: 0,
           pos: new THREE.Vector3(p.x, getTerrainHeight(p.x, p.z), p.z),
+          wheelRig: collectWheelNodes(mesh),
         };
         this.syncTruckTransform(truck, 1.0);
         this.convoys.push(truck);
@@ -242,7 +309,16 @@ export class LivingWorld {
       const ahead = calcPos(t + 0.04, new THREE.Vector3());
       this.planeGroup.position.copy(this.planePos);
       this.planeGroup.lookAt(ahead);
+      // Graceful inward wing bank on turns + continuous high-RPM propeller/blur spin
       this.planeInner.rotation.z = -0.34 - Math.cos(t * 2) * 0.12;
+      if (this.planePropMesh) {
+        this.planePropMesh.rotation.z += dt * 42;
+      }
+      if (this.planePropDisc) {
+        this.planePropDisc.rotation.z += dt * 36;
+        (this.planePropDisc.material as THREE.MeshBasicMaterial).opacity =
+          0.62 + Math.sin(elapsed * 28) * 0.1;
+      }
     }
 
     // 2. Update ambient AI Supply Truck convoys
@@ -284,10 +360,18 @@ export class LivingWorld {
       truck.u = (truck.u + (truck.speedMps * dt) / truck.curveLength) % 1;
       this.syncTruckTransform(truck, dt);
 
-      // Faint tire dust behind moving convoy trucks (only when moving & near camera/world)
+      // Spin separate wheel nodes if split in Blender later (safe no-op for merged GLB)
+      if (truck.wheelRig.spinNodes.length > 0 && truck.speedMps > 0.01) {
+        const wheelSpin = (truck.speedMps * dt) / 0.52;
+        for (const w of truck.wheelRig.spinNodes) {
+          w.rotation.x += wheelSpin;
+        }
+      }
+
+      // Faint tire dust behind moving convoy rear wheels (only when moving & near camera/world)
       if (this.dust && truck.speedMps > 1.2 && distToPlayer < 185) {
         const surf = getSurfaceKind(truck.pos.x, truck.pos.z);
-        this.dust.emitFromTracks(dt, truck.pos, truck.heading, truck.speedMps * 0.42, surf);
+        this.dust.emitFromTracks(dt, truck.pos, truck.heading, truck.speedMps * 0.45, surf, 0.96, 2.95);
       }
     }
     this.nearestConvoyDist = minDist;

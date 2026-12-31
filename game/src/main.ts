@@ -237,17 +237,21 @@ async function bootstrap(): Promise<void> {
   const sound = new SoundEngine();
   sound.setVolume(settings.volume);
 
-  // Unlock live Title Screen ambience on first pointer interaction
+  // Unlock live Title Screen ambience reliably on first user gesture (including iOS Safari WebKit)
   const unlockAmbienceOnce = () => {
     sound.unlock();
     if (mode === "title" || mode === "play") {
       sound.setWind(true);
       sound.setOutdoorNature(true);
     }
+    window.removeEventListener("touchstart", unlockAmbienceOnce);
     window.removeEventListener("pointerdown", unlockAmbienceOnce);
+    window.removeEventListener("click", unlockAmbienceOnce);
     window.removeEventListener("keydown", unlockAmbienceOnce);
   };
-  window.addEventListener("pointerdown", unlockAmbienceOnce);
+  window.addEventListener("touchstart", unlockAmbienceOnce, { passive: true });
+  window.addEventListener("pointerdown", unlockAmbienceOnce, { passive: true });
+  window.addEventListener("click", unlockAmbienceOnce);
   window.addEventListener("keydown", unlockAmbienceOnce);
 
   // 3D Scene, Tank, Open World, Unified Fleet & Foot Systems

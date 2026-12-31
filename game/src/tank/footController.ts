@@ -38,6 +38,7 @@ export class FootController {
   private outdoorReturnPos = new THREE.Vector3(-12.2, 0, -67.2);
   private outdoorReturnYaw = 0;
   private isDragging = false;
+  private lookPointerId: number | null = null;
   private lastMouseX = 0;
   private lastMouseY = 0;
 
@@ -53,21 +54,28 @@ export class FootController {
     private sound: SoundEngine
   ) {
     canvas.addEventListener("pointerdown", (e) => {
+      if (this.lookPointerId !== null) return;
       this.isDragging = true;
+      this.lookPointerId = e.pointerId;
       this.lastMouseX = e.clientX;
       this.lastMouseY = e.clientY;
     });
-    window.addEventListener("pointerup", () => {
+    const endDrag = (e: PointerEvent) => {
+      if (this.lookPointerId !== null && e.pointerId !== this.lookPointerId) return;
       this.isDragging = false;
-    });
+      this.lookPointerId = null;
+    };
+    window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointercancel", endDrag);
     window.addEventListener("pointermove", (e) => {
-      if (!this.isDragging) return;
+      if (!this.isDragging || (this.lookPointerId !== null && e.pointerId !== this.lookPointerId)) return;
       const dx = e.clientX - this.lastMouseX;
       const dy = e.clientY - this.lastMouseY;
       this.lastMouseX = e.clientX;
       this.lastMouseY = e.clientY;
-      this.yaw -= dx * 0.0045;
-      this.pitch = THREE.MathUtils.clamp(this.pitch + dy * 0.0035, -0.45, 0.72);
+      const sens = e.pointerType === "touch" ? 0.0058 : 0.0045;
+      this.yaw -= dx * sens;
+      this.pitch = THREE.MathUtils.clamp(this.pitch + dy * (sens * 0.78), -0.45, 0.72);
     });
   }
 

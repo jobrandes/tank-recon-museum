@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { CircleCollider } from "./openWorld";
+import { makeContactShadow } from "./contactShadow";
 
 function makeRng(seedStart: number): () => number {
   let s = seedStart;
@@ -1011,15 +1012,28 @@ export function buildVillageCrossroads(
     c.castShadow = true;
     c.receiveShadow = true;
     root.add(c);
+    if (by < 0.7) {
+      const sh = makeContactShadow(w * 0.78, d * 0.78, 0.45, 0.052);
+      sh.position.set(bx, 0.052, bz);
+      root.add(sh);
+    }
   }
   addCollider(-9.2, 11.6, 1.7);
 
-  // Weathered olive-drab & rusted steel fuel drums with rolling hoops & bung caps
-  root.add(makeWeatheredBarrel(9.6, 0, 12.4, barrelOliveMat, steelMat));
-  root.add(makeWeatheredBarrel(10.35, 0, 12.1, barrelRustMat, steelMat));
-  root.add(makeWeatheredBarrel(9.9, 0, 13.15, barrelOliveMat, steelMat));
-  root.add(makeWeatheredBarrel(-10.8, 0, 12.6, barrelRustMat, steelMat));
-  root.add(makeWeatheredBarrel(-10.1, 0, 13.2, barrelOliveMat, steelMat));
+  // Weathered olive-drab & rusted steel fuel drums with rolling hoops, bung caps & contact shadows
+  const barrelPositions: Array<[number, number, boolean]> = [
+    [9.6, 12.4, true],
+    [10.35, 12.1, false],
+    [9.9, 13.15, true],
+    [-10.8, 12.6, false],
+    [-10.1, 13.2, true],
+  ];
+  for (const [bx, bz, isOlive] of barrelPositions) {
+    root.add(makeWeatheredBarrel(bx, 0, bz, isOlive ? barrelOliveMat : barrelRustMat, steelMat));
+    const sh = makeContactShadow(0.48, 0.48, 0.48, 0.052);
+    sh.position.set(bx, 0.052, bz);
+    root.add(sh);
+  }
 
   // 6. Classic French Crossroads Directional Signpost on SW grass corner
   const signGroup = new THREE.Group();

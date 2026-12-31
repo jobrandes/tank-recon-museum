@@ -9,6 +9,7 @@ import {
 } from "../world/openWorld";
 import { DustParticles } from "../world/dustParticles";
 import { TrackMarks } from "../world/trackMarks";
+import { makeContactShadow, collectWheelNodes, type WheelRig } from "../world/contactShadow";
 import { buildWillysJeep, tryUpgradeWillysJeep } from "./willysJeep";
 
 export type VehicleId = "sherman" | "jeep" | "truck";
@@ -142,6 +143,7 @@ export interface ManagedVehicle {
   roll: number;
   surface: SurfaceKind;
   steerAngle: number;
+  wheelRig: WheelRig;
 }
 
 /**
@@ -169,18 +171,21 @@ export class VehicleManager {
     this.fleetGroup.name = "DrivableFleet";
 
     // Register Sherman right away (mesh is loaded externally by TankController)
+    shermanGroup.add(makeContactShadow(1.95, 3.45, 0.62, 0.032));
     const sherman = this.createEntry("sherman", shermanGroup);
     this.vehicles.set("sherman", sherman);
 
     // Build & register procedural Willys Jeep immediately so it's always ready on frame 1
     const jeepHolder = new THREE.Group();
     jeepHolder.add(buildWillysJeep());
+    jeepHolder.add(makeContactShadow(1.05, 1.95, 0.56, 0.032));
     this.fleetGroup.add(jeepHolder);
     const jeep = this.createEntry("jeep", jeepHolder);
     this.vehicles.set("jeep", jeep);
 
     // Placeholder group for Supply Truck (populated asynchronously from heavy_truck.glb)
     const truckHolder = new THREE.Group();
+    truckHolder.add(makeContactShadow(1.55, 3.85, 0.58, 0.032));
     this.fleetGroup.add(truckHolder);
     const truck = this.createEntry("truck", truckHolder);
     this.vehicles.set("truck", truck);
@@ -199,6 +204,7 @@ export class VehicleManager {
       roll: 0,
       surface: getSurfaceKind(p.spawn.x, p.spawn.z),
       steerAngle: 0,
+      wheelRig: collectWheelNodes(group),
     };
     this.syncTransform(v, 1.0);
     return v;
@@ -223,6 +229,8 @@ export class VehicleManager {
       const truck = this.vehicles.get("truck")!;
       truck.group.clear();
       truck.group.add(raw);
+      truck.group.add(makeContactShadow(1.55, 3.85, 0.58, 0.032));
+      truck.wheelRig = collectWheelNodes(raw);
       this.syncTransform(truck, 1.0);
     } catch (err) {
       console.warn("Supply truck GLB failed to load:", err);
@@ -231,6 +239,8 @@ export class VehicleManager {
     // Auto-upgrade hook in willysJeep.ts: keeps placeholder Jeep until real willys_jeep.glb is present
     const jeep = this.vehicles.get("jeep")!;
     if (await tryUpgradeWillysJeep(jeep.group, loader)) {
+      jeep.group.add(makeContactShadow(1.05, 1.95, 0.56, 0.032));
+      jeep.wheelRig = collectWheelNodes(jeep.group);
       this.syncTransform(jeep, 1.0);
     }
   }
@@ -481,8 +491,18 @@ export class VehicleManager {
 
     this.syncTransform(v, dt);
 
-    // Emit dust plumes (scaled by vehicle size) + heavy tread tracks only for Sherman
-    this.dust.emitFromTracks(dt, v.pos, v.heading, Math.abs(v.speed) * p.dustScale, v.surface);
+    // Emit dust plumes (scaled by vehicle size & wheel track width) + heavy tread tracks only for Sherman
+    const wheelHalfWidth = p.id === "jeep" ? 0.72 : p.id === "truck" ? 0.96 : 1.38;
+    const rearOffset = p.id === "jeep" ? 1.52 : p.id === "truck" ? 2.95 : 3.1;
+    this.dust.emitFromTracks(
+      dt,
+      v.pos,
+      v.heading,
+      Math.abs(v.speed) * p.dustScale,
+      v.surface,
+      wheelHalfWidth,
+      rearOffset
+    );
     if (p.hasTracks) {
       this.tracks?.stampIfMoved(
         v.pos.x,
@@ -493,6 +513,20 @@ export class VehicleManager {
         getTerrainHeight,
         v.surface
       );
+    }
+
+    // Spin separate wheel nodes proportional to ground speed & visually steer front wheels
+    if (v.wheelRig.spinNodes.length > 0 && Math.abs(v.speed) > 0.01) {
+      const defaultRadius = p.id === "jeep" ? 0.37 : p.id === "truck" ? 0.52 : 0.42;
+      for (const w of v.wheelRig.spinNodes) {
+        const radius = (w.userData?.wheelRadius as number | undefined) ?? defaultRadius;
+        w.rotation.x += (v.speed * dt) / radius;
+      }
+    }
+    if (v.wheelRig.steerNodes.length > 0) {
+      for (const pivot of v.wheelRig.steerNodes) {
+        pivot.rotation.y = smoothSteer * 0.46;
+      }
     }
 
     const targetKmh = Math.abs(v.speed) * 3.6;

@@ -248,17 +248,27 @@ export function buildWillysJeep(): THREE.Group {
     return wg;
   };
 
-  // 4 grounded road wheels
-  const wheelCoords: Array<[number, number]> = [
-    [0.72, 1.04],
-    [-0.72, 1.04],
-    [0.72, -1.04],
-    [-0.72, -1.04],
+  // 4 grounded road wheels (front 2 have steering pivots; all 4 spin around local X)
+  const wheelCoords: Array<[number, number, boolean]> = [
+    [0.72, 1.04, true],
+    [-0.72, 1.04, true],
+    [0.72, -1.04, false],
+    [-0.72, -1.04, false],
   ];
-  for (const [wx, wz] of wheelCoords) {
+  for (const [wx, wz, isFront] of wheelCoords) {
     const w = buildWheel();
-    w.position.set(wx, 0.37, wz);
-    jeep.add(w);
+    w.userData.wheelSpin = true;
+    w.userData.wheelRadius = 0.37;
+    if (isFront) {
+      const steerPivot = new THREE.Group();
+      steerPivot.position.set(wx, 0.37, wz);
+      steerPivot.userData.wheelSteer = true;
+      steerPivot.add(w);
+      jeep.add(steerPivot);
+    } else {
+      w.position.set(wx, 0.37, wz);
+      jeep.add(w);
+    }
   }
 
   // Rear spare wheel
