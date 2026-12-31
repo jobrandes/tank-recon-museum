@@ -25,7 +25,8 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 - [x] GMC CCKW 353 2½-ton 6×6 supply truck (`gmc_cckw.glb`, 0.90 MB, `7c1377a`)
 - [x] June 1944 Sherman label/codex accuracy check (`M4A3(76)W` / `VVSS` / timeline, `ac23696`)
 - [x] Period-accurate WWII infantry weaponry slung on all 10 US NPCs (`m1_garand.glb`, `m1_carbine.glb`, `thompson_m1a1.glb`, `7c1377a`)
-- [ ] Live visual QA on Netlify (`ac23696` & `7c1377a`): verify GMC CCKW driving orientation, building facings, cobble plaza, and slung weapon alignment (plus optional M3 "Grease Gun" / player slung gear if desired)
+- [x] Sprint 12.1: Box3-normalized slung weapon alignment, sloped terrain foundation skirts on Village buildings/props, and natural NPC idle motion (breathing, weight shift, dwell-and-turn)
+- [ ] Live visual QA on Netlify: verify GMC CCKW driving orientation, building facings, cobble plaza, and slung weapon alignment (plus optional M3 "Grease Gun" / player slung gear if desired)
 
 ---
 

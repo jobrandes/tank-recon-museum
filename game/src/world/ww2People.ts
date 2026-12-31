@@ -267,6 +267,7 @@ export class WW2PeopleManager {
     const uniqueWeapons = Array.from(
       new Set(SKETCHFAB_NPCS.map((n) => n.weaponUrl).filter((u): u is string => Boolean(u)))
     );
+    const weaponCache = new Map<string, THREE.Group>();
     await Promise.all([
       ...uniqueUrls.map(async (url) => {
         try {
@@ -285,13 +286,38 @@ export class WW2PeopleManager {
       ...uniqueWeapons.map(async (url) => {
         try {
           const gltf = await loader.loadAsync(url);
-          gltf.scene.traverse((obj) => {
+          const raw = gltf.scene;
+          raw.traverse((obj) => {
             if (obj instanceof THREE.Mesh) {
               obj.castShadow = true;
               obj.receiveShadow = true;
             }
           });
-          cache.set(url, gltf.scene);
+          // Normalize weapon mathematically around (0,0,0) with long axis along +Y and thin axis along Z
+          raw.updateMatrixWorld(true);
+          const box = new THREE.Box3().setFromObject(raw);
+          const center = box.getCenter(new THREE.Vector3());
+          const size = box.getSize(new THREE.Vector3());
+
+          const centered = new THREE.Group();
+          raw.position.sub(center);
+          centered.add(raw);
+
+          const aligned = new THREE.Group();
+          if (size.z >= size.y && size.z >= size.x) {
+            // Long axis is Z (e.g. m1_garand.glb: 0.067 x 0.211 x 1.100) -> rotate +90° X so long axis is Y, thin axis X
+            centered.rotation.x = Math.PI / 2;
+            // Now spin 90° Y so thin side faces Z (flat against soldier's back!)
+            const flat = new THREE.Group();
+            flat.add(centered);
+            flat.rotation.y = Math.PI / 2;
+            aligned.add(flat);
+          } else {
+            // Long axis is already Y (e.g. m1_carbine.glb / thompson_m1a1.glb: thin axis is Z)
+            aligned.add(centered);
+          }
+
+          weaponCache.set(url, aligned);
         } catch (err) {
           console.warn("Failed to load weapon:", url, err);
         }
@@ -306,16 +332,17 @@ export class WW2PeopleManager {
       const hScale = spec.heightScale ?? 1.0;
       inner.scale.setScalar(hScale);
 
-      // Attach period-accurate June 1944 weapon slung cleanly across back (inside `inner` so it sways together!)
+      // Attach period-accurate June 1944 weapon slung cleanly across upper back / shoulder blades
       if (spec.weaponUrl) {
-        const wProto = cache.get(spec.weaponUrl);
+        const wProto = weaponCache.get(spec.weaponUrl);
         if (wProto) {
           const weapon = wProto.clone(true);
           weapon.name = "SlungWW2Weapon";
-          // Flat against shoulder blades (-Z), angled diagonally across back with zero float
-          weapon.position.set(0.02, 1.24, -0.175);
-          weapon.rotation.order = "YXZ";
-          weapon.rotation.set(Math.PI / 2 - 0.56, Math.PI / 2, 0.08);
+          // Push cleanly behind exact measured torso/backpack back (officer: -0.178, helmet+pack: -0.243)
+          const backZ = spec.modelUrl === OFFICER_GLB ? -0.215 : -0.275;
+          weapon.position.set(0.0, 1.24, backZ);
+          // Flat against back, angled ~38° diagonally from upper-right shoulder toward opposite hip
+          weapon.rotation.set(0, 0, 0.66);
           inner.add(weapon);
         }
       }
@@ -360,19 +387,22 @@ export class WW2PeopleManager {
       const rate = npc.spec.idleRate ?? 1.0;
       const t = elapsed * rate + npc.phase;
 
-      // Subtle varied breathing rise/chest expansion
-      const breath = Math.sin(t * 1.85) * 0.0085 + Math.sin(t * 0.72) * 0.003;
+      // Natural varied breathing (more lifelike shoulder/chest rise + gentle exhale)
+      const breath = Math.sin(t * 1.45) * 0.015 + Math.sin(t * 0.62) * 0.005;
       npc.inner.scale.set(
-        hScale * (1 + breath * 0.45),
+        hScale * (1 + breath * 0.55),
         hScale * (1 + breath),
-        hScale * (1 + breath * 0.45)
+        hScale * (1 + breath * 0.55)
       );
 
-      // Gentle torso/head weight shift so no soldier looks frozen like a statue
-      const swayZ = Math.sin(t * 0.58) * 0.016;
-      const swayX = Math.cos(t * 0.43) * 0.011;
-      npc.inner.rotation.z = swayZ;
-      npc.inner.rotation.x = swayX;
+      // Relaxed weight shift between left/right foot + subtle stance tilt per soldier
+      const shiftCycle = Math.sin(t * 0.34 + i * 0.7);
+      const baseLeanZ = ((i % 3) - 1) * 0.018;
+      const baseLeanX = ((i % 2) === 0 ? 1 : -1) * 0.014;
+      npc.inner.position.x = shiftCycle * 0.024;
+      npc.inner.position.y = Math.abs(shiftCycle) * -0.008;
+      npc.inner.rotation.z = baseLeanZ + shiftCycle * -0.028;
+      npc.inner.rotation.x = baseLeanX + Math.cos(t * 0.48) * 0.016 + breath * 0.25;
 
       const pin = npc.root.getObjectByName("NpcIndicator") as THREE.Mesh | undefined;
       if (pin) {
@@ -380,18 +410,17 @@ export class WW2PeopleManager {
         pin.position.y = (2.06 + Math.sin(elapsed * 2.2 + i) * 0.045) * hScale;
       }
 
-      // Friendly turn toward player when nearby; subtle watchful scanning when idle
-      const scanYaw =
-        npc.baseYaw +
-        Math.sin(t * 0.46) * (npc.spec.lookSwayRad ?? 0.16) +
-        Math.sin(t * 0.19) * 0.06;
+      // Natural dwell-and-turn watchful scanning (smooth pauses instead of robotic sine waving)
+      const dwellPhase = Math.floor((elapsed * 0.22 + i * 1.73));
+      const dwellTargetOffset = Math.sin(dwellPhase * 12.9898 + i * 78.233) * (npc.spec.lookSwayRad ?? 0.24);
+      const scanYaw = npc.baseYaw + dwellTargetOffset;
 
       let targetYaw = scanYaw;
       if (playerPos) {
         const dx = playerPos.x - npc.spec.x;
         const dz = playerPos.z - npc.spec.z;
         const dist = Math.hypot(dx, dz);
-        if (dist < 7.8) {
+        if (dist < 8.5) {
           targetYaw = Math.atan2(dx, dz);
         }
       }
@@ -399,7 +428,7 @@ export class WW2PeopleManager {
       let diff = targetYaw - npc.root.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      npc.root.rotation.y += diff * Math.min(1, dt * 3.6);
+      npc.root.rotation.y += diff * Math.min(1, dt * 2.8);
     }
   }
 }

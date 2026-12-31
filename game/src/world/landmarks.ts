@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import type { CircleCollider } from "./openWorld";
+import { getTerrainHeight, type CircleCollider } from "./openWorld";
 import { makeContactShadow } from "./contactShadow";
 
 function makeRng(seedStart: number): () => number {
@@ -770,6 +770,24 @@ export function buildVillageCrossroads(
     colliders.push({ x: cx + lx, z: cz + lz, radius, kind: "prop" });
   };
 
+  // Helper: local Y offset relative to plaza center so every building/prop grounds cleanly on slopes
+  const localGroundY = (lx: number, lz: number) => getTerrainHeight(cx + lx, cz + lz) - cy;
+  const minCornerGroundY = (lx: number, lz: number, hw: number, hd: number) =>
+    Math.min(
+      localGroundY(lx, lz),
+      localGroundY(lx - hw, lz - hd),
+      localGroundY(lx + hw, lz - hd),
+      localGroundY(lx - hw, lz + hd),
+      localGroundY(lx + hw, lz + hd)
+    );
+  const makeFoundationSkirt = (w: number, d: number, mat: THREE.Material, skirtH = 1.6) => {
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(w, skirtH, d), mat);
+    skirt.position.y = -skirtH * 0.5 + 0.04;
+    skirt.receiveShadow = true;
+    skirt.castShadow = true;
+    return skirt;
+  };
+
   // 1. Blended Weathered Cobblestone Plaza Apron (non-repeating wear + radial feathered mud edge)
   const plazaTex = makeCobblePlazaTextures();
   const plazaGeo = new THREE.CircleGeometry(21.5, 48);
@@ -818,8 +836,8 @@ export function buildVillageCrossroads(
       const a = arc.start + (i / (wallPts - 1)) * arc.len;
       const wx = Math.cos(a) * 19.2;
       const wz = Math.sin(a) * 19.2;
-      const seg = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.92, 0.68), stoneWallMat);
-      seg.position.set(wx, 0.42, wz);
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.32, 0.68), stoneWallMat);
+      seg.position.set(wx, localGroundY(wx, wz) + 0.24, wz);
       seg.rotation.y = -a + Math.PI / 2;
       seg.castShadow = true;
       seg.receiveShadow = true;
@@ -829,9 +847,11 @@ export function buildVillageCrossroads(
   }
 
   // 2. Building A: Two-Story Normandy Stone Café / Corner House (NW corner)
+  const cafeGroundY = minCornerGroundY(-16.5, -16.5, 5.4, 5.0);
   const cafe = new THREE.Group();
-  cafe.position.set(-16.5, -0.2, -16.5);
+  cafe.position.set(-16.5, cafeGroundY - 0.14, -16.5);
   cafe.rotation.y = 0.45;
+  cafe.add(makeFoundationSkirt(10.6, 8.0, stoneWallMat));
   const cafeBody = new THREE.Mesh(new THREE.BoxGeometry(10.8, 6.8, 8.2), stoneMat);
   cafeBody.position.y = 3.4;
   cafeBody.castShadow = true;
@@ -909,9 +929,11 @@ export function buildVillageCrossroads(
   addCollider(-16.5, -16.5, 6.2);
 
   // 3. Building B: Weathered Stone & Timber Barn (NE corner)
+  const barnGroundY = minCornerGroundY(17.5, -14.5, 5.8, 6.2);
   const barn = new THREE.Group();
-  barn.position.set(17.5, -0.2, -14.5);
+  barn.position.set(17.5, barnGroundY - 0.14, -14.5);
   barn.rotation.y = -0.35;
+  barn.add(makeFoundationSkirt(13.0, 8.4, stoneWallMat));
   const barnBase = new THREE.Mesh(new THREE.BoxGeometry(13.2, 2.8, 8.6), stoneMat);
   barnBase.position.y = 1.4;
   barnBase.castShadow = true;
@@ -969,7 +991,7 @@ export function buildVillageCrossroads(
   root.add(barn);
   addCollider(17.5, -14.5, 6.8);
 
-  // Swap flat placeholder Café & Barn with real normalized Sketchfab Normandy `.glb` models
+  // Swap flat placeholder Café & Barn with real normalized Sketchfab Normandy `.glb` models + stone foundation skirts
   const gltfLoader = new GLTFLoader();
   gltfLoader
     .loadAsync("/assets/models/normandy_stone_house.glb")
@@ -982,8 +1004,9 @@ export function buildVillageCrossroads(
           obj.receiveShadow = true;
         }
       });
-      realCafe.position.set(-16.5, -0.18, -16.5);
+      realCafe.position.set(-16.5, cafeGroundY - 0.12, -16.5);
       realCafe.rotation.y = 0.45;
+      realCafe.add(makeFoundationSkirt(9.4, 10.6, stoneWallMat, 1.8));
       root.add(realCafe);
       cafe.visible = false;
     })
@@ -1000,17 +1023,20 @@ export function buildVillageCrossroads(
           obj.receiveShadow = true;
         }
       });
-      realBarn.position.set(17.5, -0.16, -14.5);
+      realBarn.position.set(17.5, barnGroundY - 0.12, -14.5);
       realBarn.rotation.y = -0.35;
+      realBarn.add(makeFoundationSkirt(9.3, 12.6, stoneWallMat, 1.8));
       root.add(realBarn);
       barn.visible = false;
     })
     .catch((err) => console.warn("Using procedural Barn fallback:", err));
 
   // 4. Building C: Field Motor Pool / Repair Garage (SE corner)
+  const garageGroundY = minCornerGroundY(16.8, 17.5, 5.8, 5.2);
   const garage = new THREE.Group();
-  garage.position.set(16.8, -0.2, 17.5);
+  garage.position.set(16.8, garageGroundY - 0.14, 17.5);
   garage.rotation.y = Math.PI - 0.35;
+  garage.add(makeFoundationSkirt(11.6, 11.4, concreteMat, 1.6));
 
   const rearWall = new THREE.Mesh(new THREE.BoxGeometry(11.4, 4.1, 0.65), concreteMat);
   rearWall.position.set(0, 2.05, -3.9);
@@ -1066,15 +1092,16 @@ export function buildVillageCrossroads(
     [-11.8, 0.48, -9.2, 1.4, 0.95, 1.0, false],
   ];
   for (const [bx, by, bz, w, h, d, isOrd] of crateSpecs) {
+    const gy = localGroundY(bx, bz);
     const c = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), isOrd ? crateMatA : crateMatB);
-    c.position.set(bx, by, bz);
+    c.position.set(bx, gy + by - 0.04, bz);
     c.rotation.y = bx * 0.18;
     c.castShadow = true;
     c.receiveShadow = true;
     root.add(c);
     if (by < 0.7) {
       const sh = makeContactShadow(w * 0.78, d * 0.78, 0.45, 0.052);
-      sh.position.set(bx, 0.052, bz);
+      sh.position.set(bx, gy + 0.042, bz);
       root.add(sh);
     }
   }
@@ -1089,15 +1116,16 @@ export function buildVillageCrossroads(
     [-10.1, 13.2, true],
   ];
   for (const [bx, bz, isOlive] of barrelPositions) {
-    root.add(makeWeatheredBarrel(bx, 0, bz, isOlive ? barrelOliveMat : barrelRustMat, steelMat));
+    const gy = localGroundY(bx, bz);
+    root.add(makeWeatheredBarrel(bx, gy - 0.03, bz, isOlive ? barrelOliveMat : barrelRustMat, steelMat));
     const sh = makeContactShadow(0.48, 0.48, 0.48, 0.052);
-    sh.position.set(bx, 0.052, bz);
+    sh.position.set(bx, gy + 0.042, bz);
     root.add(sh);
   }
 
   // 6. Classic French Crossroads Directional Signpost on SW grass corner
   const signGroup = new THREE.Group();
-  signGroup.position.set(-12.5, 0, 12.5);
+  signGroup.position.set(-12.5, localGroundY(-12.5, 12.5) - 0.06, 12.5);
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.6, 8), postMat);
   pole.position.y = 1.8;
   pole.castShadow = true;
