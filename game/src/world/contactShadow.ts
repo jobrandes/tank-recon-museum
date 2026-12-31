@@ -61,18 +61,17 @@ export function collectWheelNodes(root: THREE.Object3D): WheelRig {
   const spinNodes: THREE.Object3D[] = [];
   const steerNodes: THREE.Object3D[] = [];
   const wheelNameRe = /(wheel|tire|tyre|bogie|sprocket|idler)/i;
-  const steerNameRe = /(front.*wheel|steer)/i;
+  const ignoreNameRe = /spare/i;
+  const steerNameRe = /^(steer_|front.*steer)/i;
 
   root.traverse((obj) => {
-    if (obj.userData?.wheelSteer) {
+    if (ignoreNameRe.test(obj.name)) return;
+    if (obj.userData?.wheelSteer || steerNameRe.test(obj.name)) {
       steerNodes.push(obj);
     } else if (obj.userData?.wheelSpin) {
       spinNodes.push(obj);
     } else if (obj instanceof THREE.Mesh && wheelNameRe.test(obj.name)) {
       spinNodes.push(obj);
-      if (steerNameRe.test(obj.name)) {
-        steerNodes.push(obj);
-      }
     }
   });
 
