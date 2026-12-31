@@ -425,6 +425,10 @@ async function bootstrap(): Promise<void> {
 
   const fieldHq = new FieldHqInterior();
   manager.scene.add(fieldHq.group);
+  const reconMapImg = document.getElementById("recon-map-img") as HTMLImageElement | null;
+  if (reconMapImg && fieldHq.reconMapDataUrl) {
+    reconMapImg.src = fieldHq.reconMapDataUrl;
+  }
 
   const trackMarks = new TrackMarks(200);
   manager.scene.add(trackMarks.group);

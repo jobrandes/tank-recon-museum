@@ -29,6 +29,7 @@ export class FieldHqInterior {
   readonly roomHalfW = 4.6;
   readonly roomHalfD = 3.8;
   readonly interactables: InteriorInteractable[] = [];
+  reconMapDataUrl = "";
   private lanternLight: THREE.PointLight;
   private markerRings: THREE.Mesh[] = [];
   private exitDoorLeftHinge = new THREE.Group();
@@ -1388,6 +1389,7 @@ export class FieldHqInterior {
     ctx.fillText("SECRET", -40, 8);
     ctx.restore();
 
+    this.reconMapDataUrl = mc.toDataURL("image/png");
     const mapTex = new THREE.CanvasTexture(mc);
     mapTex.colorSpace = THREE.SRGBColorSpace;
     const mapSheet = new THREE.Mesh(
@@ -1581,7 +1583,7 @@ export class FieldHqInterior {
           "Photo-recon pilots flew unarmed P-51 and Spitfire sorties with large-format cameras so HQ cartographers could print updated contour maps overnight!",
         unlockManualId: "hq-recon-map",
         localPos: new THREE.Vector3(0, 0.92, -0.3),
-        radius: 1.65,
+        radius: 1.30,
       },
       {
         id: "hq-radio",
