@@ -86,6 +86,16 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 ---
 
+## Sprint 19 — HQ Fine-Detail Polish + Normandy Bocage & Sunken Lanes
+
+- [x] Procedural weathered dark-slate tile roof & doorway awning PBR texture (staggered slate courses, moss/rainwater streaks, roughness breakup, OpenGL normal map) baked into `farmhouse.glb` via `scripts/blender/build_farmhouse_hq.py` (`?v=19`, 1,223 polys / 1.67 MB)
+- [x] Added visible vertical plank seams, horizontal ledger rails, dark wrought-iron strap hinges with knuckles, and iron pull handles on the front oak double door of `farmhouse.glb`
+- [x] Upgraded HQ interior corner props in `game/src/world/fieldHqInterior.ts`: replaced plain olive box with stenciled, steel-bound `U.S. HQ • AUG 1944` footlocker (lid rim, corner brackets, draw latches, hasp, side handles) and replaced smooth bedroll cylinder with woven canvas texture, pinched fold wrinkles, spiral rolled end-caps, and leather cinch straps with brass buckles
+- [x] Added grounded Normandy **bocage hedgerow banks** (raised PBR dirt embankments topped with dense `scanned_shrub.glb` foliage) framing the approaches between Farmhouse HQ, the crossroads, and the village edge (`openWorld.ts`)
+- [x] Added subtle hand-painted wooden directional signposts (`HQ`, `MP`, `BRIDGE 40T`) grounded at key Normandy road forks (`openWorld.ts`)
+
+---
+
 ## Paused Scenery Sprints (On Hold per PO Decision)
 
 - [ ] *(Paused)* Terrain Elevation & Road Network (hills, dirt piles, berms, shell craters, expanded roads)

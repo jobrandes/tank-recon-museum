@@ -248,8 +248,8 @@ export async function loadScannedScenery(opts: {
     ),
     // 5. Concrete WWII Bunker ("OP-4")
     placeStaticGlb("/assets/models/bunker.glb", opts.bunkerPos, opts.bunkerPos.rotY, 1.0),
-    // 6. 1944 Normandy Stone Farmhouse Field HQ (Sprint 18 crisp low-poly rebuild)
-    placeStaticGlb("/assets/models/farmhouse.glb?v=18", opts.farmhousePos, opts.farmhousePos.rotY, 1.04),
+    // 6. 1944 Normandy Stone Farmhouse Field HQ (Sprint 19 slate roof & oak door polish)
+    placeStaticGlb("/assets/models/farmhouse.glb?v=19", opts.farmhousePos, opts.farmhousePos.rotY, 1.04),
     // 7. Scanned military crates + sandbag barricades at Supply Depot & Observation Post
     (async () => {
       const crateGltf = await loader.loadAsync("/assets/models/scanned_crate.glb");

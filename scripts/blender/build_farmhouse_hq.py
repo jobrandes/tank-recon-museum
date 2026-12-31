@@ -84,12 +84,136 @@ def make_pbr_mat(name: str, folder: str, tint=(1.0, 1.0, 1.0), rough=0.88, uv_sc
     return mat
 
 
-def make_solid_mat(name: str, color: tuple[float, float, float], rough=0.85, emission=None, em_strength=0.0) -> bpy.types.Material:
+def make_slate_roof_mat(name: str) -> bpy.types.Material:
+    """Generates a weathered Normandy dark-slate shingle texture (color, roughness, normal)
+    procedurally with NumPy so the roof and doorway awning have realistic tile courses,
+    subtle lichen/moss breakup, and non-uniform matte-to-satin sheen."""
+    import numpy as np
+
+    w, h = 512, 512
+    rng = np.random.default_rng(194408)
+
+    # Tile grid: 16 staggered rows x 8 columns
+    rows, cols = 16, 8
+    row_h = h // rows
+    col_w = w // cols
+
+    col_arr = np.zeros((h, w, 3), dtype=np.float32)
+    rgh_arr = np.full((h, w), 0.78, dtype=np.float32)
+    hgt_arr = np.zeros((h, w), dtype=np.float32)
+
+    for r in range(rows):
+        y0 = r * row_h
+        y1 = (r + 1) * row_h
+        x_shift = (col_w // 2) if (r % 2 == 1) else 0
+        for c in range(-1, cols + 1):
+            x0 = c * col_w + x_shift
+            x1 = x0 + col_w
+            cx0, cx1 = max(0, x0), min(w, x1)
+            if cx0 >= cx1:
+                continue
+
+            # Subtle per-slate hue/value shift (dark charcoal slate to cool weathered blue-gray)
+            base_v = 0.085 + rng.uniform(-0.025, 0.045)
+            blue_shift = rng.uniform(0.0, 0.026)
+            moss = rng.uniform(0.0, 0.018) if rng.random() > 0.62 else 0.0
+            tile_col = np.array([base_v + moss * 0.4, base_v + 0.008 + moss, base_v + 0.022 + blue_shift], dtype=np.float32)
+
+            # Slight gradient top-to-bottom within each overlapping course (darker under upper lip)
+            yy = np.linspace(0.0, 1.0, row_h, dtype=np.float32)[:, None]
+            shade = 0.78 + 0.28 * yy
+            # Dark shadow strip along bottom edge of each overlapping slate
+            shade[-3:, :] *= 0.42
+            shade[:2, :] *= 0.62
+
+            patch = tile_col[None, None, :] * shade[:, :, None]
+            col_arr[y0:y1, cx0:cx1] = patch
+
+            # Per-tile roughness breakup (0.58 damp slate edge .. 0.96 dusty/mossy slate)
+            tile_rgh = 0.68 + rng.uniform(-0.10, 0.22) + (moss * 6.0)
+            rgh_arr[y0:y1, cx0:cx1] = np.clip(tile_rgh - 0.06 * yy, 0.52, 0.96)
+
+            # Height profile: sloped overlapping wedge
+            tile_h = 0.35 + 0.55 * yy + rng.uniform(-0.05, 0.05)
+            tile_h[-2:, :] = 0.05
+            hgt_arr[y0:y1, cx0:cx1] = np.clip(tile_h, 0.0, 1.0)
+
+            # Vertical joint seam between adjacent slates
+            if 0 <= x0 < w:
+                col_arr[y0:y1, x0:min(w, x0 + 2)] *= 0.38
+                rgh_arr[y0:y1, x0:min(w, x0 + 2)] = 0.96
+                hgt_arr[y0:y1, x0:min(w, x0 + 2)] = 0.06
+
+    # Fine surface weathering grain & subtle vertical rainwater streaks
+    grain = rng.normal(0.0, 0.012, (h, w, 1)).astype(np.float32)
+    streak = np.sin(np.linspace(0, 10 * np.pi, w, dtype=np.float32))[None, :] * 0.012
+    streak += np.cos(np.linspace(0, 23 * np.pi, w, dtype=np.float32))[None, :] * 0.008
+    col_arr = np.clip(col_arr + grain + streak[:, :, None], 0.02, 0.38)
+    rgh_arr = np.clip(rgh_arr + rng.normal(0.0, 0.04, (h, w)).astype(np.float32), 0.48, 0.98)
+
+    # Derive OpenGL tangent-space normal map from height field
+    dx = np.roll(hgt_arr, -1, axis=1) - np.roll(hgt_arr, 1, axis=1)
+    dy = np.roll(hgt_arr, -1, axis=0) - np.roll(hgt_arr, 1, axis=0)
+    nx = -dx * 2.4
+    ny = dy * 2.4
+    nz = np.ones_like(hgt_arr)
+    inv_len = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-8)
+    nor_arr = np.stack([(nx * inv_len) * 0.5 + 0.5, (ny * inv_len) * 0.5 + 0.5, (nz * inv_len) * 0.5 + 0.5], axis=-1)
+
+    def make_blender_img(img_name: str, rgb: np.ndarray, is_color: bool) -> bpy.types.Image:
+        img = bpy.data.images.new(img_name, width=w, height=h, alpha=False)
+        rgba = np.ones((h, w, 4), dtype=np.float32)
+        rgba[:, :, :3] = np.clip(rgb, 0.0, 1.0)
+        img.pixels.foreach_set(rgba.ravel())
+        img.colorspace_settings.name = "sRGB" if is_color else "Non-Color"
+        img.pack()
+        return img
+
+    img_col = make_blender_img("HQ_SlateDiff", col_arr, True)
+    img_rgh = make_blender_img("HQ_SlateRough", np.repeat(rgh_arr[:, :, None], 3, axis=-1), False)
+    img_nor = make_blender_img("HQ_SlateNor", nor_arr, False)
+
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Specular IOR Level"].default_value = 0.24
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (1.15, 1.15, 1.15)
+    nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+
+    t_col = nt.nodes.new("ShaderNodeTexImage")
+    t_col.image = img_col
+    nt.links.new(mp.outputs["Vector"], t_col.inputs["Vector"])
+    nt.links.new(t_col.outputs["Color"], bsdf.inputs["Base Color"])
+
+    t_rgh = nt.nodes.new("ShaderNodeTexImage")
+    t_rgh.image = img_rgh
+    nt.links.new(mp.outputs["Vector"], t_rgh.inputs["Vector"])
+    nt.links.new(t_rgh.outputs["Color"], bsdf.inputs["Roughness"])
+
+    t_nor = nt.nodes.new("ShaderNodeTexImage")
+    t_nor.image = img_nor
+    nt.links.new(mp.outputs["Vector"], t_nor.inputs["Vector"])
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nm.inputs["Strength"].default_value = 0.85
+    nt.links.new(t_nor.outputs["Color"], nm.inputs["Color"])
+    nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    return mat
+
+
+def make_solid_mat(name: str, color: tuple[float, float, float], rough=0.85, metallic=0.0, emission=None, em_strength=0.0) -> bpy.types.Material:
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     bsdf = mat.node_tree.nodes["Principled BSDF"]
     bsdf.inputs["Base Color"].default_value = (*color, 1.0)
     bsdf.inputs["Roughness"].default_value = rough
+    bsdf.inputs["Metallic"].default_value = metallic
     if emission is not None and em_strength > 0.0:
         bsdf.inputs["Emission Color"].default_value = (*emission, 1.0)
         bsdf.inputs["Emission Strength"].default_value = em_strength
@@ -208,8 +332,10 @@ def main() -> None:
     mat_timber = make_pbr_mat("HQ_Timber", "planks", tint=(0.34, 0.25, 0.18), rough=0.88, uv_scale=1.0)
     mat_door = make_pbr_mat("HQ_OakDoor", "planks", tint=(0.42, 0.30, 0.19), rough=0.82, uv_scale=1.3)
     mat_shutter = make_solid_mat("HQ_Shutters", (0.19, 0.27, 0.20), rough=0.82)
-    mat_slate = make_solid_mat("HQ_SlateRoof", (0.14, 0.16, 0.19), rough=0.78)
-    mat_ridge = make_solid_mat("HQ_RoofRidge", (0.10, 0.11, 0.13), rough=0.82)
+    mat_slate = make_slate_roof_mat("HQ_SlateRoof")
+    mat_ridge = make_solid_mat("HQ_RoofRidge", (0.075, 0.082, 0.095), rough=0.88)
+    mat_iron = make_solid_mat("HQ_WroughtIron", (0.048, 0.048, 0.046), rough=0.48, metallic=0.82)
+    mat_seam = make_solid_mat("HQ_DoorSeam", (0.07, 0.048, 0.032), rough=0.95)
     mat_glass_warm = make_solid_mat("HQ_WarmWindow", (0.28, 0.22, 0.14), rough=0.22, emission=(1.0, 0.72, 0.36), em_strength=0.95)
     mat_glass_dark = make_solid_mat("HQ_DarkWindow", (0.09, 0.11, 0.13), rough=0.25)
 
@@ -268,7 +394,21 @@ def main() -> None:
     parts.append(add_box("DoorFrameR", (0.22, 0.28, 2.42), (0.96, -hd - 0.06, 1.38), mat_plinth, 1.6))
     parts.append(add_box("DoorLintel", (2.30, 0.32, 0.24), (0, -hd - 0.08, 2.66), mat_timber, 1.8))
     parts.append(add_box("FrontDoor", (1.72, 0.12, 2.28), (0, -hd - 0.02, 1.38), mat_door, 1.5))
-    parts.append(add_box("DoorCenterSeam", (0.04, 0.14, 2.28), (0, -hd - 0.03, 1.38), mat_timber, 1.0))
+    parts.append(add_box("DoorCenterSeam", (0.045, 0.145, 2.28), (0, -hd - 0.032, 1.38), mat_seam, 1.0))
+    # Visible vertical plank seams across left and right oak door leaves
+    for px in (-0.64, -0.42, -0.21, 0.21, 0.42, 0.64):
+        parts.append(add_box(f"DoorPlankSeam_{px:.2f}", (0.022, 0.132, 2.24), (px, -hd - 0.028, 1.38), mat_seam, 1.0))
+    # Subtle horizontal top & bottom ledger trim rails behind the ironwork
+    for hz in (0.48, 2.22):
+        parts.append(add_box(f"DoorRail_{hz:.2f}", (1.68, 0.135, 0.08), (0, -hd - 0.030, hz), mat_timber, 1.4))
+    # Dark wrought-iron strap hinges (2 per door leaf) with hinge knuckles
+    for side in (-1.0, 1.0):
+        for hz in (0.68, 2.02):
+            parts.append(add_box(f"DoorStrap_{side}_{hz:.2f}", (0.58, 0.035, 0.068), (side * 0.56, -hd - 0.095, hz), mat_iron, 1.0))
+            parts.append(add_box(f"DoorHingePin_{side}_{hz:.2f}", (0.055, 0.065, 0.115), (side * 0.84, -hd - 0.105, hz), mat_iron, 1.0))
+        # Dark iron backplate + vertical pull handle near center seam
+        parts.append(add_box(f"DoorEscutcheon_{side}", (0.085, 0.028, 0.30), (side * 0.145, -hd - 0.092, 1.24), mat_iron, 1.0))
+        parts.append(add_box(f"DoorHandleGrip_{side}", (0.032, 0.075, 0.18), (side * 0.145, -hd - 0.132, 1.24), mat_iron, 1.0))
     # Timber porch canopy over HQ entrance
     porch_ang = math.radians(22)
     parts.append(add_roof_slab("DoorAwning", 2.85, 1.25, 0.12, (0, -hd - 0.56, 2.98), porch_ang, mat_slate))

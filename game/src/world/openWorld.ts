@@ -307,7 +307,9 @@ export class OpenWorld {
     this.waterMesh = this.buildStreamWater();
     this.buildBridge();
     this.buildEnvironmentInstances();
+    this.buildBocageHedgerows();
     this.buildDiscoveryDepots();
+    this.buildMilitarySignposts();
     this.buildMarkers();
     this.upgradeWithScannedAssets();
   }
@@ -929,6 +931,290 @@ export class OpenWorld {
     grass.instanceMatrix.needsUpdate = true;
     if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
     this.fallbackSceneryGroup.add(grass);
+  }
+
+  /**
+   * Sprint 19: Raised earthen Normandy bocage hedgerow banks topped with dense scanned
+   * shrubs framing the approaches between Farmhouse HQ, the crossroads, and the village edge.
+   * Uses a single shared PBR earthen embankment geometry seated deeply into the hillside.
+   */
+  private buildBocageHedgerows(): void {
+    const rng = makeRng(194419);
+    const texLoader = new THREE.TextureLoader();
+    const loadTex = (file: string, isColor: boolean) => {
+      const t = texLoader.load(`/assets/textures/meadow/${file}`);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(3.2, 1.2);
+      if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+
+    const bankMat = new THREE.MeshStandardMaterial({
+      color: 0x5c533c,
+      map: loadTex("diff.jpg", true),
+      roughnessMap: loadTex("rough.jpg", false),
+      normalMap: loadTex("nor_gl.jpg", false),
+      normalScale: new THREE.Vector2(1.25, 1.25),
+      roughness: 0.96,
+      metalness: 0.0,
+    });
+
+    // Tapered rounded-top earthen berm profile (height ~1.55m above base, buried 0.75m deep)
+    const makeBankSection = (ax: number, az: number, bx: number, bz: number, halfW: number, crestH: number) => {
+      const len = Math.hypot(bx - ax, bz - az);
+      const segs = Math.max(2, Math.round(len / 3.6));
+      const dx = (bx - ax) / len;
+      const dz = (bz - az) / len;
+      const nx = -dz;
+      const nz = dx;
+
+      // Cross-section offsets: left skirt -> left slope -> crest L -> crest R -> right slope -> right skirt
+      const profile: Array<[number, number, number]> = [
+        [-halfW, -0.78, 0.0],
+        [-halfW * 0.62, crestH * 0.56, 0.25],
+        [-halfW * 0.24, crestH, 0.42],
+        [halfW * 0.24, crestH, 0.58],
+        [halfW * 0.62, crestH * 0.56, 0.75],
+        [halfW, -0.78, 1.0],
+      ];
+
+      const positions: number[] = [];
+      const uvs: number[] = [];
+      const indices: number[] = [];
+      const cols = profile.length;
+
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const cx = THREE.MathUtils.lerp(ax, bx, t);
+        const cz = THREE.MathUtils.lerp(az, bz, t);
+        // Smooth taper down into the ground at both ends of each bank segment
+        const endTaper = THREE.MathUtils.smoothstep(t, 0, 0.14) * THREE.MathUtils.smoothstep(1 - t, 0, 0.14);
+        const jitter = (rng() - 0.5) * 0.18;
+
+        for (let j = 0; j < cols; j++) {
+          const [lat, hOff, vCoord] = profile[j];
+          const px = cx + nx * lat;
+          const pz = cz + nz * lat;
+          const gy = getTerrainHeight(px, pz);
+          const py = hOff > 0 ? gy + (hOff + jitter) * endTaper - 0.12 * (1 - endTaper) : gy + hOff;
+          positions.push(px, py, pz);
+          uvs.push(t * (len / 5.5), vCoord);
+        }
+
+        // Top the crest with dense hedgerow shrubs (pushed into shrubPlacements so scanned_shrub.glb renders them!)
+        if (i > 0 && i < segs) {
+          const crestY = getTerrainHeight(cx, cz) + crestH * endTaper - 0.24;
+          const countOnNode = 1 + (rng() > 0.35 ? 1 : 0);
+          for (let k = 0; k < countOnNode; k++) {
+            const ox = nx * (rng() - 0.5) * halfW * 0.62 + dx * (rng() - 0.5) * 1.4;
+            const oz = nz * (rng() - 0.5) * halfW * 0.62 + dz * (rng() - 0.5) * 1.4;
+            const s = 1.05 + rng() * 0.68;
+            const tint = new THREE.Color().setHSL(0.22 + (rng() - 0.5) * 0.04, 0.24 + rng() * 0.12, 0.56 + rng() * 0.22);
+            this.shrubPlacements.push({
+              x: cx + ox,
+              y: crestY - 0.12,
+              z: cz + oz,
+              scale: s,
+              rotY: rng() * Math.PI * 2,
+              tint,
+            });
+          }
+        }
+      }
+
+      for (let i = 0; i < segs; i++) {
+        for (let j = 0; j < cols - 1; j++) {
+          const a = i * cols + j;
+          const b = a + 1;
+          const c = (i + 1) * cols + j;
+          const d = c + 1;
+          indices.push(a, c, b, b, c, d);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+
+      const mesh = new THREE.Mesh(geo, bankMat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.name = "BocageBank";
+      return mesh;
+    };
+
+    const bocageGroup = new THREE.Group();
+    bocageGroup.name = "NormandyBocageHedgerows";
+
+    // Offset a line segment laterally by `offset` meters to hug either side of a sunken lane
+    const addFlankedLane = (
+      ax: number,
+      az: number,
+      bx: number,
+      bz: number,
+      offset: number,
+      sides: Array<1 | -1> = [1, -1],
+      halfW = 2.65,
+      crestH = 1.52
+    ) => {
+      const len = Math.hypot(bx - ax, bz - az);
+      const nx = -(bz - az) / len;
+      const nz = (bx - ax) / len;
+      for (const s of sides) {
+        const sx0 = ax + nx * offset * s;
+        const sz0 = az + nz * offset * s;
+        const sx1 = bx + nx * offset * s;
+        const sz1 = bz + nz * offset * s;
+        // Skip any accidental overlap with spawn pad or Farmhouse yard
+        const midX = (sx0 + sx1) * 0.5;
+        const midZ = (sz0 + sz1) * 0.5;
+        if (Math.hypot(midX + 6.2, midZ + 56.5) < 12) continue;
+        if (Math.hypot(midX + 14, midZ + 76) < 14) continue;
+        bocageGroup.add(makeBankSection(sx0, sz0, sx1, sz1, halfW, crestH));
+      }
+    };
+
+    // 1. Sunken lane connecting Farmhouse HQ <-> Village Crossroads
+    addFlankedLane(-30, -51, -74, -22, 9.6, [1, -1], 2.7, 1.55);
+    addFlankedLane(-78, -20, -116, 4, 9.8, [1, -1], 2.8, 1.62);
+
+    // 2. Village Crossroads East approach (framing village edge sightlines)
+    addFlankedLane(-114, 23, -58, 22, 9.6, [1, -1], 2.7, 1.58);
+
+    // 3. Village Crossroads North Avenue (along patrol/hedge edge)
+    addFlankedLane(-146, -18, -140, -56, 9.8, [1, -1], 2.6, 1.48);
+
+    // 4. Village Crossroads South Edge framing
+    addFlankedLane(-148, 56, -147, 94, 9.8, [1, -1], 2.6, 1.50);
+
+    // 5. Farmhouse HQ South entry lane (open towards spawn for clean title sightline)
+    addFlankedLane(-18, -42, -13, -16, 10.2, [1], 2.5, 1.38);
+    addFlankedLane(10, -40, 12, -14, 10.5, [-1], 2.5, 1.38);
+
+    // 6. Central valley approach leading toward the East timber bridge
+    addFlankedLane(-44, 19, -16, 14, 9.8, [1], 2.6, 1.45);
+    addFlankedLane(18, -5, 40, -24, 9.8, [-1], 2.5, 1.40);
+
+    this.group.add(bocageGroup);
+  }
+
+  /**
+   * Sprint 19: Subtle hand-painted WWII wooden directional signposts (`HQ`, `MP`, `BRIDGE 40T`)
+   * grounded at key Normandy road forks.
+   */
+  private buildMilitarySignposts(): void {
+    const group = new THREE.Group();
+    group.name = "MilitaryDirectionalSignposts";
+
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x4b3d2d, roughness: 0.94 });
+    const makeArrowTex = (text: string, pointsLeft: boolean, tint = "#d4c8a6") => {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 128;
+      const ctx = c.getContext("2d")!;
+
+      ctx.fillStyle = tint;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      // Hand-brushed weathered timber streaks & dirt speckles
+      const rng = makeRng(text.length * 91 + (pointsLeft ? 7 : 3));
+      for (let i = 0; i < 48; i++) {
+        ctx.fillStyle = i % 2 === 0 ? "rgba(70,56,36,0.08)" : "rgba(255,248,228,0.07)";
+        ctx.fillRect(0, rng() * 128, 512, 2 + rng() * 5);
+      }
+      for (let i = 0; i < 160; i++) {
+        ctx.fillStyle = "rgba(42,34,22,0.12)";
+        ctx.fillRect(rng() * 512, rng() * 128, 2 + rng() * 3, 2 + rng() * 3);
+      }
+
+      // Dark painted edge border
+      ctx.strokeStyle = "#26221b";
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, 504, 120);
+
+      // Hand-painted military stencil label + directional chevron
+      ctx.fillStyle = "#1d1b16";
+      ctx.font = "bold 54px 'Trebuchet MS', 'Courier New', monospace";
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "center";
+      const display = pointsLeft ? `◀  ${text}` : `${text}  ▶`;
+      ctx.fillText(display, 256, 66, 460);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return tex;
+    };
+
+    const placeSignpost = (
+      x: number,
+      z: number,
+      blades: Array<{ text: string; rotY: number; y: number; pointsLeft?: boolean; tint?: string }>
+    ) => {
+      const sg = new THREE.Group();
+      const gy = getTerrainHeight(x, z);
+      sg.position.set(x, gy - 0.16, z);
+
+      const pole = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.75, 0.14), postMat);
+      pole.position.y = 1.32;
+      pole.castShadow = true;
+      pole.receiveShadow = true;
+      sg.add(pole);
+
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.18), postMat);
+      cap.position.y = 2.70;
+      sg.add(cap);
+
+      for (const b of blades) {
+        const tex = makeArrowTex(b.text, Boolean(b.pointsLeft), b.tint ?? "#d4c8a6");
+        const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88 });
+        const board = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.28, 0.045), [
+          postMat,
+          postMat,
+          postMat,
+          postMat,
+          mat,
+          mat,
+        ]);
+        const dir = b.pointsLeft ? -1 : 1;
+        board.position.set(dir * 0.52 * Math.cos(b.rotY), b.y, -dir * 0.52 * Math.sin(b.rotY));
+        board.rotation.y = b.rotY;
+        board.castShadow = true;
+        sg.add(board);
+      }
+
+      group.add(sg);
+      this.colliders.push({ x, z, radius: 0.32, kind: "prop" });
+    };
+
+    // Key Normandy road forks
+    placeSignpost(-21.5, -52.5, [
+      { text: "HQ", rotY: 0.42, y: 2.38, tint: "#d8cda8" },
+      { text: "MP", rotY: -0.58, y: 2.02, pointsLeft: true, tint: "#c8bfa0" },
+      { text: "BRIDGE 40T", rotY: -0.25, y: 1.66, tint: "#d9c282" },
+    ]);
+
+    placeSignpost(10.5, -8.5, [
+      { text: "HQ", rotY: 1.15, y: 2.38, pointsLeft: true, tint: "#d8cda8" },
+      { text: "BRIDGE 40T", rotY: -0.35, y: 2.02, tint: "#d9c282" },
+      { text: "MP", rotY: 0.22, y: 1.66, pointsLeft: true, tint: "#c8bfa0" },
+    ]);
+
+    placeSignpost(-108.5, 13.5, [
+      { text: "MP", rotY: 0.15, y: 2.38, pointsLeft: true, tint: "#c8bfa0" },
+      { text: "HQ", rotY: 0.62, y: 2.02, tint: "#d8cda8" },
+      { text: "BRIDGE 40T", rotY: -0.10, y: 1.66, tint: "#d9c282" },
+    ]);
+
+    placeSignpost(54.0, -14.5, [
+      { text: "BRIDGE 40T", rotY: -0.78, y: 2.34, tint: "#d9c282" },
+      { text: "HQ", rotY: -0.52, y: 1.98, pointsLeft: true, tint: "#d8cda8" },
+    ]);
+
+    this.group.add(group);
   }
 
   private buildDiscoveryDepots(): void {

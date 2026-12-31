@@ -334,36 +334,308 @@ export class FieldHqInterior {
     this.group.add(makeJerryCan(3.65, 2.55, 0.42, 0x424a38));
     this.group.add(makeJerryCan(3.98, 2.22, -0.25, 0x4b4739));
 
-    // 5. Rolled canvas field bedroll with leather straps in SW corner
-    const bedroll = new THREE.Group();
-    const canvasMat = new THREE.MeshStandardMaterial({ color: 0x6f684e, roughness: 0.92 });
-    const strapMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1b, roughness: 0.85 });
-    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.82, 12), canvasMat);
-    roll.rotation.z = Math.PI / 2;
-    roll.position.y = 0.16;
-    roll.castShadow = true;
-    roll.receiveShadow = true;
-    bedroll.add(roll);
-    for (const sx of [-0.24, 0.24]) {
-      const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.166, 0.166, 0.045, 12), strapMat);
-      strap.rotation.z = Math.PI / 2;
-      strap.position.set(sx, 0.16, 0);
-      bedroll.add(strap);
-    }
+    // 5. Detailed rolled canvas field bedroll with woven texture, folded spiral ends & leather buckle straps in SW corner
+    const bedroll = this.makeCanvasBedroll();
     bedroll.position.set(-3.55, 0, 2.55);
     bedroll.rotation.y = 0.35;
-    bedroll.add(makeContactShadow(0.50, 0.24, 0.42, 0.014));
+    bedroll.add(makeContactShadow(0.54, 0.28, 0.48, 0.014));
     this.group.add(bedroll);
 
-    // 6. Small wooden footlocker / ammo box beneath the HQ Operations Board
-    const locker = new THREE.Mesh(
-      new THREE.BoxGeometry(0.92, 0.40, 0.48),
-      new THREE.MeshStandardMaterial({ color: 0x484d3b, roughness: 0.84 })
-    );
-    locker.position.set(-1.4, 0.20, -roomD * 0.5 + 0.42);
-    locker.castShadow = true;
-    locker.receiveShadow = true;
-    this.group.add(locker);
+    // 6. Stenciled olive-drab & steel-bound footlocker / ammo crate beneath the HQ Operations Board
+    const footlocker = this.makeStenciledFootlocker();
+    footlocker.position.set(-1.4, 0, -roomD * 0.5 + 0.42);
+    footlocker.rotation.y = 0.04;
+    footlocker.add(makeContactShadow(0.62, 0.36, 0.54, 0.014));
+    this.group.add(footlocker);
+  }
+
+  /** Builds a textured canvas field bedroll with subtle wrinkles, spiral folded ends & leather buckle straps. */
+  private makeCanvasBedroll(): THREE.Group {
+    const g = new THREE.Group();
+    const w = 512;
+    const h = 256;
+    const col = document.createElement("canvas");
+    col.width = w;
+    col.height = h;
+    const ctx = col.getContext("2d")!;
+
+    const rgh = document.createElement("canvas");
+    rgh.width = w;
+    rgh.height = h;
+    const rctx = rgh.getContext("2d")!;
+
+    // Base weathered olive-khaki canvas
+    ctx.fillStyle = "#6c6449";
+    ctx.fillRect(0, 0, w, h);
+    rctx.fillStyle = "rgb(232,232,232)";
+    rctx.fillRect(0, 0, w, h);
+
+    // Fine woven duck-canvas crosshatch grain
+    for (let x = 0; x < w; x += 4) {
+      ctx.fillStyle = x % 8 === 0 ? "rgba(38,32,22,0.10)" : "rgba(182,168,128,0.08)";
+      ctx.fillRect(x, 0, 2, h);
+    }
+    for (let y = 0; y < h; y += 4) {
+      ctx.fillStyle = y % 8 === 0 ? "rgba(38,32,22,0.08)" : "rgba(170,156,118,0.06)";
+      ctx.fillRect(0, y, w, 2);
+    }
+
+    // Soft longitudinal fold/wrinkle creases
+    for (const fy of [38, 92, 134, 186, 224]) {
+      const grad = ctx.createLinearGradient(0, fy - 12, 0, fy + 12);
+      grad.addColorStop(0, "rgba(32,26,18,0)");
+      grad.addColorStop(0.45, "rgba(28,23,16,0.28)");
+      grad.addColorStop(0.75, "rgba(176,162,126,0.14)");
+      grad.addColorStop(1, "rgba(32,26,18,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, fy - 12, w, 24);
+
+      const rg = rctx.createLinearGradient(0, fy - 10, 0, fy + 10);
+      rg.addColorStop(0, "rgba(230,230,230,0)");
+      rg.addColorStop(0.5, "rgba(255,255,255,0.45)");
+      rg.addColorStop(1, "rgba(230,230,230,0)");
+      rctx.fillStyle = rg;
+      rctx.fillRect(0, fy - 10, w, 20);
+    }
+
+    // Subtle strap indentation shadows & faint stencil mark
+    for (const sx of [w * 0.22, w * 0.78]) {
+      const sg = ctx.createLinearGradient(sx - 20, 0, sx + 20, 0);
+      sg.addColorStop(0, "rgba(24,20,14,0)");
+      sg.addColorStop(0.5, "rgba(20,16,10,0.40)");
+      sg.addColorStop(1, "rgba(24,20,14,0)");
+      ctx.fillStyle = sg;
+      ctx.fillRect(sx - 20, 0, 40, h);
+    }
+    ctx.fillStyle = "rgba(30,26,18,0.45)";
+    ctx.font = "bold 20px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("U.S. • M1936", w * 0.5, h * 0.54);
+
+    // Rolled spiral end-cap texture
+    const ec = document.createElement("canvas");
+    ec.width = 256;
+    ec.height = 256;
+    const ectx = ec.getContext("2d")!;
+    ectx.fillStyle = "#5c543d";
+    ectx.fillRect(0, 0, 256, 256);
+    // Inner blanket wool & outer canvas spiral layers
+    ectx.strokeStyle = "#3f3728";
+    ectx.lineWidth = 6;
+    ectx.beginPath();
+    for (let a = 0; a < Math.PI * 10; a += 0.14) {
+      const r = 8 + a * 3.55;
+      const px = 128 + Math.cos(a) * r;
+      const py = 128 + Math.sin(a) * r;
+      if (a === 0) ectx.moveTo(px, py);
+      else ectx.lineTo(px, py);
+    }
+    ectx.stroke();
+    ectx.strokeStyle = "#7e7657";
+    ectx.lineWidth = 3;
+    ectx.beginPath();
+    for (let a = 0.2; a < Math.PI * 9.5; a += 0.14) {
+      const r = 10 + a * 3.5;
+      const px = 128 + Math.cos(a) * r;
+      const py = 128 + Math.sin(a) * r;
+      if (a === 0.2) ectx.moveTo(px, py);
+      else ectx.lineTo(px, py);
+    }
+    ectx.stroke();
+
+    const canvasTex = new THREE.CanvasTexture(col);
+    canvasTex.colorSpace = THREE.SRGBColorSpace;
+    const canvasRgh = new THREE.CanvasTexture(rgh);
+    const endTex = new THREE.CanvasTexture(ec);
+    endTex.colorSpace = THREE.SRGBColorSpace;
+
+    const sideMat = new THREE.MeshStandardMaterial({
+      map: canvasTex,
+      roughnessMap: canvasRgh,
+      bumpMap: canvasRgh,
+      bumpScale: 0.015,
+      roughness: 0.96,
+    });
+    const endMat = new THREE.MeshStandardMaterial({
+      map: endTex,
+      bumpMap: endTex,
+      bumpScale: 0.02,
+      roughness: 0.97,
+    });
+    const strapMat = new THREE.MeshStandardMaterial({ color: 0x3b2717, roughness: 0.78 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xb0924e, metalness: 0.78, roughness: 0.36 });
+
+    // Subtle organic pinched waist where the two leather straps cinch the canvas roll
+    const rollGeo = new THREE.CylinderGeometry(0.162, 0.162, 0.84, 20, 12);
+    const pos = rollGeo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const vz = pos.getZ(i);
+      const pinchA = Math.exp(-Math.pow((vy + 0.23) / 0.065, 2));
+      const pinchB = Math.exp(-Math.pow((vy - 0.23) / 0.065, 2));
+      const wrinkle = 1 + 0.028 * Math.sin(Math.atan2(vz, vx) * 5 + vy * 14);
+      const scaleR = (1 - 0.085 * (pinchA + pinchB)) * wrinkle;
+      pos.setX(i, vx * scaleR);
+      pos.setZ(i, vz * scaleR * 0.92); // Slightly flattened bottom settle
+    }
+    rollGeo.computeVertexNormals();
+
+    const roll = new THREE.Mesh(rollGeo, [sideMat, endMat, endMat]);
+    roll.rotation.z = Math.PI / 2;
+    roll.position.y = 0.148;
+    roll.castShadow = true;
+    roll.receiveShadow = true;
+    g.add(roll);
+
+    // Two dark leather cinch straps with brass buckles
+    for (const sx of [-0.23, 0.23]) {
+      const strapGeo = new THREE.CylinderGeometry(0.156, 0.156, 0.042, 20);
+      strapGeo.scale(1, 1, 0.92);
+      const strap = new THREE.Mesh(strapGeo, strapMat);
+      strap.rotation.z = Math.PI / 2;
+      strap.position.set(sx, 0.148, 0);
+      strap.castShadow = true;
+      g.add(strap);
+
+      // Brass buckle frame + prong on front-upper face
+      const buckleFrame = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.054, 0.022), brassMat);
+      buckleFrame.position.set(sx, 0.235, 0.128);
+      buckleFrame.rotation.x = -0.62;
+      g.add(buckleFrame);
+
+      const buckleInner = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.034, 0.026), strapMat);
+      buckleInner.position.set(sx, 0.235, 0.128);
+      buckleInner.rotation.x = -0.62;
+      g.add(buckleInner);
+
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.09, 0.012), strapMat);
+      tail.position.set(sx, 0.195, 0.152);
+      tail.rotation.x = -0.25;
+      g.add(tail);
+    }
+
+    return g;
+  }
+
+  /** Builds a weathered olive-drab & steel-bound WWII HQ footlocker / ammo crate with stenciled lettering. */
+  private makeStenciledFootlocker(): THREE.Group {
+    const g = new THREE.Group();
+    const w = 512;
+    const h = 256;
+    const col = document.createElement("canvas");
+    col.width = w;
+    col.height = h;
+    const ctx = col.getContext("2d")!;
+
+    const rgh = document.createElement("canvas");
+    rgh.width = w;
+    rgh.height = h;
+    const rctx = rgh.getContext("2d")!;
+
+    // Olive-drab painted plywood/timber base with subtle plank seams
+    ctx.fillStyle = "#464b36";
+    ctx.fillRect(0, 0, w, h);
+    rctx.fillStyle = "rgb(208,208,208)";
+    rctx.fillRect(0, 0, w, h);
+
+    for (let y = 0; y < h; y += 64) {
+      ctx.fillStyle = y % 128 === 0 ? "rgba(255,248,225,0.04)" : "rgba(18,16,10,0.07)";
+      ctx.fillRect(0, y, w, 64);
+      ctx.fillStyle = "rgba(22,20,14,0.45)";
+      ctx.fillRect(0, y, w, 3);
+    }
+
+    // Fine wood grain & chipped edge wear
+    for (let i = 0; i < 180; i++) {
+      const px = (i * 89) % w;
+      const py = (i * 47) % h;
+      ctx.fillStyle = i % 3 === 0 ? "rgba(128,118,92,0.12)" : "rgba(28,24,18,0.12)";
+      ctx.fillRect(px, py, 16 + (i % 24), 2);
+    }
+
+    // Darker border frame around panel
+    ctx.strokeStyle = "#2d3023";
+    ctx.lineWidth = 18;
+    ctx.strokeRect(9, 9, w - 18, h - 18);
+
+    // Cream stenciled US Army HQ marking
+    ctx.fillStyle = "rgba(224,212,172,0.82)";
+    ctx.font = "bold 36px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("U.S. HQ  •  AUG 1944", w * 0.5, h * 0.44);
+    ctx.font = "bold 20px monospace";
+    ctx.fillStyle = "rgba(218,206,166,0.68)";
+    ctx.fillText("FIELD RECORDS / ORD.", w * 0.5, h * 0.68);
+
+    // Dust & scuff along lower rim
+    const dust = ctx.createLinearGradient(0, h * 0.72, 0, h);
+    dust.addColorStop(0, "rgba(60,50,36,0)");
+    dust.addColorStop(1, "rgba(42,36,26,0.45)");
+    ctx.fillStyle = dust;
+    ctx.fillRect(0, h * 0.72, w, h * 0.28);
+
+    const map = new THREE.CanvasTexture(col);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const roughnessMap = new THREE.CanvasTexture(rgh);
+
+    const bodyMat = new THREE.MeshStandardMaterial({
+      map,
+      roughnessMap,
+      bumpMap: roughnessMap,
+      bumpScale: 0.014,
+      roughness: 0.86,
+    });
+    const lidMat = new THREE.MeshStandardMaterial({
+      color: 0x4b513b,
+      roughness: 0.84,
+    });
+    const ironMat = new THREE.MeshStandardMaterial({
+      color: 0x222420,
+      metalness: 0.76,
+      roughness: 0.46,
+    });
+
+    const W = 0.94;
+    const H = 0.36;
+    const D = 0.48;
+    const box = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), bodyMat);
+    box.position.y = H * 0.5;
+    box.castShadow = true;
+    box.receiveShadow = true;
+    g.add(box);
+
+    // Slightly overhanging hinged lid
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(W + 0.03, 0.068, D + 0.03), lidMat);
+    lid.position.y = H + 0.034;
+    lid.castShadow = true;
+    lid.receiveShadow = true;
+    g.add(lid);
+
+    // Dark iron corner brackets (4 vertical edges)
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const corner = new THREE.Mesh(new THREE.BoxGeometry(0.055, H + 0.075, 0.055), ironMat);
+        corner.position.set(sx * (W * 0.5 - 0.012), (H + 0.065) * 0.5, sz * (D * 0.5 - 0.012));
+        g.add(corner);
+      }
+      // Side steel carrying handles
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.16), ironMat);
+      handle.position.set(sx * (W * 0.5 + 0.025), H * 0.62, 0);
+      g.add(handle);
+    }
+
+    // Two front draw-latches + central padlock hasp
+    for (const lx of [-0.28, 0.28]) {
+      const latch = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.095, 0.025), ironMat);
+      latch.position.set(lx, H + 0.012, D * 0.5 + 0.018);
+      g.add(latch);
+    }
+    const hasp = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.085, 0.03), ironMat);
+    hasp.position.set(0, H + 0.01, D * 0.5 + 0.02);
+    g.add(hasp);
+
+    return g;
   }
 
   private buildReconMapAndCorkboard(roomD: number): void {
