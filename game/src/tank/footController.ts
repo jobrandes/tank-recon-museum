@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import {
   OpenWorld,
-  PLAY_RADIUS,
+  WORLD_HALF,
+  VILLAGE_CROSSROADS,
   getTerrainHeight,
   getSurfaceKind,
 } from "../world/openWorld";
@@ -234,12 +235,9 @@ export class FootController {
       }
       this.pos.y = this.hq.origin.y;
     } else {
-      const rOrigin = Math.hypot(this.pos.x, this.pos.z);
-      if (rOrigin > PLAY_RADIUS - 2) {
-        const pull = (PLAY_RADIUS - 2) / rOrigin;
-        this.pos.x *= pull;
-        this.pos.z *= pull;
-      }
+      const edgeLimit = WORLD_HALF - 14;
+      this.pos.x = THREE.MathUtils.clamp(this.pos.x, -edgeLimit, edgeLimit);
+      this.pos.z = THREE.MathUtils.clamp(this.pos.z, -edgeLimit, edgeLimit);
 
       const scoutR = 0.45;
       // Collide against trees, boulders, buildings & NPCs
@@ -327,6 +325,7 @@ export class FootController {
   getZoneLabel(): string {
     if (this.insideHq) return "Field HQ Interior";
     if (Math.hypot(this.pos.x + 14, this.pos.z + 76) < 20) return "Normandy Farmyard";
+    if (Math.hypot(this.pos.x - VILLAGE_CROSSROADS.x, this.pos.z - VILLAGE_CROSSROADS.z) < 34) return "Village Crossroads";
     if (Math.hypot(this.pos.x - 16, this.pos.z + 100) < 18) return "OP-4 Bunker";
     if (Math.hypot(this.pos.x - 48, this.pos.z + 32) < 18) return "Old Supply Depot";
     if (Math.hypot(this.pos.x + 88, this.pos.z + 74) < 22) return "Ridge Overlook";

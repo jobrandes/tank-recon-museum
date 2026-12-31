@@ -84,6 +84,17 @@ export class WW2PeopleManager {
     this.npcGroup.name = "SketchfabWW2Soldiers";
   }
 
+  private pinsVisible = true;
+
+  /** Hide floating NPC diamonds on the cinematic Title Screen. */
+  setPinsVisible(visible: boolean): void {
+    this.pinsVisible = visible;
+    for (const npc of this.npcs) {
+      const pin = npc.root.getObjectByName("NpcIndicator");
+      if (pin) pin.visible = visible;
+    }
+  }
+
   async load(): Promise<void> {
     const loader = new GLTFLoader();
     const cache = new Map<string, THREE.Group>();
@@ -119,14 +130,15 @@ export class WW2PeopleManager {
       root.rotation.y = baseYaw;
       root.add(inner);
 
-      // Subtle overhead brass diamond so players can spot and tap the soldier in 3D
+      // Subtle overhead brass diamond so players can spot and tap the soldier in 3D when playing
       const pin = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.11, 0),
-        new THREE.MeshBasicMaterial({ color: 0xf1c764, transparent: true, opacity: 0.85 })
+        new THREE.OctahedronGeometry(0.075, 0),
+        new THREE.MeshBasicMaterial({ color: 0xf1c764, transparent: true, opacity: 0.45 })
       );
-      pin.position.y = 2.08;
+      pin.position.y = 2.04;
       pin.name = "NpcIndicator";
       pin.userData.npcId = spec.id;
+      pin.visible = this.pinsVisible;
       root.add(pin);
 
       this.npcGroup.add(root);

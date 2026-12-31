@@ -4,7 +4,7 @@ import { SceneManager, type LightingPreset, type GraphicsQuality } from "./engin
 import { TankController } from "./tank/tankController";
 import { FootController, type FootPromptAction } from "./tank/footController";
 import { VehicleManager, type ManagedVehicle } from "./vehicles/vehicleManager";
-import { OpenWorld, getTerrainHeight } from "./world/openWorld";
+import { OpenWorld, VILLAGE_CROSSROADS, getTerrainHeight } from "./world/openWorld";
 import { LivingWorld } from "./world/livingWorld";
 import { WW2PeopleManager } from "./world/ww2People";
 import { FieldHqInterior } from "./world/fieldHqInterior";
@@ -739,6 +739,8 @@ async function bootstrap(): Promise<void> {
 
     manager.museumGroup.visible = false;
     openWorld.group.visible = true;
+    openWorld.setMarkersVisible(false);
+    people.setPinsVisible(false);
     dust.group.visible = true;
     trackMarks.group.visible = true;
     fieldHq.group.visible = false;
@@ -780,6 +782,8 @@ async function bootstrap(): Promise<void> {
     transitionActive = true;
 
     mode = "play";
+    openWorld.setMarkersVisible(true);
+    people.setPinsVisible(true);
     titleScreen.classList.add("hidden");
     hudCorner.classList.remove("hidden");
     compassBar.classList.remove("hidden");
@@ -957,6 +961,8 @@ async function bootstrap(): Promise<void> {
 
     manager.museumGroup.visible = false;
     openWorld.group.visible = true;
+    openWorld.setMarkersVisible(true);
+    people.setPinsVisible(true);
     dust.group.visible = true;
     trackMarks.group.visible = true;
     hudCorner.classList.remove("hidden");
@@ -1388,6 +1394,11 @@ async function bootstrap(): Promise<void> {
         { label: "S", angle: 0, cls: "" },
         { label: "W", angle: -Math.PI * 0.5, cls: "" },
         { label: "HQ", angle: Math.atan2(-14 - activePos.x, -76 - activePos.z), cls: "hq" },
+        {
+          label: "⌂ VILLAGE",
+          angle: Math.atan2(VILLAGE_CROSSROADS.x - activePos.x, VILLAGE_CROSSROADS.z - activePos.z),
+          cls: "village",
+        },
       ];
       if (!activeVehicle && !foot.insideHq) {
         for (const v of fleet.all) {
@@ -1570,8 +1581,12 @@ async function bootstrap(): Promise<void> {
           if (d < m.radius) {
             openWorld.markDiscovered(m.id);
             sound.success();
-            syncProgressUI();
-            openInfoToast("LANDMARK DISCOVERED", m.title);
+            if (m.id === "village-crossroads") {
+              unlockEntries(["village-crossroads"]);
+            } else {
+              syncProgressUI();
+            }
+            openInfoToast(m.id === "village-crossroads" ? "SECTOR DISCOVERED" : "LANDMARK DISCOVERED", m.title);
           }
         }
       }

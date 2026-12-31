@@ -7,7 +7,7 @@ import {
   attachWindSwayShader,
   type WindUniformRef,
 } from "./foliageFactory";
-import { buildObservationBunker, buildStoneFarmhouse } from "./landmarks";
+import { buildObservationBunker, buildStoneFarmhouse, buildVillageCrossroads } from "./landmarks";
 import { loadScannedScenery, type InstancePlacement } from "./scannedScenery";
 
 export interface CircleCollider {
@@ -33,9 +33,11 @@ export interface DiscoveryMarker {
   diamondMesh: THREE.Mesh;
 }
 
-export const WORLD_SIZE = 400;
+export const WORLD_SIZE = 700;
 export const WORLD_HALF = WORLD_SIZE / 2;
-export const PLAY_RADIUS = 162;
+export const PLAY_RADIUS = 334;
+export const MINIMAP_EXTENT = WORLD_HALF * 0.94;
+export const VILLAGE_CROSSROADS = { x: -148, z: 24 };
 
 /** Deterministic seeded RNG so countryside layout is identical on every visit. */
 function makeRng(seedStart: number): () => number {
@@ -46,7 +48,24 @@ function makeRng(seedStart: number): () => number {
   };
 }
 
-/** Distance from (x,z) to the curved dirt road loop centerline. */
+/** Distance from (x, z) to a single line segment (ax, az) -> (bx, bz). */
+function distToSegment(
+  px: number,
+  pz: number,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number
+): number {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const lenSq = vx * vx + vz * vz;
+  if (lenSq < 0.0001) return Math.hypot(px - ax, pz - az);
+  const t = THREE.MathUtils.clamp(((px - ax) * vx + (pz - az) * vz) / lenSq, 0, 1);
+  return Math.hypot(px - (ax + t * vx), pz - (az + t * vz));
+}
+
+/** Distance from (x,z) to the curved inner dirt road loop centerline (used by convoy truck). */
 export function getRoadDistance(x: number, z: number): number {
   const angle = Math.atan2(z, x);
   // Scenic looping oval radius (meters) with organic bends
@@ -55,14 +74,69 @@ export function getRoadDistance(x: number, z: number): number {
   return Math.abs(r - targetR);
 }
 
-/** Returns 0..1 mask where 1 = center of packed dirt road loop. */
+/** Distance from (x, z) to the outer panoramic Normandy loop road. */
+export function getOuterRoadDistance(x: number, z: number): number {
+  const angle = Math.atan2(z, x);
+  const targetR = 205 + 22 * Math.sin(angle * 2 - 0.4) + 14 * Math.cos(angle * 3 + 0.6);
+  const r = Math.hypot(x, z);
+  return Math.abs(r - targetR);
+}
+
+/** Minimum distance from (x, z) to any road centerline in the connected network. */
+export function getAnyRoadDistance(x: number, z: number): number {
+  let d = Math.min(getRoadDistance(x, z), getOuterRoadDistance(x, z));
+
+  // Connector roads linking Farmhouse HQ, OP-4, Depot, Bridge, Clearing, Village Crossroads & Outer Loop
+  const vx = VILLAGE_CROSSROADS.x;
+  const vz = VILLAGE_CROSSROADS.z;
+
+  // 1. Origin -> South Inner Loop
+  d = Math.min(d, distToSegment(x, z, 0, 0, -8, 94));
+  // 2. South Inner Loop -> Outer South Loop
+  d = Math.min(d, distToSegment(x, z, -8, 94, -8, 224));
+  // 3. Origin -> Farmhouse HQ / OP-4 -> Outer North Loop
+  d = Math.min(d, distToSegment(x, z, 0, 0, -2, -72));
+  d = Math.min(d, distToSegment(x, z, -2, -72, 16, -98));
+  d = Math.min(d, distToSegment(x, z, 16, -98, 2, -220));
+  // 4. Farmhouse / NW Loop -> Village Crossroads -> Outer West Loop
+  d = Math.min(d, distToSegment(x, z, -14, -62, -74, -22));
+  d = Math.min(d, distToSegment(x, z, -74, -22, vx, vz));
+  d = Math.min(d, distToSegment(x, z, vx, vz, -225, 24));
+  // 5. Village Crossroads North-South Avenue -> Ridge Overlook & Outer Loop
+  d = Math.min(d, distToSegment(x, z, vx, vz, -138, -68));
+  d = Math.min(d, distToSegment(x, z, -138, -68, -88, -74));
+  d = Math.min(d, distToSegment(x, z, -138, -68, -132, -168));
+  d = Math.min(d, distToSegment(x, z, vx, vz, -146, 178));
+  // 6. Village Crossroads -> East across central valley -> Supply Depot / Timber Bridge
+  d = Math.min(d, distToSegment(x, z, vx, vz, -56, 22));
+  d = Math.min(d, distToSegment(x, z, -56, 22, 0, 12));
+  d = Math.min(d, distToSegment(x, z, 0, 12, 48, -32));
+  d = Math.min(d, distToSegment(x, z, 48, -32, 78, 21));
+  // 7. East Timber Bridge straight out into East Normandy & Outer East Loop
+  d = Math.min(d, distToSegment(x, z, 102, 21, 225, 21));
+  // 8. East Bridge SE spur to Outer SE Loop
+  d = Math.min(d, distToSegment(x, z, 130, 21, 165, 132));
+  // 9. Supply Depot NE spur to Outer NE Loop
+  d = Math.min(d, distToSegment(x, z, 48, -32, 152, -136));
+
+  return d;
+}
+
+/** Returns 0..1 mask where 1 = center of any packed dirt road in the network. */
 export function getRoadFactor(x: number, z: number): number {
-  const d = getRoadDistance(x, z);
-  const spurd = Math.abs(x) < 6 && z > 10 && z < 84 ? Math.abs(x) : 99;
-  const dist = Math.min(d, spurd);
-  if (dist <= 3.6) return 1.0;
-  if (dist >= 7.8) return 0.0;
-  const t = (dist - 3.6) / (7.8 - 3.6);
+  const dist = getAnyRoadDistance(x, z);
+  if (dist <= 4.0) return 1.0;
+  if (dist >= 8.6) return 0.0;
+  const t = (dist - 4.0) / (8.6 - 4.0);
+  return 1 - t * t * (3 - 2 * t);
+}
+
+/** Returns 0..1 mask for the Village Crossroads leveled cobblestone plaza. */
+export function getVillagePlazaFactor(x: number, z: number): number {
+  const d = Math.hypot(x - VILLAGE_CROSSROADS.x, z - VILLAGE_CROSSROADS.z);
+  if (d <= 29) return 1.0;
+  if (d >= 49) return 0.0;
+  const t = (d - 29) / 20;
   return 1 - t * t * (3 - 2 * t);
 }
 
@@ -94,11 +168,12 @@ export function getTerrainHeight(x: number, z: number): number {
   // Flat starting clearing near (0, 0) blended out smoothly
   const startBlend = THREE.MathUtils.smoothstep(r, 14, 34);
 
-  // Gentle European countryside rolling waves
+  // Gentle European countryside rolling waves across the expanded 700x700 m map
   let h =
     Math.sin(x * 0.022 + 0.4) * Math.cos(z * 0.024 - 0.2) * 3.1 +
     Math.sin(x * 0.055 - z * 0.04) * 1.15 +
-    Math.cos(x * 0.011 + z * 0.015) * 2.2;
+    Math.cos(x * 0.011 + z * 0.015) * 2.8 +
+    Math.sin(x * 0.008 - z * 0.009) * 3.4;
 
   // Climbable Ridge Overlook in the NW sector
   const ridgeDist = Math.hypot((x + 86) * 0.78, z + 72);
@@ -109,10 +184,23 @@ export function getTerrainHeight(x: number, z: number): number {
   const hillDist = Math.hypot(x - 62, z + 88);
   h += Math.exp(-(hillDist * hillDist) / (42 * 42)) * 7.2;
 
-  // Outer perimeter framing hills so horizon looks vast and natural
-  if (r > 142) {
-    const rim = THREE.MathUtils.smoothstep(r, 142, 200);
-    h += rim * (11.5 + Math.sin(Math.atan2(z, x) * 6) * 3.8);
+  // Expanded outer countryside rolling hills (all driveable!)
+  const seHill = Math.hypot(x - 195, z - 165);
+  h += Math.exp(-(seHill * seHill) / (75 * 75)) * 15.5;
+
+  const neHill = Math.hypot(x - 185, z + 175);
+  h += Math.exp(-(neHill * neHill) / (70 * 70)) * 13.5;
+
+  const swHill = Math.hypot(x + 215, z - 190);
+  h += Math.exp(-(swHill * swHill) / (68 * 68)) * 12.0;
+
+  const nwHill = Math.hypot(x + 225, z + 150);
+  h += Math.exp(-(nwHill * nwHill) / (78 * 78)) * 14.5;
+
+  // Outer horizon framing ridges near the very edge of the 700x700 m world (gentle climbable slopes)
+  if (r > 265) {
+    const rim = THREE.MathUtils.smoothstep(r, 265, 355);
+    h += rim * (14.0 + Math.sin(Math.atan2(z, x) * 5) * 4.5);
   }
 
   h *= startBlend;
@@ -131,12 +219,27 @@ export function getTerrainHeight(x: number, z: number): number {
     h = THREE.MathUtils.lerp(h, -0.45, mud * 0.75);
   }
 
+  // Subtle Normandy roadside dirt berms (low enough to drive right over!)
+  const roadDist = getAnyRoadDistance(x, z);
+  if (roadDist > 9.0 && roadDist < 15.5 && !isOnBridge(x, z) && sd > 14 && getVillagePlazaFactor(x, z) < 0.1) {
+    const bermWave = Math.sin((roadDist - 9.0) * (Math.PI / 6.5));
+    const bermMask = Math.max(0, Math.sin(x * 0.04 + z * 0.03));
+    if (bermWave > 0 && bermMask > 0.35) {
+      h += bermWave * bermMask * 0.85;
+    }
+  }
+
   // Smooth road leveling subtly so driving feels awesome
   const road = getRoadFactor(x, z);
   if (road > 0 && !isOnBridge(x, z)) {
-    // Soften high-frequency bumps slightly under road without flattening hills
     const smoothH = h * 0.88 + 0.12 * THREE.MathUtils.clamp(h, -0.2, 8);
-    h = THREE.MathUtils.lerp(h, smoothH, road * 0.5);
+    h = THREE.MathUtils.lerp(h, smoothH, road * 0.55);
+  }
+
+  // Level the Village Crossroads plaza cleanly so stone buildings & cobble apron sit dead flush
+  const plaza = getVillagePlazaFactor(x, z);
+  if (plaza > 0) {
+    h = THREE.MathUtils.lerp(h, 1.4, plaza);
   }
 
   // Timber bridge deck surface override (flat span over stream)
@@ -155,6 +258,7 @@ export function getTerrainHeight(x: number, z: number): number {
 /** Surface label for HUD/dust tinting. */
 export function getSurfaceKind(x: number, z: number): "bridge" | "mud" | "road" | "stream" | "meadow" {
   if (isOnBridge(x, z)) return "bridge";
+  if (getVillagePlazaFactor(x, z) > 0.55) return "road";
   if (getMudPitFactor(x, z) > 0.45) return "mud";
   if (Math.abs(x - getStreamCenterX(z)) < 5.5) return "stream";
   if (getRoadFactor(x, z) > 0.42) return "road";
@@ -189,7 +293,7 @@ export class OpenWorld {
   }
 
   private buildTerrain(): void {
-    const segs = 148;
+    const segs = 192;
     const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segs, segs);
     geo.rotateX(-Math.PI / 2);
 
@@ -235,15 +339,21 @@ export class OpenWorld {
         tmpColor.lerp(mudColor, mud * 0.88);
       }
 
-      // Packed dirt road loop with subtle parallel twin wheel/track ruts!
+      // Packed dirt road network with subtle parallel twin wheel/track ruts!
       const road = getRoadFactor(x, z);
       if (road > 0) {
-        const rd = getRoadDistance(x, z);
-        const rut = Math.exp(-Math.pow(rd - 1.55, 2) / 0.65);
+        const rd = getAnyRoadDistance(x, z);
+        const rut = Math.exp(-Math.pow(rd - 1.75, 2) / 0.72);
         tmpColor.lerp(roadColor, road * 0.9);
         if (rut > 0.2) {
-          tmpColor.lerp(new THREE.Color("#5c4b34"), rut * road * 0.55);
+          tmpColor.lerp(new THREE.Color("#5c4b34"), rut * road * 0.5);
         }
+      }
+
+      // Dirt apron blend around Village Crossroads plaza
+      const plaza = getVillagePlazaFactor(x, z);
+      if (plaza > 0) {
+        tmpColor.lerp(new THREE.Color("#7f745e"), plaza * 0.85);
       }
 
       // Slight gravel pad tint at origin spawn
@@ -266,7 +376,7 @@ export class OpenWorld {
       const t = texLoader.load(url);
       t.wrapS = THREE.RepeatWrapping;
       t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(48, 48);
+      t.repeat.set(84, 84);
       t.anisotropy = 4;
       if (isColor) t.colorSpace = THREE.SRGBColorSpace;
       return t;
@@ -412,7 +522,8 @@ export class OpenWorld {
       if (isOnBridge(x, z)) return false;
       if (Math.abs(x - getStreamCenterX(z)) < 11) return false;
       if (getMudPitFactor(x, z) > 0.15) return false;
-      // Keep discovery clearings readable (including farmhouse & bunker)
+      // Keep discovery clearings readable (including farmhouse, bunker & Village Crossroads)
+      if (getVillagePlazaFactor(x, z) > 0.12) return false;
       const clearings: Array<[number, number, number]> = [
         [48, -32, 13],
         [88, 21, 17],
@@ -421,6 +532,8 @@ export class OpenWorld {
         [16, -98, 16],
         [-14, -76, 19],
         [-8, 94, 13],
+        [-6.2, -56.5, 11],
+        [VILLAGE_CROSSROADS.x, VILLAGE_CROSSROADS.z, 36],
       ];
       for (const [cx, cz, cr] of clearings) {
         if (Math.hypot(x - cx, z - cz) < cr) return false;
@@ -438,20 +551,20 @@ export class OpenWorld {
       return t;
     };
 
-    // 1. Trees (110 placements for 60 FPS with 31k-tri scanned Poly Haven trees!)
-    const maxTrees = 110;
+    // 1. Trees (210 placements across expanded 700x700 m Normandy countryside!)
+    const maxTrees = 210;
     const treePositions: Array<{ x: number; y: number; z: number; s: number; rot: number }> = [];
     let guard = 0;
-    while (treePositions.length < maxTrees && guard < 2600) {
+    while (treePositions.length < maxTrees && guard < 6200) {
       guard++;
       const angle = rng() * Math.PI * 2;
-      const dist = 28 + Math.sqrt(rng()) * 155;
+      const dist = 28 + Math.sqrt(rng()) * 295;
       const x = Math.cos(angle) * dist;
       const z = Math.sin(angle) * dist;
       if (!isClearForTree(x, z)) continue;
-      if (treePositions.some((t) => Math.hypot(t.x - x, t.z - z) < 9.2)) continue;
+      if (treePositions.some((t) => Math.hypot(t.x - x, t.z - z) < 11.5)) continue;
       const y = getTerrainHeight(x, z);
-      const s = 0.82 + rng() * 0.68;
+      const s = 0.88 + rng() * 0.72;
       treePositions.push({ x, y, z, s, rot: rng() * Math.PI * 2 });
     }
 
@@ -525,23 +638,37 @@ export class OpenWorld {
       side: THREE.DoubleSide,
     });
     attachWindSwayShader(bushMat, this.windUniform, 0.08, 0.1, 1.2);
-    const bushCount = 210;
+    const bushCount = 340;
     const bushes = new THREE.InstancedMesh(bushGeo, bushMat, bushCount);
     bushes.castShadow = true;
     bushes.receiveShadow = true;
     let bi = 0;
     guard = 0;
-    while (bi < bushCount && guard < 2000) {
+    while (bi < bushCount && guard < 4200) {
       guard++;
       const angle = rng() * Math.PI * 2;
-      // Bias half the bushes along outer road edges to create authentic Normandy hedgerows!
-      const alongRoad = bi < 85;
-      const roadR = 78 + 14 * Math.sin(angle * 2 + 0.5) + 9 * Math.cos(angle * 3 - 0.8);
-      const dist = alongRoad ? roadR + (rng() > 0.5 ? 1 : -1) * (8.2 + rng() * 2.2) : 16 + rng() * 145;
-      const x = Math.cos(angle) * dist;
-      const z = Math.sin(angle) * dist;
-      if (getRoadFactor(x, z) > 0.1 || isOnBridge(x, z)) continue;
+      // Bias hedgerow bushes along both inner & outer road loops for authentic Normandy bocage!
+      let x = 0;
+      let z = 0;
+      if (bi < 95) {
+        const roadR = 78 + 14 * Math.sin(angle * 2 + 0.5) + 9 * Math.cos(angle * 3 - 0.8);
+        const dist = roadR + (rng() > 0.5 ? 1 : -1) * (9.2 + rng() * 2.5);
+        x = Math.cos(angle) * dist;
+        z = Math.sin(angle) * dist;
+      } else if (bi < 185) {
+        const outerR = 205 + 22 * Math.sin(angle * 2 - 0.4) + 14 * Math.cos(angle * 3 + 0.6);
+        const dist = outerR + (rng() > 0.5 ? 1 : -1) * (9.5 + rng() * 3.0);
+        x = Math.cos(angle) * dist;
+        z = Math.sin(angle) * dist;
+      } else {
+        const dist = 18 + Math.sqrt(rng()) * 290;
+        x = Math.cos(angle) * dist;
+        z = Math.sin(angle) * dist;
+      }
+      if (getRoadFactor(x, z) > 0.08 || isOnBridge(x, z)) continue;
+      if (getVillagePlazaFactor(x, z) > 0.25) continue;
       if (Math.abs(x - getStreamCenterX(z)) < 8.5) continue;
+      if (Math.hypot(x + 11.5, z + 61.5) < 6.5 || Math.hypot(x + 6.2, z + 56.5) < 8) continue;
       const s = 0.65 + rng() * 0.75;
       dummy.position.set(x, getTerrainHeight(x, z) - 0.12, z);
       dummy.rotation.set(0, rng() * Math.PI * 2, 0);
@@ -575,19 +702,20 @@ export class OpenWorld {
       roughness: 0.94,
       metalness: 0.04,
     });
-    const rockCount = 72;
+    const rockCount = 110;
     const rocks = new THREE.InstancedMesh(rockGeo, rockMat, rockCount);
     rocks.castShadow = true;
     rocks.receiveShadow = true;
     let ri = 0;
     guard = 0;
-    while (ri < rockCount && guard < 1000) {
+    while (ri < rockCount && guard < 2200) {
       guard++;
       const angle = rng() * Math.PI * 2;
-      const dist = 24 + rng() * 135;
+      const dist = 24 + Math.sqrt(rng()) * 285;
       const x = Math.cos(angle) * dist;
       const z = Math.sin(angle) * dist;
-      if (getRoadFactor(x, z) > 0.12 || isOnBridge(x, z) || Math.hypot(x, z) < 20) continue;
+      if (getRoadFactor(x, z) > 0.08 || isOnBridge(x, z) || Math.hypot(x, z) < 20) continue;
+      if (getVillagePlazaFactor(x, z) > 0.15) continue;
       if (Math.hypot(x + 14, z + 76) < 16 || Math.hypot(x - 16, z + 98) < 14) continue;
       const s = 0.65 + rng() * 1.45;
       dummy.position.set(x, getTerrainHeight(x, z) + s * 0.14, z);
@@ -611,42 +739,59 @@ export class OpenWorld {
     rocks.instanceMatrix.needsUpdate = true;
     this.fallbackSceneryGroup.add(rocks);
 
-    // 4. Instanced Meadow Grass Tufts with GPU Wind Sway
-    const bladeGeo = new THREE.PlaneGeometry(0.32, 0.78, 1, 2);
-    bladeGeo.translate(0, 0.39, 0);
+    // 4. Instanced Meadow Grass Tufts with GPU Wind Sway (kept clear of spawn, Jeep, Sherman, roads & plazas!)
+    const bladeGeo = new THREE.PlaneGeometry(0.28, 0.56, 1, 2);
+    bladeGeo.translate(0, 0.28, 0);
     const grassMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.92,
       side: THREE.DoubleSide,
     });
-    attachWindSwayShader(grassMat, this.windUniform, 0.16, 0.0, 0.78);
-    const grassCount = 1200;
+    attachWindSwayShader(grassMat, this.windUniform, 0.12, 0.0, 0.56);
+    const grassCount = 1700;
     const grass = new THREE.InstancedMesh(bladeGeo, grassMat, grassCount);
     let gi = 0;
     guard = 0;
-    while (gi < grassCount && guard < 3600) {
+    const grassExclusions: Array<[number, number, number]> = [
+      [-6.2, -56.5, 9.5],  // Player spawn / Title screen hero sightline
+      [-11.5, -61.5, 6.2], // Willys Jeep parking pad
+      [1.5, -50.5, 7.2],   // M4A3E8 Sherman parking pad
+      [41.5, -35.5, 7.2],  // Supply Truck parking pad
+      [-14, -76, 14.5],    // Farmhouse yard
+      [-12.8, -70.6, 7.5], // Farmhouse front doorway apron
+      [VILLAGE_CROSSROADS.x, VILLAGE_CROSSROADS.z, 26], // Cobblestone crossroads plaza
+    ];
+    while (gi < grassCount && guard < 6400) {
       guard++;
       const angle = rng() * Math.PI * 2;
-      const dist = 10 + Math.sqrt(rng()) * 130;
+      const dist = 12 + Math.sqrt(rng()) * 245;
       const x = Math.cos(angle) * dist;
       const z = Math.sin(angle) * dist;
-      if (getRoadFactor(x, z) > 0.55 || isOnBridge(x, z) || getMudPitFactor(x, z) > 0.4) continue;
-      if (Math.abs(x - getStreamCenterX(z)) < 6) continue;
+      if (getRoadFactor(x, z) > 0.22 || isOnBridge(x, z) || getMudPitFactor(x, z) > 0.35) continue;
+      if (Math.abs(x - getStreamCenterX(z)) < 6.5) continue;
       // Clear grass stalks directly in front of the OP-4 bunker observation slit for a crisp binocular view!
       if (x > 9 && x < 23 && z > -104 && z < -82) continue;
+      let blocked = false;
+      for (const [ex, ez, er] of grassExclusions) {
+        if (Math.hypot(x - ex, z - ez) < er) {
+          blocked = true;
+          break;
+        }
+      }
+      if (blocked) continue;
       dummy.position.set(x, getTerrainHeight(x, z) - 0.04, z);
-      dummy.rotation.set((rng() - 0.5) * 0.2, rng() * Math.PI, (rng() - 0.5) * 0.15);
-      const s = 0.65 + rng() * 0.95;
+      dummy.rotation.set((rng() - 0.5) * 0.16, rng() * Math.PI, (rng() - 0.5) * 0.12);
+      const s = 0.42 + rng() * 0.48;
       dummy.scale.set(s, s, s);
       dummy.updateMatrix();
       grass.setMatrixAt(gi, dummy.matrix);
-      color.setHSL(0.21 + (rng() - 0.5) * 0.04, 0.26 + rng() * 0.1, 0.3 + rng() * 0.13);
+      color.setHSL(0.21 + (rng() - 0.5) * 0.04, 0.26 + rng() * 0.1, 0.32 + rng() * 0.13);
       grass.setColorAt(gi, color);
       this.grassPlacements.push({
         x,
-        y: getTerrainHeight(x, z) - 0.03,
+        y: getTerrainHeight(x, z) - 0.04,
         z,
-        scale: s * 1.15,
+        scale: s * 0.72,
         rotY: dummy.rotation.y,
         tint: new THREE.Color().setHSL(0.22 + (rng() - 0.5) * 0.04, 0.14, 0.78 + rng() * 0.2),
       });
@@ -656,29 +801,6 @@ export class OpenWorld {
     grass.instanceMatrix.needsUpdate = true;
     if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
     this.fallbackSceneryGroup.add(grass);
-
-    // 5. Wooden Perimeter Fence Posts + Cross Rails
-    const postGeo = new THREE.BoxGeometry(0.24, 1.5, 0.24);
-    postGeo.translate(0, 0.75, 0);
-    const postMat = new THREE.MeshStandardMaterial({
-      map: loadTex("planks", "diff.jpg", true, 1, 2),
-      roughness: 0.93,
-    });
-    const postCount = 72;
-    const posts = new THREE.InstancedMesh(postGeo, postMat, postCount);
-    posts.castShadow = true;
-    for (let i = 0; i < postCount; i++) {
-      const a = (i / postCount) * Math.PI * 2;
-      const x = Math.cos(a) * PLAY_RADIUS;
-      const z = Math.sin(a) * PLAY_RADIUS;
-      dummy.position.set(x, getTerrainHeight(x, z) - 0.1, z);
-      dummy.rotation.set(0, -a, 0);
-      dummy.scale.setScalar(1);
-      dummy.updateMatrix();
-      posts.setMatrixAt(i, dummy.matrix);
-    }
-    posts.instanceMatrix.needsUpdate = true;
-    this.group.add(posts);
   }
 
   private buildDiscoveryDepots(): void {
@@ -732,6 +854,16 @@ export class OpenWorld {
 
     // 1944 Normandy Stone Farmhouse & Barn at (-14, -76)
     this.fallbackSceneryGroup.add(buildStoneFarmhouse(-14, -76, getTerrainHeight(-14, -76), this.colliders));
+
+    // Sprint 6: Village Crossroads landmark cluster (always visible — uses real Poly Haven PBR maps!)
+    this.group.add(
+      buildVillageCrossroads(
+        VILLAGE_CROSSROADS.x,
+        VILLAGE_CROSSROADS.z,
+        getTerrainHeight(VILLAGE_CROSSROADS.x, VILLAGE_CROSSROADS.z),
+        this.colliders
+      )
+    );
 
     // Ridge Overlook wooden sign post (-88, -74)
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2.8, 0.26), crateMat);
@@ -835,6 +967,18 @@ export class OpenWorld {
         x: -14,
         z: -62,
       },
+      {
+        id: "village-crossroads",
+        label: "Village Crossroads",
+        tag: "NEW SECTOR",
+        title: "Village Crossroads",
+        summary:
+          "A weathered Normandy junction with a stone corner café, timber barn, and field motor pool where convoys refueled and checked route signs.",
+        funFact:
+          "French crossroads towns often sat at the hub of five or six sunken hedgerow lanes—making them essential navigation landmarks for armored scouts!",
+        x: VILLAGE_CROSSROADS.x,
+        z: VILLAGE_CROSSROADS.z,
+      },
     ];
 
     for (const s of specs) {
@@ -842,42 +986,44 @@ export class OpenWorld {
       const y = getTerrainHeight(s.x, s.z);
       group.position.set(s.x, y, s.z);
 
-      const ringGeo = new THREE.RingGeometry(4.2, 4.95, 48);
+      const ringGeo = new THREE.RingGeometry(3.2, 3.65, 48);
       ringGeo.rotateX(-Math.PI / 2);
       const ringMat = new THREE.MeshBasicMaterial({
         color: 0xe6bf67,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.42,
         side: THREE.DoubleSide,
       });
       const ringMesh = new THREE.Mesh(ringGeo, ringMat);
-      ringMesh.position.y = 0.22;
+      ringMesh.position.y = 0.16;
       group.add(ringMesh);
 
-      const diamondGeo = new THREE.OctahedronGeometry(1.05, 0);
+      const diamondGeo = new THREE.OctahedronGeometry(0.46, 0);
       const diamondMat = new THREE.MeshStandardMaterial({
         color: 0xf1c764,
-        emissive: 0x8f6b18,
-        emissiveIntensity: 0.8,
-        roughness: 0.25,
-        metalness: 0.6,
+        emissive: 0x705312,
+        emissiveIntensity: 0.28,
+        roughness: 0.3,
+        metalness: 0.55,
+        transparent: true,
+        opacity: 0.62,
       });
       const diamondMesh = new THREE.Mesh(diamondGeo, diamondMat);
-      diamondMesh.position.y = 5.4;
+      diamondMesh.position.y = 4.1;
       group.add(diamondMesh);
 
-      // Vertical beacon pole
+      // Subtle thin brass beacon pole
       const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.08, 0.08, 4.6, 8),
-        new THREE.MeshBasicMaterial({ color: 0xe6bf67, transparent: true, opacity: 0.35 })
+        new THREE.CylinderGeometry(0.035, 0.035, 3.6, 6),
+        new THREE.MeshBasicMaterial({ color: 0xe6bf67, transparent: true, opacity: 0.18 })
       );
-      pole.position.y = 2.3;
+      pole.position.y = 1.8;
       group.add(pole);
 
       this.group.add(group);
       this.markers.push({
         ...s,
-        radius: 6.2,
+        radius: s.id === "village-crossroads" ? 19 : 6.8,
         discovered: false,
         beaconGroup: group,
         ringMesh,
@@ -904,15 +1050,22 @@ export class OpenWorld {
     });
   }
 
+  private markersEnabled = true;
+
+  /** Toggle world discovery beacons (hidden on Title Screen for clean cinematography). */
+  setMarkersVisible(visible: boolean): void {
+    this.markersEnabled = visible;
+    for (const m of this.markers) {
+      m.beaconGroup.visible = visible && !m.discovered;
+    }
+  }
+
   markDiscovered(id: string): void {
     const m = this.markers.find((x) => x.id === id);
     if (!m || m.discovered) return;
     m.discovered = true;
-    (m.ringMesh.material as THREE.MeshBasicMaterial).color.setHex(0x6ad48b);
-    (m.ringMesh.material as THREE.MeshBasicMaterial).opacity = 0.38;
-    const dm = m.diamondMesh.material as THREE.MeshStandardMaterial;
-    dm.color.setHex(0x6ad48b);
-    dm.emissive.setHex(0x1f6b3a);
+    // Hide the floating diamond & pole once discovered to keep the world clean and grounded
+    m.beaconGroup.visible = false;
   }
 
   update(_dt: number, time: number): void {
@@ -922,16 +1075,18 @@ export class OpenWorld {
     // Gentle stream shimmer
     this.waterMesh.position.y = Math.sin(time * 1.4) * 0.03;
 
-    // Animate discovery beacons
+    // Animate subtle undiscovered discovery beacons when playing
+    if (!this.markersEnabled) return;
     for (const m of this.markers) {
-      m.diamondMesh.rotation.y = time * 1.3;
-      m.diamondMesh.position.y = 5.4 + Math.sin(time * 2.2 + m.x) * 0.45;
-      const pulse = m.discovered ? 1.0 : 1.0 + Math.sin(time * 3.0 + m.z) * 0.08;
+      if (m.discovered) continue;
+      m.diamondMesh.rotation.y = time * 1.1;
+      m.diamondMesh.position.y = 4.1 + Math.sin(time * 1.9 + m.x) * 0.28;
+      const pulse = 1.0 + Math.sin(time * 2.4 + m.z) * 0.06;
       m.ringMesh.scale.setScalar(pulse);
     }
   }
 
-  /** Pre-bake terrain, stream, and dirt road onto a crisp 2D canvas for the minimap. */
+  /** Pre-bake expanded terrain, stream, village plaza, and road network onto a crisp 2D minimap canvas. */
   bakeMinimapCanvas(size: number): HTMLCanvasElement {
     const c = document.createElement("canvas");
     c.width = size;
@@ -941,29 +1096,26 @@ export class OpenWorld {
 
     for (let py = 0; py < size; py++) {
       for (let px = 0; px < size; px++) {
-        const wx = ((px / size) * 2 - 1) * WORLD_HALF * 0.88;
-        const wz = ((py / size) * 2 - 1) * WORLD_HALF * 0.88;
-        const r = Math.hypot(wx, wz);
+        const wx = ((px / size) * 2 - 1) * MINIMAP_EXTENT;
+        const wz = ((py / size) * 2 - 1) * MINIMAP_EXTENT;
 
-        let cr = 68, cg = 82, cb = 52; // meadow
+        let cr = 68, cg = 84, cb = 52; // meadow
         const h = getTerrainHeight(wx, wz);
-        cr += Math.round(h * 1.6);
-        cg += Math.round(h * 1.4);
-        cb += Math.round(h * 1.1);
+        cr += Math.round(h * 1.25);
+        cg += Math.round(h * 1.12);
+        cb += Math.round(h * 0.9);
 
         if (getMudPitFactor(wx, wz) > 0.35) {
           cr = 86; cg = 68; cb = 50;
         }
-        if (Math.abs(wx - getStreamCenterX(wz)) < 5.5) {
+        if (Math.abs(wx - getStreamCenterX(wz)) < 6.0) {
           cr = 62; cg = 114; cb = 128;
         }
-        if (getRoadFactor(wx, wz) > 0.38 || isOnBridge(wx, wz)) {
-          cr = 152; cg = 128; cb = 92;
+        if (getRoadFactor(wx, wz) > 0.32 || isOnBridge(wx, wz)) {
+          cr = 158; cg = 136; cb = 98;
         }
-        if (r > PLAY_RADIUS) {
-          cr = Math.round(cr * 0.55);
-          cg = Math.round(cg * 0.55);
-          cb = Math.round(cb * 0.55);
+        if (getVillagePlazaFactor(wx, wz) > 0.5) {
+          cr = 148; cg = 140; cb = 124;
         }
 
         const idx = (py * size + px) * 4;

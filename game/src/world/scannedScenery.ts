@@ -64,6 +64,7 @@ export async function loadScannedScenery(opts: {
       if (alphaCutoff !== undefined && (mat.map || mat.alphaMap || mat.transparent)) {
         mat.alphaTest = alphaCutoff;
         mat.transparent = false;
+        mat.depthWrite = true;
         mat.side = THREE.DoubleSide;
       }
       if (wind && mat instanceof THREE.MeshStandardMaterial) {
@@ -138,8 +139,8 @@ export async function loadScannedScenery(opts: {
       "/assets/models/scanned_grass.glb",
       opts.grass,
       false,
-      { amp: 0.13, hStart: 0.0, hSpan: 0.7 },
-      0.35
+      { amp: 0.1, hStart: 0.0, hSpan: 0.55 },
+      0.48
     ),
     // 5. Concrete WWII Bunker ("OP-4")
     placeStaticGlb("/assets/models/bunker.glb", opts.bunkerPos, opts.bunkerPos.rotY, 1.0),

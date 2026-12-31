@@ -205,4 +205,13 @@ export const FIELD_MANUAL_ENTRIES: FieldManualEntry[] = [
       "Tracked rainfall, mud depth, fuel deliveries, and bridge weight classifications so 33-tonne Shermans never crossed weak spans.",
     funFact: "Every bridge received a yellow circular sign listing the maximum safe vehicle weight class.",
   },
+  {
+    id: "village-crossroads",
+    category: "SECTOR",
+    title: "Village Crossroads",
+    specLine: "West Sector • Stone Café, Timber Barn & Motor Pool No. 2",
+    summary:
+      "A bustling Normandy junction linking the Farmhouse HQ, Ridge Overlook, and outer coastal lanes. Scouts refueled vehicles and checked French road signs here.",
+    funFact: "Crossroads junctions were marked on Allied maps with numbered road-net codes so convoys stayed oriented in heavy fog!",
+  },
 ];

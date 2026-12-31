@@ -1,4 +1,45 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+
+/** Drop a real Sketchfab Willys MB .glb at this path to auto-upgrade the placeholder Jeep. */
+export const WILLYS_JEEP_GLB_URL = "/assets/vehicles/willys_jeep.glb";
+
+/**
+ * Auto-upgrade hook for `assets/vehicles/willys_jeep.glb`.
+ * Keeps the temporary procedural placeholder Jeep intact unless a real binary `.glb`
+ * is present (ignoring Vite SPA HTML 404 fallbacks) and finishes loading cleanly.
+ */
+export async function tryUpgradeWillysJeep(
+  holder: THREE.Group,
+  loader = new GLTFLoader()
+): Promise<boolean> {
+  try {
+    const head = await fetch(WILLYS_JEEP_GLB_URL, { method: "HEAD" });
+    const contentType = (head.headers.get("content-type") ?? "").toLowerCase();
+    if (!head.ok || contentType.includes("text/html")) {
+      return false;
+    }
+
+    const gltf = await loader.loadAsync(WILLYS_JEEP_GLB_URL);
+    const raw = gltf.scene;
+    let meshCount = 0;
+    raw.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        meshCount++;
+        o.castShadow = true;
+        o.receiveShadow = true;
+      }
+    });
+    if (meshCount === 0) return false;
+
+    // Remove temporary placeholder box Jeep only once the real .glb is loaded
+    holder.clear();
+    holder.add(raw);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Procedural WWII Willys MB 1/4-ton Jeep (scaled to ~3.36m long x 1.58m wide).

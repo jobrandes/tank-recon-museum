@@ -3,13 +3,13 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   OpenWorld,
-  PLAY_RADIUS,
+  WORLD_HALF,
   getTerrainHeight,
   getSurfaceKind,
 } from "../world/openWorld";
 import { DustParticles } from "../world/dustParticles";
 import { TrackMarks } from "../world/trackMarks";
-import { buildWillysJeep } from "./willysJeep";
+import { buildWillysJeep, tryUpgradeWillysJeep } from "./willysJeep";
 
 export type VehicleId = "sherman" | "jeep" | "truck";
 export type VehicleCameraMode = "chase" | "hatch" | "orbit";
@@ -228,25 +228,10 @@ export class VehicleManager {
       console.warn("Supply truck GLB failed to load:", err);
     }
 
-    // If a custom willys_jeep.glb is ever placed in public/assets/vehicles/, upgrade automatically
-    try {
-      const head = await fetch("/assets/vehicles/willys_jeep.glb", { method: "HEAD" });
-      if (head.ok) {
-        const gltf = await loader.loadAsync("/assets/vehicles/willys_jeep.glb");
-        const raw = gltf.scene;
-        raw.traverse((o) => {
-          if (o instanceof THREE.Mesh) {
-            o.castShadow = true;
-            o.receiveShadow = true;
-          }
-        });
-        const jeep = this.vehicles.get("jeep")!;
-        jeep.group.clear();
-        jeep.group.add(raw);
-        this.syncTransform(jeep, 1.0);
-      }
-    } catch {
-      // Keep crisp procedural Willys MB Jeep
+    // Auto-upgrade hook in willysJeep.ts: keeps placeholder Jeep until real willys_jeep.glb is present
+    const jeep = this.vehicles.get("jeep")!;
+    if (await tryUpgradeWillysJeep(jeep.group, loader)) {
+      this.syncTransform(jeep, 1.0);
     }
   }
 
@@ -439,16 +424,28 @@ export class VehicleManager {
 
     const fx = Math.sin(v.heading);
     const fz = Math.cos(v.heading);
+
+    // Gentle steep-slope resistance/slowdown on cliffs (no hard stops!)
+    const hHere = getTerrainHeight(v.pos.x, v.pos.z);
+    const hAhead = getTerrainHeight(v.pos.x + fx * 2.5, v.pos.z + fz * 2.5);
+    const slopeAhead = (hAhead - hHere) / 2.5; // positive uphill
+    if (v.speed > 0 && slopeAhead > 0.24) {
+      const gradeDrag = Math.min(0.45, (slopeAhead - 0.24) * 1.15);
+      v.speed *= 1 - gradeDrag * dt * 2.2;
+    }
+
     v.pos.x += fx * v.speed * dt;
     v.pos.z += fz * v.speed * dt;
 
-    // Perimeter fence clamp
-    const distFromOrigin = Math.hypot(v.pos.x, v.pos.z);
-    if (distFromOrigin > PLAY_RADIUS - 3.5) {
-      const pull = (PLAY_RADIUS - 3.5) / distFromOrigin;
-      v.pos.x *= pull;
-      v.pos.z *= pull;
-      v.speed *= 0.6;
+    // Wide soft outer terrain edge guard (no inner circle invisible wall!)
+    const edgeLimit = WORLD_HALF - 16;
+    if (Math.abs(v.pos.x) > edgeLimit) {
+      v.pos.x = Math.sign(v.pos.x) * edgeLimit;
+      v.speed *= 0.72;
+    }
+    if (Math.abs(v.pos.z) > edgeLimit) {
+      v.pos.z = Math.sign(v.pos.z) * edgeLimit;
+      v.speed *= 0.72;
     }
 
     // Collide against world trees/boulders/buildings

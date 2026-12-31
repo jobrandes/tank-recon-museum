@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {
   OpenWorld,
-  PLAY_RADIUS,
+  WORLD_HALF,
   getTerrainHeight,
   getSurfaceKind,
 } from "../world/openWorld";
@@ -106,16 +106,28 @@ export class DriveController {
     // Move along forward vector (+Z when heading = 0)
     const fx = Math.sin(this.heading);
     const fz = Math.cos(this.heading);
+
+    // Gentle steep-slope resistance/slowdown on cliffs (no hard stops!)
+    const hHere = getTerrainHeight(this.pos.x, this.pos.z);
+    const hAhead = getTerrainHeight(this.pos.x + fx * 2.5, this.pos.z + fz * 2.5);
+    const slopeAhead = (hAhead - hHere) / 2.5;
+    if (this.speed > 0 && slopeAhead > 0.24) {
+      const gradeDrag = Math.min(0.45, (slopeAhead - 0.24) * 1.15);
+      this.speed *= 1 - gradeDrag * dt * 2.2;
+    }
+
     this.pos.x += fx * this.speed * dt;
     this.pos.z += fz * this.speed * dt;
 
-    // Soft perimeter boundary fence clamp
-    const distFromOrigin = Math.hypot(this.pos.x, this.pos.z);
-    if (distFromOrigin > PLAY_RADIUS - 3.5) {
-      const pull = (PLAY_RADIUS - 3.5) / distFromOrigin;
-      this.pos.x *= pull;
-      this.pos.z *= pull;
-      this.speed *= 0.65;
+    // Wide soft outer terrain edge guard (no tight circular wall)
+    const edgeLimit = WORLD_HALF - 16;
+    if (Math.abs(this.pos.x) > edgeLimit) {
+      this.pos.x = Math.sign(this.pos.x) * edgeLimit;
+      this.speed *= 0.72;
+    }
+    if (Math.abs(this.pos.z) > edgeLimit) {
+      this.pos.z = Math.sign(this.pos.z) * edgeLimit;
+      this.speed *= 0.72;
     }
 
     // Circle collision resolution (smooth bump/slide)

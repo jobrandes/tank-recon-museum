@@ -1389,6 +1389,11 @@ body.touch-ui kbd {
   font-size: 0.68rem;
 }
 
+.compass-item.village {
+  color: #f5cf7a;
+  font-size: 0.68rem;
+}
+
 .compass-caret {
   position: absolute;
   top: 0;

@@ -22,6 +22,17 @@ export class SceneManager {
   private sunOffset = new THREE.Vector3(10, 14, 9);
   private hemiLight: THREE.HemisphereLight;
   private fillLight: THREE.DirectionalLight;
+  private skyDome: THREE.Mesh;
+  private skyUniforms: {
+    uZenithColor: { value: THREE.Color };
+    uMidColor: { value: THREE.Color };
+    uHorizonColor: { value: THREE.Color };
+    uGroundColor: { value: THREE.Color };
+    uSunDir: { value: THREE.Vector3 };
+    uSunColor: { value: THREE.Color };
+    uSunGlow: { value: number };
+    uCloudOpacity: { value: number };
+  };
   private pmrem: THREE.PMREMGenerator;
   private hdriEnv: THREE.Texture | null = null;
   private defaultGoal: CameraGoal;
@@ -35,7 +46,7 @@ export class SceneManager {
 
     const w = canvas.clientWidth || window.innerWidth;
     const h = canvas.clientHeight || window.innerHeight;
-    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.15, 420);
+    this.camera = new THREE.PerspectiveCamera(42, w / h, 0.25, 1450);
     this.camera.position.set(7.8, 3.8, 8.2);
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -91,6 +102,106 @@ export class SceneManager {
     this.fillLight = new THREE.DirectionalLight(0x9fb8d4, 0.65);
     this.fillLight.position.set(-9, 6, -8);
     this.scene.add(this.fillLight);
+
+    // Rich procedural sky dome (deep blue-slate zenith -> warm golden sunset horizon)
+    this.skyUniforms = {
+      uZenithColor: { value: new THREE.Color("#1c3f6e") },
+      uMidColor: { value: new THREE.Color("#4f7ca8") },
+      uHorizonColor: { value: new THREE.Color("#f3cc90") },
+      uGroundColor: { value: new THREE.Color("#736853") },
+      uSunDir: { value: new THREE.Vector3(0.86, 0.26, 0.42).normalize() },
+      uSunColor: { value: new THREE.Color("#ffe2a8") },
+      uSunGlow: { value: 1.0 },
+      uCloudOpacity: { value: 0.34 },
+    };
+    const skyGeo = new THREE.SphereGeometry(980, 48, 24);
+    const skyMat = new THREE.ShaderMaterial({
+      uniforms: this.skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      vertexShader: /* glsl */ `
+        varying vec3 vWorldDir;
+        void main() {
+          vec4 worldPos = vec4(position, 1.0);
+          vWorldDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * worldPos;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uZenithColor;
+        uniform vec3 uMidColor;
+        uniform vec3 uHorizonColor;
+        uniform vec3 uGroundColor;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform float uSunGlow;
+        uniform float uCloudOpacity;
+        varying vec3 vWorldDir;
+
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = hash(i);
+          float b = hash(i + vec2(1.0, 0.0));
+          float c = hash(i + vec2(0.0, 1.0));
+          float d = hash(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.5;
+          for (int i = 0; i < 4; i++) {
+            v += a * noise(p);
+            p *= 2.05;
+            a *= 0.5;
+          }
+          return v;
+        }
+
+        void main() {
+          vec3 dir = normalize(vWorldDir);
+          float h = dir.y;
+
+          // Smooth multi-band atmospheric gradient (horizon -> mid-sky -> zenith)
+          vec3 col;
+          if (h >= 0.0) {
+            float tMid = pow(clamp(h, 0.0, 1.0), 0.42);
+            float tZen = pow(clamp(h, 0.0, 1.0), 0.85);
+            vec3 lower = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.48, tMid));
+            col = mix(lower, uZenithColor, smoothstep(0.18, 0.92, tZen));
+          } else {
+            col = mix(uHorizonColor * 0.92, uGroundColor, smoothstep(0.0, -0.35, h));
+          }
+
+          // Directional golden Mie scatter glow & crisp sun disc near horizon
+          float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
+          float wideGlow = pow(sunDot, 5.0) * 0.42 * uSunGlow;
+          float innerGlow = pow(sunDot, 48.0) * 0.55 * uSunGlow;
+          float sunDisc = smoothstep(0.9985, 0.9994, sunDot) * 1.6 * uSunGlow;
+          col += uSunColor * (wideGlow + innerGlow + sunDisc) * smoothstep(-0.08, 0.06, h);
+
+          // Soft wispy high-altitude clouds catching sunset gold
+          if (h > 0.03 && uCloudOpacity > 0.01) {
+            vec2 uv = dir.xz / (h + 0.16) * 1.45 + vec2(0.8, -0.4);
+            float c = fbm(uv);
+            float cloudMask = smoothstep(0.46, 0.78, c) * smoothstep(0.03, 0.22, h) * (1.0 - smoothstep(0.75, 1.0, h));
+            vec3 cloudCol = mix(vec3(0.92, 0.93, 0.96), uSunColor * 1.08, pow(sunDot, 2.0) * 0.65 + 0.25);
+            col = mix(col, cloudCol, cloudMask * uCloudOpacity);
+          }
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    this.skyDome = new THREE.Mesh(skyGeo, skyMat);
+    this.skyDome.frustumCulled = false;
+    this.skyDome.renderOrder = -10;
+    this.scene.add(this.skyDome);
 
     this.buildDioramaPad();
 
@@ -219,39 +330,59 @@ export class SceneManager {
 
   applyPreset(preset: LightingPreset): void {
     if (preset === "overcast") {
+      this.skyDome.visible = true;
+      this.skyUniforms.uZenithColor.value.set("#495d72");
+      this.skyUniforms.uMidColor.value.set("#7c92a6");
+      this.skyUniforms.uHorizonColor.value.set("#c7cfd4");
+      this.skyUniforms.uGroundColor.value.set("#6b736c");
+      this.skyUniforms.uSunColor.value.set("#eef2f6");
+      this.skyUniforms.uSunGlow.value = 0.28;
+      this.skyUniforms.uCloudOpacity.value = 0.55;
+      this.sunOffset.set(32, 46, 26);
+      this.skyUniforms.uSunDir.value.copy(this.sunOffset).normalize();
+
       this.scene.environment = this.hdriEnv;
       this.scene.environmentIntensity = 1.0;
-      this.scene.background = this.hdriEnv ?? new THREE.Color("#4d534a");
-      this.scene.backgroundBlurriness = 0.28;
-      this.scene.backgroundIntensity = 0.85;
-      this.scene.fog = new THREE.FogExp2("#7b8473", 0.0052);
+      this.scene.background = new THREE.Color("#b4c0c7");
+      this.scene.fog = new THREE.FogExp2("#b8c3c4", 0.0019);
       this.sunLight.color.set("#f6f2e8");
       this.sunLight.intensity = 2.0;
-      this.sunOffset.set(16, 22, 14);
       this.sunLight.position.copy(this.sunOffset);
-      this.hemiLight.color.set("#e2ebf2");
+      this.hemiLight.color.set("#dbe8f2");
       this.hemiLight.groundColor.set("#6b5c49");
-      this.hemiLight.intensity = 0.92;
+      this.hemiLight.intensity = 0.98;
       this.fillLight.color.set("#b9cbe0");
-      this.fillLight.intensity = 0.65;
+      this.fillLight.intensity = 0.72;
       this.renderer.toneMappingExposure = 1.02;
     } else if (preset === "golden") {
+      this.skyDome.visible = true;
+      this.skyUniforms.uZenithColor.value.set("#1d4172");
+      this.skyUniforms.uMidColor.value.set("#5280ac");
+      this.skyUniforms.uHorizonColor.value.set("#f3ce94");
+      this.skyUniforms.uGroundColor.value.set("#73664f");
+      this.skyUniforms.uSunColor.value.set("#ffe1a6");
+      this.skyUniforms.uSunGlow.value = 1.0;
+      this.skyUniforms.uCloudOpacity.value = 0.36;
+      this.sunOffset.set(62, 18.5, 32);
+      this.skyUniforms.uSunDir.value.copy(this.sunOffset).normalize();
+
       this.scene.environment = this.hdriEnv;
-      this.scene.environmentIntensity = 0.8;
-      this.scene.background = new THREE.Color("#6b543b");
-      this.scene.fog = new THREE.FogExp2("#8a6642", 0.0058);
-      this.sunLight.color.set("#ffbe73");
-      this.sunLight.intensity = 3.8;
-      this.sunOffset.set(26, 7.8, 12);
+      this.scene.environmentIntensity = 0.88;
+      this.scene.background = new THREE.Color("#a8b4be");
+      // Soft atmospheric golden-blue horizon haze across the expanded 700 m Normandy world
+      this.scene.fog = new THREE.FogExp2("#c8bba4", 0.00175);
+      this.sunLight.color.set("#ffd199");
+      this.sunLight.intensity = 3.2;
       this.sunLight.position.copy(this.sunOffset);
-      this.hemiLight.color.set("#ffd19c");
-      this.hemiLight.groundColor.set("#3a2f22");
-      this.hemiLight.intensity = 0.72;
-      this.fillLight.color.set("#779bc4");
-      this.fillLight.intensity = 0.9;
-      this.renderer.toneMappingExposure = 1.1;
+      this.hemiLight.color.set("#9ec0e6");
+      this.hemiLight.groundColor.set("#6c5d42");
+      this.hemiLight.intensity = 0.95;
+      this.fillLight.color.set("#7aa3d1");
+      this.fillLight.intensity = 0.88;
+      this.renderer.toneMappingExposure = 1.06;
     } else {
       // Museum Hangar
+      this.skyDome.visible = false;
       this.scene.environment = this.hdriEnv;
       this.scene.environmentIntensity = 0.48;
       this.scene.background = new THREE.Color("#171918");
@@ -306,6 +437,7 @@ export class SceneManager {
   }
 
   renderOnly(): void {
+    this.skyDome.position.copy(this.camera.position);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -322,6 +454,7 @@ export class SceneManager {
       }
     }
     this.controls.update();
+    this.skyDome.position.copy(this.camera.position);
     this.renderer.render(this.scene, this.camera);
   }
 

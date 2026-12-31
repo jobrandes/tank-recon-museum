@@ -1,4 +1,4 @@
-import { OpenWorld, WORLD_HALF } from "../world/openWorld";
+import { OpenWorld, MINIMAP_EXTENT } from "../world/openWorld";
 import type { ManagedVehicle, VehicleId } from "../vehicles/vehicleManager";
 
 /**
@@ -16,9 +16,8 @@ export class Minimap {
   }
 
   private worldToMap(wx: number, wz: number): [number, number] {
-    const scale = WORLD_HALF * 0.88;
-    const x = ((wx / scale) * 0.5 + 0.5) * this.size;
-    const y = ((wz / scale) * 0.5 + 0.5) * this.size;
+    const x = ((wx / MINIMAP_EXTENT) * 0.5 + 0.5) * this.size;
+    const y = ((wz / MINIMAP_EXTENT) * 0.5 + 0.5) * this.size;
     return [x, y];
   }
 
@@ -49,11 +48,29 @@ export class Minimap {
       ctx.stroke();
     }
 
-    // Discovery markers
+    // Discovery markers (distinct square house icon for Village Crossroads!)
     for (const m of this.world.markers) {
       const [mx, my] = this.worldToMap(m.x, m.z);
+      if (m.id === "village-crossroads") {
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.fillStyle = m.discovered ? "#6ad48b" : "#f5c45e";
+        ctx.strokeStyle = "#141814";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -5.8);
+        ctx.lineTo(5.6, -1.2);
+        ctx.lineTo(5.6, 4.8);
+        ctx.lineTo(-5.6, 4.8);
+        ctx.lineTo(-5.6, -1.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
       ctx.beginPath();
-      ctx.arc(mx, my, m.discovered ? 3.8 : 4.8, 0, Math.PI * 2);
+      ctx.arc(mx, my, m.discovered ? 3.4 : 4.4, 0, Math.PI * 2);
       ctx.fillStyle = m.discovered ? "#6ad48b" : "#f1c764";
       ctx.fill();
       ctx.lineWidth = 1.4;
