@@ -672,14 +672,11 @@ export class FootController {
           this.animActions.idle?.setEffectiveTimeScale(1.0);
         }
       }
-      // Keep feet firmly planted at groundY (y = 0); crouch using grounded scale around soles + subtle forward torso lean
+      // Keep feet firmly planted at y = 0 with uniform scale (no vertical squash/stretch).
+      // Rely on subtle forward torso/spine lean and lowered camera height until a real Mixamo Crouch clip is added.
       this.avatarModel.position.set(0, 0, 0);
-      this.avatarModel.rotation.set(this.crouchBlend * 0.14, 0, 0);
-      this.avatarModel.scale.set(
-        1 + this.crouchBlend * 0.04,
-        1 - this.crouchBlend * 0.24,
-        1 + this.crouchBlend * 0.04
-      );
+      this.avatarModel.rotation.set(this.crouchBlend * 0.12, 0, 0);
+      this.avatarModel.scale.set(1, 1, 1);
       if (this.avatarSpineBone) {
         this.avatarSpineBone.rotation.x += this.crouchBlend * 0.22;
       }

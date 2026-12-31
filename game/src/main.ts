@@ -327,6 +327,13 @@ async function bootstrap(): Promise<void> {
   // Binoculars, Aerial Map, Radio & Toasts
   const binoOverlay = document.getElementById("bino-overlay")!;
   const binoTargetsLayer = document.getElementById("bino-targets-layer")!;
+  const binoReticleReadout = document.getElementById("bino-reticle-readout")!;
+  const binoReadoutName = document.getElementById("bino-readout-name")!;
+  const binoReadoutDist = document.getElementById("bino-readout-dist")!;
+  const binoReadoutState = document.getElementById("bino-readout-state")!;
+  const binoTagPulse = document.getElementById("bino-tag-pulse")!;
+  const binoTagPulseBadge = document.getElementById("bino-tag-pulse-badge")!;
+  const binoTagPulseName = document.getElementById("bino-tag-pulse-name")!;
   const binoSpottedCount = document.getElementById("bino-spotted-count")!;
   const binoSnapBtn = document.getElementById("bino-snap-btn")!;
   const binoExitBtn = document.getElementById("bino-exit-btn")!;
@@ -886,6 +893,20 @@ async function bootstrap(): Promise<void> {
       mapPhotoPins.appendChild(pin);
     }
   };
+  let binoPulseTimer: number | null = null;
+  const showBinoTagPulse = (badge: string, name: string) => {
+    binoTagPulseBadge.textContent = badge;
+    binoTagPulseName.textContent = name;
+    binoTagPulse.classList.remove("hidden", "animate");
+    void binoTagPulse.offsetWidth;
+    binoTagPulse.classList.add("animate");
+    if (binoPulseTimer !== null) window.clearTimeout(binoPulseTimer);
+    binoPulseTimer = window.setTimeout(() => {
+      binoTagPulse.classList.add("hidden");
+      binoTagPulse.classList.remove("animate");
+      binoPulseTimer = null;
+    }, 1850);
+  };
   const binoPinMap = new Map<string, HTMLButtonElement>();
   const registerBinoTag = (bt: (typeof binoTargets)[number]) => {
     if (!binoSpotted.has(bt.id)) {
@@ -898,6 +919,10 @@ async function bootstrap(): Promise<void> {
       binoSpottedCount.textContent = binoFieldMode
         ? `${stealthCount}/${stealth.targets.length} Intel`
         : `${opCount}/4`;
+      showBinoTagPulse(
+        bt.isStealth ? `INTEL ${stealthCount}/${stealth.targets.length}` : `TAGGED ${opCount}/4`,
+        bt.label
+      );
       syncPhotoPinsOnMap();
       checkBinoStoryObjective();
       return true;
@@ -973,6 +998,9 @@ async function bootstrap(): Promise<void> {
     binoActive = false;
     foot.setAvatarVisible(!fleet.activeId);
     binoOverlay.classList.add("hidden");
+    binoReticleReadout.classList.add("hidden");
+    binoTagPulse.classList.add("hidden");
+    binoTagPulse.classList.remove("animate");
     manager.camera.fov = 42;
     manager.camera.updateProjectionMatrix();
     sound.click();
@@ -1732,6 +1760,9 @@ async function bootstrap(): Promise<void> {
   const keys = new Set<string>();
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
+    if (k === " " && mode === "play" && fleet.activeId && !isAnyModalOpen()) {
+      e.preventDefault();
+    }
     keys.add(k);
 
     if (k === "b" && mode === "play" && binoActive) {
@@ -2058,6 +2089,9 @@ async function bootstrap(): Promise<void> {
           originZ + Math.cos(binoYaw) * cosP * 60
         );
         const rect = canvas.getBoundingClientRect();
+        let reticleTarget: (typeof binoTargets)[number] | null = null;
+        let reticleDistM = 0;
+        let bestReticleNdc = 0.48;
         for (const bt of binoTargets) {
           const el = binoPinMap.get(bt.id)!;
           if (bt.isStealth !== binoFieldMode) {
@@ -2072,10 +2106,27 @@ async function bootstrap(): Promise<void> {
           if (vis) {
             el.style.left = `${(worldPt.x * 0.5 + 0.5) * rect.width}px`;
             el.style.top = `${(-worldPt.y * 0.5 + 0.5) * rect.height}px`;
-            el.textContent = binoSpotted.has(bt.id)
+            const isTagged = binoSpotted.has(bt.id);
+            el.textContent = isTagged
               ? `✓ ${bt.label} (${distM}m)`
               : `${bt.label} • ${distM}m`;
+            const ndcDist = Math.hypot(worldPt.x, worldPt.y);
+            if (ndcDist < bestReticleNdc) {
+              bestReticleNdc = ndcDist;
+              reticleTarget = bt;
+              reticleDistM = distM;
+            }
           }
+        }
+        if (reticleTarget) {
+          const isTagged = binoSpotted.has(reticleTarget.id);
+          binoReadoutName.textContent = reticleTarget.label;
+          binoReadoutDist.textContent = `${reticleDistM} m`;
+          binoReadoutState.textContent = isTagged ? "✓ TAGGED" : "SNAP TO TAG";
+          binoReticleReadout.classList.toggle("tagged", isTagged);
+          binoReticleReadout.classList.remove("hidden");
+        } else {
+          binoReticleReadout.classList.add("hidden");
         }
         // Keep patrols animating even while glassing from cover!
         const binoStealth = stealth.update(

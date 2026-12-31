@@ -25,6 +25,8 @@ export interface VehicleProfile {
   maxForward: number;   // m/s
   maxReverse: number;   // m/s
   accel: number;        // m/s^2
+  brakeDecel: number;   // m/s^2 (active reverse/down braking while moving forward)
+  handbrakeDecel: number; // m/s^2 (Space crisp brake/handbrake)
   coastDrag: number;    // m/s^2
   turnRate: number;     // rad/s
   pivotInPlace: boolean;
@@ -55,7 +57,9 @@ export const VEHICLE_PROFILES: Record<VehicleId, VehicleProfile> = {
     maxForward: 11.6, // ~42 km/h
     maxReverse: 4.9,
     accel: 6.2,
-    coastDrag: 2.3,
+    brakeDecel: 16.0,
+    handbrakeDecel: 21.0,
+    coastDrag: 3.1,
     turnRate: 1.18,
     pivotInPlace: true,
     pivotTurnRate: 0.86,
@@ -83,7 +87,9 @@ export const VEHICLE_PROFILES: Record<VehicleId, VehicleProfile> = {
     maxForward: 20.5, // ~74 km/h — fast & nimble!
     maxReverse: 8.6,
     accel: 12.8,
-    coastDrag: 3.6,
+    brakeDecel: 22.0,
+    handbrakeDecel: 28.0,
+    coastDrag: 4.4,
     turnRate: 2.25,
     pivotInPlace: false,
     pivotTurnRate: 0,
@@ -108,11 +114,13 @@ export const VEHICLE_PROFILES: Record<VehicleId, VehicleProfile> = {
     enterLabel: "Drive GMC CCKW 6×6",
     shortLabel: "CCKW",
     colorHex: "#d49b62",
-    maxForward: 14.2, // ~51 km/h — heavy & wide-turning!
-    maxReverse: 5.2,
-    accel: 4.8,
-    coastDrag: 2.0,
-    turnRate: 0.88,
+    maxForward: 15.0, // ~54 km/h — heavy 6×6, torquey yet genuinely drivable!
+    maxReverse: 5.8,
+    accel: 7.4,
+    brakeDecel: 18.5,
+    handbrakeDecel: 24.0,
+    coastDrag: 3.2,
+    turnRate: 1.02,
     pivotInPlace: false,
     pivotTurnRate: 0,
     halfLen: 3.1,
@@ -389,35 +397,53 @@ export class VehicleManager {
     v.surface = getSurfaceKind(v.pos.x, v.pos.z);
 
     // Distinct mud/stream resistance per vehicle type:
-    // Sherman HVSS wide tracks handle mud much better than wheeled Jeep/Truck!
-    const mudMult = p.id === "sherman" ? 0.56 : p.id === "jeep" ? 0.44 : 0.42;
+    // Sherman HVSS wide tracks & GMC 6×6 AWD handle mud much better than light Jeep!
+    const mudMult = p.id === "sherman" ? 0.58 : p.id === "truck" ? 0.56 : 0.48;
     const surfaceMaxMult =
       v.surface === "mud"
         ? mudMult
         : v.surface === "stream"
         ? p.id === "sherman"
           ? 0.68
+          : p.id === "truck"
+          ? 0.6
           : 0.52
         : v.surface === "road"
         ? 1.06
-        : 0.94;
+        : 0.96;
     const drag =
       v.surface === "mud"
-        ? p.coastDrag * 1.9
+        ? p.coastDrag * 1.65
         : v.surface === "stream"
-        ? p.coastDrag * 1.45 + Math.abs(v.speed) * 0.18
+        ? p.coastDrag * 1.35 + Math.abs(v.speed) * 0.16
         : p.coastDrag;
 
+    // Heavy 6×6 torque curve: strong low-end pull off the line & on hills, tapering gently near top speed
+    const maxFwdTarget = p.maxForward * surfaceMaxMult;
+    const maxRevTarget = p.maxReverse * surfaceMaxMult;
+    const speedRatio = Math.min(1, Math.abs(v.speed) / Math.max(0.1, maxFwdTarget));
+    const torqueMult = p.id === "truck" ? 1.34 - 0.4 * speedRatio : 1.08 - 0.14 * speedRatio;
+
     if (handbrake) {
-      const brakeForce = p.accel * 1.65;
-      if (Math.abs(v.speed) < brakeForce * dt) v.speed = 0;
+      const brakeForce = p.handbrakeDecel;
+      if (Math.abs(v.speed) <= brakeForce * dt) v.speed = 0;
       else v.speed -= Math.sign(v.speed) * brakeForce * dt;
     } else if (fwdInput > 0) {
-      v.speed = Math.min(p.maxForward * surfaceMaxMult, v.speed + p.accel * dt);
+      if (v.speed < -0.15) {
+        // Active braking when pressing forward while reversing
+        v.speed = Math.min(0, v.speed + p.brakeDecel * dt);
+      } else {
+        v.speed = Math.min(maxFwdTarget, v.speed + p.accel * torqueMult * fwdInput * dt);
+      }
     } else if (fwdInput < 0) {
-      v.speed = Math.max(-p.maxReverse * surfaceMaxMult, v.speed - p.accel * 0.85 * dt);
+      if (v.speed > 0.15) {
+        // Responsive active braking when pressing reverse/down while moving forward
+        v.speed = Math.max(0, v.speed - p.brakeDecel * dt);
+      } else {
+        v.speed = Math.max(-maxRevTarget, v.speed - p.accel * 0.9 * Math.abs(fwdInput) * dt);
+      }
     } else {
-      if (Math.abs(v.speed) < drag * dt) v.speed = 0;
+      if (Math.abs(v.speed) <= drag * dt) v.speed = 0;
       else v.speed -= Math.sign(v.speed) * drag * dt;
     }
 
@@ -439,13 +465,19 @@ export class VehicleManager {
     const fx = Math.sin(v.heading);
     const fz = Math.cos(v.heading);
 
-    // Gentle steep-slope resistance/slowdown on cliffs (no hard stops!)
+    // Gentle steep-slope resistance on cliffs; Sherman & GMC 6×6 maintain solid hill-climb power
     const hHere = getTerrainHeight(v.pos.x, v.pos.z);
     const hAhead = getTerrainHeight(v.pos.x + fx * 2.5, v.pos.z + fz * 2.5);
     const slopeAhead = (hAhead - hHere) / 2.5; // positive uphill
-    if (v.speed > 0 && slopeAhead > 0.24) {
-      const gradeDrag = Math.min(0.45, (slopeAhead - 0.24) * 1.15);
-      v.speed *= 1 - gradeDrag * dt * 2.2;
+    const slopeThreshold = p.id === "sherman" ? 0.32 : p.id === "truck" ? 0.3 : 0.26;
+    if (v.speed > 0 && slopeAhead > slopeThreshold) {
+      const gradeScale = p.id === "truck" ? 0.62 : p.id === "sherman" ? 0.55 : 0.95;
+      const gradeDrag = Math.min(0.28, (slopeAhead - slopeThreshold) * gradeScale);
+      v.speed *= 1 - gradeDrag * dt * 1.6;
+      if (fwdInput > 0) {
+        const climbFloor = p.id === "truck" ? 4.4 : p.id === "sherman" ? 3.8 : 4.8;
+        v.speed = Math.max(v.speed, Math.min(maxFwdTarget, climbFloor));
+      }
     }
 
     v.pos.x += fx * v.speed * dt;

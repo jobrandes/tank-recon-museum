@@ -368,6 +368,17 @@
             <text x="500" y="78" text-anchor="middle" fill="#f1d38d" font-size="18" font-family="monospace" letter-spacing="3">OP-4 RANGEFINDER • 6×30</text>
           </svg>
           <div id="bino-targets-layer"></div>
+          <div id="bino-reticle-readout" class="bino-reticle-readout hidden" aria-live="polite">
+            <span id="bino-readout-name" class="bino-readout-name">North Lane Roadblock</span>
+            <span class="bino-readout-meta">
+              <span id="bino-readout-dist" class="bino-readout-dist">85 m</span>
+              <span id="bino-readout-state" class="bino-readout-state">UNVERIFIED</span>
+            </span>
+          </div>
+          <div id="bino-tag-pulse" class="bino-tag-pulse hidden" role="status" aria-live="polite">
+            <span id="bino-tag-pulse-badge" class="bino-tag-pulse-badge">INTEL 1/3</span>
+            <span id="bino-tag-pulse-name" class="bino-tag-pulse-name">Target Tagged</span>
+          </div>
         </div>
         <div class="bino-hud">
           <span class="bino-chip">Spotted: <strong id="bino-spotted-count">0/4</strong></span>
