@@ -340,16 +340,21 @@ def render_verification_sheet(arm: bpy.types.Object, mesh_obj: bpy.types.Object,
 
 def fix_soldier_weights(mesh_obj: bpy.types.Object) -> dict:
     """
-    Fixes accidental arm/hand weight bleeding from auto-rigging onto the soldier's
-    pants, thigh straps, hip pouches, and jacket hem (hands rested close to thighs
-    in the source bind pose, causing `LeftHand`/`RightHand`/`ForeArm` to pull leg
-    straps during Walk and Run).
+    Sprint 11.4 island-aware skinning cleanup for `PlayerSoldierMesh`:
+    1. `uncommon_legs` (pants/boots/thigh straps): strip arm/hand weights & opposite-leg bleed.
+    2. `uncommon_misc` (pouches/waist belt/thigh straps): keep belt/rear pouches firmly on
+       `Hips`/`Spine` (no pull down to thighs) and thigh straps firmly on their own `UpLeg`.
+    3. `uncommon_torso` (connected-component aware — NEVER slices across sleeve X-planes!):
+       - Sleeve & hand islands -> strictly `{Side}Shoulder / Arm / ForeArm / Hand`.
+       - Torso & coat hem islands -> strip arm/hand bleed; keep waist & lower-back hem
+         firmly on `Hips`/`Spine` without pulling down toward the thighs.
+    4. Light Laplacian weight-smooth pass around elbows, wrists, and upper shoulder caps,
+       plus 4-influence clamping and full renormalization.
     """
     vg_map = {vg.name: vg for vg in mesh_obj.vertex_groups}
     vg_names = {vg.index: vg.name for vg in mesh_obj.vertex_groups}
     mat_names = [ms.material.name if ms.material else "" for ms in mesh_obj.material_slots]
 
-    # Map each vertex to the materials touching it
     v_mats: list[set[str]] = [set() for _ in range(len(mesh_obj.data.vertices))]
     for p in mesh_obj.data.polygons:
         mn = mat_names[p.material_index]
@@ -360,147 +365,227 @@ def fix_soldier_weights(mesh_obj: bpy.types.Object) -> dict:
         "LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand",
         "RightShoulder", "RightArm", "RightForeArm", "RightHand",
     }
+    left_arm_bones = {"LeftShoulder", "LeftArm", "LeftForeArm", "LeftHand"}
+    right_arm_bones = {"RightShoulder", "RightArm", "RightForeArm", "RightHand"}
     leg_bones = {
         "LeftUpLeg", "LeftLeg", "LeftFoot",
         "RightUpLeg", "RightLeg", "RightFoot",
     }
 
-    def get_weights(v) -> dict[str, float]:
-        return {vg_names[g.group]: g.weight for g in v.groups if g.weight > 0.001}
+    # Cache weights in Python for fast clean passes & write back once at the end
+    weights: list[dict[str, float]] = [
+        {vg_names[g.group]: g.weight for g in v.groups if g.weight > 0.001}
+        for v in mesh_obj.data.vertices
+    ]
 
-    def set_weights(vi: int, ws: dict[str, float]) -> None:
-        total = sum(ws.values())
+    def normalize_inplace(ws: dict[str, float], max_influences: int = 4) -> dict[str, float]:
+        if not ws:
+            return ws
+        items = sorted(((k, v) for k, v in ws.items() if v > 0.002), key=lambda kv: -kv[1])[:max_influences]
+        total = sum(v for _, v in items)
         if total <= 1e-6:
-            return
-        # Clear all groups for this vertex, then assign normalized weights
-        for vg in mesh_obj.vertex_groups:
-            vg.remove([vi])
-        for bn, w in ws.items():
-            if w / total > 0.002 and bn in vg_map:
-                vg_map[bn].add([vi], w / total, "REPLACE")
+            return {}
+        return {k: v / total for k, v in items}
 
-    # Build vertex adjacency graph to identify connected gear/strap islands
+    # Build vertex adjacency graph
     adj: list[set[int]] = [set() for _ in range(len(mesh_obj.data.vertices))]
     for e in mesh_obj.data.edges:
         a, b = e.vertices
         adj[a].add(b)
         adj[b].add(a)
 
+    def get_components(mat_keyword: str) -> list[list[int]]:
+        visited = set()
+        comps: list[list[int]] = []
+        for v in mesh_obj.data.vertices:
+            if v.index in visited or not any(mat_keyword in mn for mn in v_mats[v.index]):
+                continue
+            comp = []
+            stack = [v.index]
+            visited.add(v.index)
+            while stack:
+                cur = stack.pop()
+                comp.append(cur)
+                for nb in adj[cur]:
+                    if nb not in visited and any(mat_keyword in mn for mn in v_mats[nb]):
+                        visited.add(nb)
+                        stack.append(nb)
+            comps.append(comp)
+        return comps
+
     fixed_legs = 0
     fixed_misc = 0
+    fixed_sleeve = 0
     fixed_torso = 0
+    fixed_hem = 0
+    sleeve_verts_left: set[int] = set()
+    sleeve_verts_right: set[int] = set()
 
-    # 1. `uncommon_legs`: NEVER allow arm/hand/forearm weights on pants/boots/thigh straps!
-    #    Reassign any stripped arm weight cleanly to Hips (if Z>=0.86) or same-side UpLeg (if Z<0.86).
+    # 1. `uncommon_legs`: NEVER allow arm/hand/forearm weights on pants/boots/thigh straps
     for v in mesh_obj.data.vertices:
-        mats = v_mats[v.index]
-        is_legs = any("legs" in mn for mn in mats)
-        if not is_legs:
+        if not any("legs" in mn for mn in v_mats[v.index]):
             continue
-        ws = get_weights(v)
+        ws = dict(weights[v.index])
         removed = sum(ws.pop(bn, 0.0) for bn in list(ws.keys()) if bn in arm_bones)
+        if abs(v.co.x) > 0.025:
+            opp_prefix = "Right" if v.co.x >= 0.0 else "Left"
+            for bn in list(ws.keys()):
+                if bn.startswith(opp_prefix) and "Leg" in bn:
+                    removed += ws.pop(bn)
         if removed > 0.0:
             side_leg = "LeftUpLeg" if v.co.x >= 0.0 else "RightUpLeg"
-            target = "Hips" if v.co.z >= 0.87 else side_leg
-            # Also remove opposite-side leg bleed if outside narrow center seam
-            if abs(v.co.x) > 0.025:
-                opp_prefix = "Right" if v.co.x >= 0.0 else "Left"
-                for bn in list(ws.keys()):
-                    if bn.startswith(opp_prefix) and "Leg" in bn:
-                        removed += ws.pop(bn)
+            target = "Hips" if v.co.z >= 0.875 else side_leg
             ws[target] = ws.get(target, 0.0) + removed
-            set_weights(v.index, ws)
+            weights[v.index] = normalize_inplace(ws)
             fixed_legs += 1
 
-    # 2. `uncommon_misc` (pouches, waist belt, thigh straps, knife sheath):
-    #    Find connected islands of `uncommon_misc`; for any island centered on the legs/pelvis/waist
-    #    (not sleeve/arm patches), remove arm/hand weights and keep islands rigid on their best bone!
-    visited = set()
-    for v in mesh_obj.data.vertices:
-        if v.index in visited:
-            continue
-        if not any("misc" in mn for mn in v_mats[v.index]):
-            continue
-        # BFS connected component within uncommon_misc
-        comp = []
-        stack = [v.index]
-        visited.add(v.index)
-        while stack:
-            cur = stack.pop()
-            comp.append(cur)
-            for nb in adj[cur]:
-                if nb not in visited and any("misc" in mn for mn in v_mats[nb]):
-                    visited.add(nb)
-                    stack.append(nb)
-        # Check component centroid
+    # 2. `uncommon_misc` (pouches, waist belt, thigh straps, knife sheath)
+    for comp in get_components("misc"):
         cx = sum(mesh_obj.data.vertices[i].co.x for i in comp) / len(comp)
-        cy = sum(mesh_obj.data.vertices[i].co.y for i in comp) / len(comp)
         cz = sum(mesh_obj.data.vertices[i].co.z for i in comp) / len(comp)
-        # Thigh / hip / waist gear: strip arm/hand weights cleanly
         if abs(cx) < 0.255 and cz < 1.15:
-            # Determine if this is a thigh strap (Z < 0.855) or belt/pouch (Z >= 0.855)
             for vi in comp:
-                vx = mesh_obj.data.vertices[vi].co.x
-                vz = mesh_obj.data.vertices[vi].co.z
-                ws = get_weights(mesh_obj.data.vertices[vi])
+                co = mesh_obj.data.vertices[vi].co
+                ws = dict(weights[vi])
                 removed = sum(ws.pop(bn, 0.0) for bn in list(ws.keys()) if bn in arm_bones)
-                # Strip opposite-side leg bleed if clearly on one thigh
-                if abs(vx) > 0.03:
-                    opp_prefix = "Right" if vx >= 0.0 else "Left"
+                if abs(co.x) > 0.03:
+                    opp_prefix = "Right" if co.x >= 0.0 else "Left"
                     for bn in list(ws.keys()):
                         if bn.startswith(opp_prefix) and "Leg" in bn:
                             removed += ws.pop(bn)
-                if removed > 0.0:
-                    if vz < 0.86:
-                        target = "LeftUpLeg" if vx >= 0.0 else "RightUpLeg"
-                    elif vz < 0.99:
-                        target = "Hips"
-                    else:
-                        target = "Spine"
+                # Keep waist belt & rear pouches firmly on Hips/Spine (no thigh tug!)
+                if cz >= 0.855 or (co.y > 0.01 and co.z >= 0.835):
+                    leg_pull = sum(ws.pop(bn, 0.0) for bn in list(ws.keys()) if bn in leg_bones)
+                    removed += leg_pull
+                    if removed > 0.0:
+                        target = "Hips" if co.z < 0.99 else "Spine"
+                        ws[target] = ws.get(target, 0.0) + removed
+                        weights[vi] = normalize_inplace(ws)
+                        fixed_misc += 1
+                # Keep thigh straps firmly on same-side UpLeg (no Hips/Spine stretching!)
+                elif co.z < 0.845 and abs(co.x) > 0.02:
+                    torso_pull = ws.pop("Hips", 0.0) + ws.pop("Spine", 0.0) + ws.pop("Spine1", 0.0)
+                    removed += torso_pull
+                    if removed > 0.0:
+                        target = "LeftUpLeg" if co.x >= 0.0 else "RightUpLeg"
+                        ws[target] = ws.get(target, 0.0) + removed
+                        weights[vi] = normalize_inplace(ws)
+                        fixed_misc += 1
+                elif removed > 0.0:
+                    target = "LeftUpLeg" if co.x >= 0.0 else "RightUpLeg"
                     ws[target] = ws.get(target, 0.0) + removed
-                    set_weights(vi, ws)
+                    weights[vi] = normalize_inplace(ws)
                     fixed_misc += 1
 
-    # 3. `uncommon_torso` (jacket hem / waist pockets touching inner thighs/hips):
-    #    Only touch clearly inner torso/hem vertices (absX < 0.255 and Z < 1.05) — NEVER sleeves or hands!
-    for v in mesh_obj.data.vertices:
-        if not any("torso" in mn for mn in v_mats[v.index]):
-            continue
-        if abs(v.co.x) < 0.255 and v.co.z < 1.05:
-            ws = get_weights(v)
-            removed = sum(ws.pop(bn, 0.0) for bn in list(ws.keys()) if bn in arm_bones)
-            if removed > 0.0:
-                if v.co.z < 0.84:
-                    target = "LeftUpLeg" if v.co.x >= 0.0 else "RightUpLeg"
-                elif v.co.z < 0.96:
-                    target = "Hips"
-                else:
-                    target = "Spine"
-                ws[target] = ws.get(target, 0.0) + removed
-                set_weights(v.index, ws)
-                fixed_torso += 1
+    # 3. `uncommon_torso`: classify each connected component cleanly as Left Sleeve/Hand,
+    #    Right Sleeve/Hand, or Main Torso/Coat — ZERO hard X-plane cutting through sleeves!
+    for comp in get_components("torso"):
+        xs = [mesh_obj.data.vertices[i].co.x for i in comp]
+        zs = [mesh_obj.data.vertices[i].co.z for i in comp]
+        cx = sum(xs) / len(xs)
+        min_x, max_x = min(xs), max(xs)
+        min_z, max_z = min(zs), max(zs)
 
-    # 4. Also fix any pure `uncommon_misc` thigh-strap vertices below Z=0.84 with mixed leg+hips split
-    #    so straps move flush with the thighs instead of tearing
-    fixed_straps = 0
-    for v in mesh_obj.data.vertices:
-        if not any("misc" in mn for mn in v_mats[v.index]):
-            continue
-        if v.co.z < 0.845 and abs(v.co.x) > 0.02:
-            ws = get_weights(v)
-            if "Hips" in ws or "Spine" in ws:
-                target = "LeftUpLeg" if v.co.x >= 0.0 else "RightUpLeg"
-                extra = ws.pop("Hips", 0.0) + ws.pop("Spine", 0.0) + ws.pop("Spine1", 0.0)
-                if extra > 0.0:
-                    ws[target] = ws.get(target, 0.0) + extra
-                    set_weights(v.index, ws)
-                    fixed_straps += 1
+        is_left_arm = min_x >= 0.14 and max_x >= 0.265 and min_z >= 0.77 and max_z <= 1.46
+        is_right_arm = max_x <= -0.14 and min_x <= -0.265 and min_z >= 0.77 and max_z <= 1.46
+
+        if is_left_arm or is_right_arm:
+            allowed = left_arm_bones if is_left_arm else right_arm_bones
+            fallback_bone = "LeftForeArm" if is_left_arm else "RightForeArm"
+            hand_bone = "LeftHand" if is_left_arm else "RightHand"
+            arm_bone = "LeftArm" if is_left_arm else "RightArm"
+            target_set = sleeve_verts_left if is_left_arm else sleeve_verts_right
+            for vi in comp:
+                target_set.add(vi)
+                co = mesh_obj.data.vertices[vi].co
+                ws = dict(weights[vi])
+                # Strip ANY torso / hip / leg / opposite-arm weights from sleeve/hand islands!
+                removed = sum(ws.pop(bn, 0.0) for bn in list(ws.keys()) if bn not in allowed)
+                if removed > 0.0:
+                    if not ws:
+                        if co.z < 0.90:
+                            ws[hand_bone] = 1.0
+                        elif co.z < 1.13:
+                            ws[fallback_bone] = 1.0
+                        else:
+                            ws[arm_bone] = 1.0
+                    weights[vi] = normalize_inplace(ws)
+                    fixed_sleeve += 1
+        else:
+            # Main torso / jacket / lower-back coat hem island
+            for vi in comp:
+                co = mesh_obj.data.vertices[vi].co
+                ws = dict(weights[vi])
+                # Remove accidental forearm/hand pull on torso/waist/hem
+                removed = sum(
+                    ws.pop(bn, 0.0)
+                    for bn in list(ws.keys())
+                    if bn in {"LeftForeArm", "RightForeArm", "LeftHand", "RightHand"}
+                )
+                # Keep shoulder/upper-arm blend ONLY on upper chest (z >= 1.22); strip below
+                if co.z < 1.22:
+                    removed += sum(ws.pop(bn, 0.0) for bn in list(ws.keys()) if bn in arm_bones)
+                if removed > 0.0:
+                    target = "Hips" if co.z < 0.95 else ("Spine" if co.z < 1.08 else "Spine1")
+                    ws[target] = ws.get(target, 0.0) + removed
+                    weights[vi] = normalize_inplace(ws)
+                    fixed_torso += 1
+
+                # Keep lower-back belt/coat hem firmly on Hips/Spine (prevent thigh spike down!)
+                if (co.y > 0.0 and 0.80 <= co.z <= 1.02) or (0.855 <= co.z <= 1.02):
+                    ws = dict(weights[vi])
+                    leg_pull = sum(ws.pop(bn, 0.0) for bn in list(ws.keys()) if bn in leg_bones)
+                    if leg_pull > 0.0:
+                        target = "Hips" if co.z < 0.97 else "Spine"
+                        ws[target] = ws.get(target, 0.0) + leg_pull
+                        weights[vi] = normalize_inplace(ws)
+                        fixed_hem += 1
+
+    # 4. Light Laplacian weight-smooth pass around elbows, wrists, and upper armpits
+    #    (strictly within each arm's own bone set so nothing bleeds back to torso!)
+    smoothed = 0
+    for arm_set, allowed in ((sleeve_verts_left, left_arm_bones), (sleeve_verts_right, right_arm_bones)):
+        for _ in range(2):
+            next_updates: dict[int, dict[str, float]] = {}
+            for vi in arm_set:
+                co = mesh_obj.data.vertices[vi].co
+                # Focus smoothing on elbow (1.03..1.20), wrist cuff (0.84..0.97), and armpit (1.24..1.38)
+                if not ((0.84 <= co.z <= 0.97) or (1.03 <= co.z <= 1.20) or (1.24 <= co.z <= 1.38)):
+                    continue
+                nbs = [nb for nb in adj[vi] if nb in arm_set]
+                if not nbs:
+                    continue
+                acc: dict[str, float] = {}
+                # Self gets 0.55 weight, neighbors share 0.45 for light, shape-preserving smooth
+                for bn, w in weights[vi].items():
+                    if bn in allowed:
+                        acc[bn] = acc.get(bn, 0.0) + w * 0.55
+                nb_share = 0.45 / len(nbs)
+                for nb in nbs:
+                    for bn, w in weights[nb].items():
+                        if bn in allowed:
+                            acc[bn] = acc.get(bn, 0.0) + w * nb_share
+                if acc:
+                    next_updates[vi] = normalize_inplace(acc)
+            for vi, ws in next_updates.items():
+                weights[vi] = ws
+                smoothed += 1
+
+    # Write cleaned weights back to Blender vertex groups in one fast pass
+    for vg in mesh_obj.vertex_groups:
+        vg.remove(range(len(mesh_obj.data.vertices)))
+    for vi, ws in enumerate(weights):
+        for bn, w in ws.items():
+            if bn in vg_map and w > 0.002:
+                vg_map[bn].add([vi], w, "REPLACE")
 
     info = {
         "fixed_legs_verts": fixed_legs,
         "fixed_misc_verts": fixed_misc,
+        "fixed_sleeve_verts": fixed_sleeve,
         "fixed_torso_verts": fixed_torso,
-        "fixed_strap_verts": fixed_straps,
+        "fixed_hem_verts": fixed_hem,
+        "smoothed_arm_samples": smoothed,
     }
     print(f"[WEIGHTS FIXED] {json.dumps(info)}")
     return info
