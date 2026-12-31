@@ -431,9 +431,9 @@ export class OpenWorld {
   }
 
   private buildStreamWater(): THREE.Mesh {
-    // Multi-segment Normandy creek ribbon seated deep inside the carved bed
-    const ribbonW = 14.5;
-    const geo = new THREE.PlaneGeometry(ribbonW, WORLD_SIZE, 10, 180);
+    // Multi-segment Normandy creek ribbon recessed cleanly inside the carved channel
+    const ribbonW = 14.0;
+    const geo = new THREE.PlaneGeometry(ribbonW, WORLD_SIZE, 12, 180);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
@@ -444,21 +444,22 @@ export class OpenWorld {
       const leftBank = getRawTerrainHeight(sx - 7.5, z);
       const rightBank = getRawTerrainHeight(sx + 7.5, z);
       const lowerBank = Math.min(leftBank, rightBank);
-      let waterY = Math.min(bedH + 0.34, lowerBank - 0.16);
+      // Keep water slightly recessed in the terrain channel so it reads as a sunken creek, not a road
+      let waterY = Math.min(bedH + 0.24, lowerBank - 0.24);
       if (z > 10 && z < 32) {
         // Keep creek surface cleanly underneath the 1.15m timber bridge deck
-        waterY = Math.min(waterY, 0.34);
+        waterY = Math.min(waterY, 0.30);
       }
-      // Gently tuck outer edges into the muddy bank so no floating seam appears on slopes
+      // Tuck outer edges firmly down into the muddy bank so no straight edge floats on slopes
       const edgeT = Math.min(1, Math.abs(localX) / (ribbonW * 0.5));
-      waterY -= edgeT * edgeT * 0.16;
+      waterY -= edgeT * edgeT * 0.22;
       pos.setX(i, localX + sx);
       pos.setY(i, waterY);
     }
     geo.computeVertexNormals();
 
-    // Custom animated Normandy creek shader: dual scrolling wave normals, earthy olive-blue tint,
-    // warm sky Fresnel, crisp golden-hour sun glint, and organic feathered shoreline blending.
+    // Custom Normandy creek shader: elongated flow-aligned ripples, earthy olive-blue tint,
+    // muted warm sky reflection (no polka-dot specular bumps), and soft feathered bank alpha.
     const mat = new THREE.ShaderMaterial({
       uniforms: this.waterUniforms,
       transparent: true,
@@ -486,68 +487,65 @@ export class OpenWorld {
         varying vec3 vWorldPos;
         varying float vCamDist;
 
-        // Smooth value-style trig wave height for dual counter-scrolling ripples
-        float waveHeight(vec2 p, float t) {
+        // Soft, elongated flow-aligned ripple height in channel coordinates (u = across, v = along stream)
+        float flowWave(vec2 flowPos, float t) {
           float w = 0.0;
-          // Layer 1: downstream flowing ripples
-          vec2 p1 = p * 0.62 + vec2(t * 0.11, -t * 0.58);
-          w += sin(p1.x * 1.7 + sin(p1.y * 1.1) * 0.9) * 0.34;
-          w += cos(p1.y * 2.3 - p1.x * 0.9) * 0.24;
-          // Layer 2: cross-current capillary chop
-          vec2 p2 = mat2(0.82, -0.57, 0.57, 0.82) * p * 1.15 + vec2(-t * 0.22, -t * 0.39);
-          w += sin(p2.x * 2.8 + p2.y * 1.9) * 0.16;
-          w += cos(p2.x * 4.1 - p2.y * 3.4) * 0.09;
-          // Layer 3: fine sparkling micro-ripples
-          vec2 p3 = p * 2.4 + vec2(sin(t * 0.3) * 0.4, -t * 0.85);
-          w += sin(p3.x * 3.3 + p3.y * 2.7) * 0.055;
+          // Primary downstream elongated swells
+          vec2 p1 = vec2(flowPos.x * 1.15, flowPos.y * 0.24 - t * 0.36);
+          w += sin(p1.x * 2.2 + sin(p1.y * 1.6) * 0.85) * 0.42;
+          w += cos(p1.y * 2.5 + p1.x * 0.45) * 0.26;
+          // Secondary slower cross-channel drift (still elongated along flow)
+          vec2 p2 = vec2(flowPos.x * 1.85 + 1.3, flowPos.y * 0.42 - t * 0.22);
+          w += sin(p2.x * 1.9 + cos(p2.y * 1.8) * 0.7) * 0.18;
           return w;
         }
 
         void main() {
-          vec2 wp = vWorldPos.xz;
-          float eps = 0.16;
-          float h0 = waveHeight(wp, uTime);
-          float hx = waveHeight(wp + vec2(eps, 0.0), uTime);
-          float hz = waveHeight(wp + vec2(0.0, eps), uTime);
-          vec3 N = normalize(vec3((h0 - hx) * 1.65, 1.0, (h0 - hz) * 1.65));
+          // Cross-channel meters (approx -7..+7) & downstream meters
+          vec2 flowPos = vec2((vUv.x - 0.5) * 14.0, vWorldPos.z);
+          float epsX = 0.32;
+          float epsZ = 0.65;
+          float h0 = flowWave(flowPos, uTime);
+          float hx = flowWave(flowPos + vec2(epsX, 0.0), uTime);
+          float hz = flowWave(flowPos + vec2(0.0, epsZ), uTime);
 
+          // Gentle satin normal perturbation (no sharp polka-dot bumps!)
+          vec3 N = normalize(vec3((h0 - hx) * 0.52, 1.0, (h0 - hz) * 0.52));
           vec3 V = normalize(cameraPosition - vWorldPos);
           float NdotV = max(dot(N, V), 0.0);
 
-          // Earthy Normandy olive-blue creek depth & shoreline transition
-          float edgeDist = 1.0 - abs(vUv.x * 2.0 - 1.0); // 0 at bank, 1 at center
-          float shoreNoise =
-            0.055 * sin(vWorldPos.z * 0.31 + h0 * 1.2) +
-            0.035 * cos(vWorldPos.z * 0.77 - vUv.x * 4.0);
-          float shore = clamp(edgeDist + shoreNoise, 0.0, 1.0);
+          // Organic feathered bank transition (0 at edge, 1 at creek center)
+          float edgeDist = 1.0 - abs(vUv.x * 2.0 - 1.0);
+          float bankMeander =
+            0.095 * sin(vWorldPos.z * 0.21 + 0.6) +
+            0.055 * cos(vWorldPos.z * 0.49 - 1.2) +
+            0.032 * sin(vWorldPos.z * 0.87 + h0 * 0.4);
+          float shore = clamp(edgeDist + bankMeander, 0.0, 1.0);
 
-          vec3 deepCol = vec3(0.075, 0.132, 0.118);   // dark olive-blue creek center
-          vec3 shallowCol = vec3(0.185, 0.168, 0.112); // murky olive-mud shallows
-          float siltStreak = 0.5 + 0.5 * sin(vWorldPos.x * 0.9 + sin(vWorldPos.z * 0.12 - uTime * 0.18) * 1.5);
-          vec3 baseCol = mix(shallowCol, deepCol, smoothstep(0.12, 0.62, shore));
-          baseCol *= 0.90 + 0.18 * siltStreak;
+          // Deep earthy olive-blue Normandy creek blending smoothly into dark wet mud
+          vec3 deepCol = vec3(0.068, 0.118, 0.106);
+          vec3 mudEdgeCol = vec3(0.155, 0.142, 0.096);
+          float streak = 0.5 + 0.5 * sin(flowPos.x * 0.72 + sin(vWorldPos.z * 0.08 - uTime * 0.14) * 1.4);
+          vec3 baseCol = mix(mudEdgeCol, deepCol, smoothstep(0.16, 0.68, shore));
+          baseCol *= 0.88 + 0.18 * streak;
 
-          // Muted warm overcast-golden sky reflection (no icy pale blue!)
-          float fresnel = pow(1.0 - NdotV, 3.6);
-          vec3 skyRefl = mix(vec3(0.24, 0.27, 0.24), vec3(0.46, 0.44, 0.36), clamp(N.x * 0.5 + 0.5, 0.0, 1.0));
-          vec3 col = mix(baseCol, skyRefl, fresnel * 0.52);
+          // Subtle warm overcast-golden Fresnel reflection (muted so it never reads as glossy road)
+          float fresnel = pow(1.0 - NdotV, 3.8);
+          vec3 skyRefl = mix(vec3(0.20, 0.23, 0.21), vec3(0.40, 0.39, 0.32), clamp(N.x * 0.5 + 0.5, 0.0, 1.0));
+          vec3 col = mix(baseCol, skyRefl, fresnel * 0.38);
 
-          // Subtle golden-hour sun specular glint on animated ripples
+          // Soft elongated golden-hour sheen (no spotted polka dots)
           vec3 H = normalize(uSunDir + V);
-          float spec = pow(max(dot(N, H), 0.0), 120.0);
-          float broadSpec = pow(max(dot(N, H), 0.0), 24.0);
-          col += vec3(0.95, 0.86, 0.66) * (spec * 0.68 + broadSpec * 0.12);
-
-          // Organic shoreline wet foam hint along very shallow edge
-          float foam = smoothstep(0.12, 0.22, shore) * (1.0 - smoothstep(0.22, 0.36, shore));
-          col = mix(col, vec3(0.38, 0.39, 0.32), foam * 0.22 * (0.6 + 0.4 * h0));
+          float softGlint = pow(max(dot(N, H), 0.0), 26.0);
+          float fineSheen = pow(max(dot(N, H), 0.0), 58.0);
+          col += vec3(0.88, 0.80, 0.62) * (softGlint * 0.18 + fineSheen * 0.20);
 
           // Soft atmospheric distance fog matching the golden-hour countryside
           float fogFactor = 1.0 - exp(-pow(vCamDist * uFogDensity, 2.0));
           col = mix(col, uFogColor, clamp(fogFactor, 0.0, 0.85));
 
-          // Feathered bank alpha fade so creek melts smoothly into muddy grass
-          float alpha = smoothstep(0.03, 0.40, shore) * mix(0.68, 0.90, smoothstep(0.15, 0.72, shore));
+          // Wide smoothstep alpha feathering along both left & right edges into dark wet mud
+          float alpha = smoothstep(0.06, 0.48, shore) * mix(0.60, 0.88, smoothstep(0.22, 0.78, shore));
           gl_FragColor = vec4(col, alpha);
         }
       `,
