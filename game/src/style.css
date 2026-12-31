@@ -2596,3 +2596,162 @@ body.touch-ui .prompt-pill {
     max-width: calc(100vw - 118px);
   }
 }
+
+/* Sprint 14: Stealth Alert HUD, Crouch Toggle, Spotted & Debrief Modals */
+.stealth-hud {
+  position: fixed;
+  top: max(58px, calc(env(safe-area-inset-top) + 46px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 24;
+  min-width: 230px;
+  padding: 0.44rem 0.72rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(14, 17, 13, 0.78);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 0.34rem;
+  pointer-events: none;
+}
+
+.stealth-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.stealth-state.unseen {
+  color: #8fd496;
+}
+
+.stealth-state.suspicious {
+  color: #f3b84f;
+}
+
+.stealth-state.spotted {
+  color: #ef6f6c;
+}
+
+.stealth-posture,
+.stealth-tags {
+  color: rgba(243, 239, 230, 0.72);
+  font-size: 0.62rem;
+}
+
+.stealth-posture.crouched {
+  color: #f1d38d;
+}
+
+.stealth-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.stealth-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #8fd496;
+  transition: width 0.08s linear, background-color 0.15s ease;
+}
+
+.stealth-fill.suspicious {
+  background: #f3b84f;
+}
+
+.stealth-fill.spotted {
+  background: #ef6f6c;
+}
+
+.stealth-modal-card {
+  width: min(470px, 92vw);
+}
+
+.stealth-modal-copy {
+  margin: 0.45rem 0 1rem;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: rgba(243, 239, 230, 0.82);
+}
+
+.stealth-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+}
+
+.debrief-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.debrief-choice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #f3efe6;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.debrief-choice-btn:hover {
+  border-color: var(--accent);
+  background: rgba(216, 180, 108, 0.12);
+}
+
+.debrief-choice-btn strong {
+  font-size: 0.86rem;
+}
+
+.debrief-choice-btn span {
+  font-size: 0.74rem;
+  color: rgba(243, 239, 230, 0.62);
+}
+
+.debrief-result {
+  padding: 0.85rem;
+  border-radius: 10px;
+  border: 1px solid rgba(216, 180, 108, 0.35);
+  background: rgba(20, 24, 18, 0.72);
+}
+
+.debrief-result h3 {
+  margin: 0.25rem 0 0.4rem;
+  font-size: 1.1rem;
+  color: #f3efe6;
+}
+
+.debrief-result p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.48;
+  color: rgba(243, 239, 230, 0.8);
+}
+
+.debrief-result.good {
+  border-color: rgba(111, 208, 123, 0.45);
+}
+
+.debrief-result.bad {
+  border-color: rgba(239, 111, 108, 0.45);
+}
+
+#touch-crouch-btn {
+  min-width: 50px;
+  min-height: 50px;
+}

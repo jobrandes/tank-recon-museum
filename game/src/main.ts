@@ -6,6 +6,7 @@ import { FootController, type FootPromptAction } from "./tank/footController";
 import { VehicleManager, type ManagedVehicle } from "./vehicles/vehicleManager";
 import { OpenWorld, VILLAGE_CROSSROADS, getTerrainHeight } from "./world/openWorld";
 import { LivingWorld } from "./world/livingWorld";
+import { StealthPatrolSystem } from "./world/stealthPatrols";
 import { WW2PeopleManager } from "./world/ww2People";
 import { FieldHqInterior } from "./world/fieldHqInterior";
 import { DustParticles } from "./world/dustParticles";
@@ -176,9 +177,30 @@ async function bootstrap(): Promise<void> {
   const thumbZone = document.getElementById("thumbstick-zone")!;
   const thumbBase = document.getElementById("thumbstick-base")!;
   const thumbKnob = document.getElementById("thumbstick-knob")!;
+  const touchCrouchBtn = document.getElementById("touch-crouch-btn")!;
+  const touchCrouchSub = document.getElementById("touch-crouch-sub")!;
   const touchCamBtn = document.getElementById("touch-cam-btn")!;
   const touchCamSub = document.getElementById("touch-cam-sub")!;
   const touchBinoBtn = document.getElementById("touch-bino-btn")!;
+
+  // Sprint 14: Stealth HUD, Spotted Retry Modal & Debrief Modal
+  const stealthHud = document.getElementById("stealth-hud")!;
+  const stealthStateLabel = document.getElementById("stealth-state-label")!;
+  const stealthPosturePill = document.getElementById("stealth-posture-pill")!;
+  const stealthTagsPill = document.getElementById("stealth-tags-pill")!;
+  const stealthFill = document.getElementById("stealth-fill")!;
+  const spottedModal = document.getElementById("spotted-modal")!;
+  const btnSpottedRetry = document.getElementById("btn-spotted-retry")!;
+  const debriefModal = document.getElementById("debrief-modal")!;
+  const closeDebriefBtn = document.getElementById("close-debrief")!;
+  const debriefTagCount = document.getElementById("debrief-tag-count")!;
+  const debriefChoices = document.getElementById("debrief-choices")!;
+  const debriefResult = document.getElementById("debrief-result")!;
+  const debriefEndingEyebrow = document.getElementById("debrief-ending-eyebrow")!;
+  const debriefEndingTitle = document.getElementById("debrief-ending-title")!;
+  const debriefEndingCopy = document.getElementById("debrief-ending-copy")!;
+  const btnDebriefRetry = document.getElementById("btn-debrief-retry")!;
+  const btnDebriefContinue = document.getElementById("btn-debrief-continue")!;
   const touchInteractBtn = document.getElementById("touch-interact-btn")!;
   const touchInteractIcon = document.getElementById("touch-interact-icon")!;
   const touchInteractLabel = document.getElementById("touch-interact-label")!;
@@ -375,6 +397,9 @@ async function bootstrap(): Promise<void> {
   const livingWorld = new LivingWorld(openWorld.colliders, dust);
   openWorld.group.add(livingWorld.group);
   livingWorld.load();
+
+  const stealth = new StealthPatrolSystem(openWorld.colliders);
+  openWorld.group.add(stealth.group);
 
   const people = new WW2PeopleManager(openWorld.colliders);
   openWorld.group.add(people.npcGroup);
@@ -672,7 +697,9 @@ async function bootstrap(): Promise<void> {
       !manualModal.classList.contains("hidden") ||
       !mapModal.classList.contains("hidden") ||
       !radioModal.classList.contains("hidden") ||
-      !badgeModal.classList.contains("hidden")
+      !badgeModal.classList.contains("hidden") ||
+      !spottedModal.classList.contains("hidden") ||
+      !debriefModal.classList.contains("hidden")
     );
   }
 
@@ -728,6 +755,18 @@ async function bootstrap(): Promise<void> {
     const isThird = foot.cameraMode === "third";
     touchCamSub.textContent = isThird ? "3P" : "Cam";
     touchCamBtn.classList.toggle("active", isThird);
+    const isCrouched = foot.crouching;
+    touchCrouchBtn.classList.toggle("active", isCrouched);
+    touchCrouchSub.textContent = isCrouched ? "Low" : "Stand";
+  }
+
+  function toggleFootCrouch(): void {
+    const crouched = foot.toggleCrouch();
+    sound.click();
+    syncFootCamButton();
+    if (crouched) {
+      openInfoToast("STEALTH", "Crouched — Low Profile", "Reduced movement speed and smaller patrol detection radius.", "", 1800);
+    }
   }
   function toggleFootCamera(): void {
     sound.click();
@@ -739,6 +778,7 @@ async function bootstrap(): Promise<void> {
     document.body.classList.toggle("dialogue-open", dialogueOpen);
     touchBinoBtn.classList.toggle("hidden", dialogueOpen);
     touchCamBtn.classList.toggle("hidden", dialogueOpen || Boolean(fleet.activeId));
+    touchCrouchBtn.classList.toggle("hidden", dialogueOpen || Boolean(fleet.activeId));
     if (dialogueOpen) {
       touchInteractBtn.classList.add("hidden");
       btnContextPrompt.classList.add("hidden");
@@ -773,7 +813,8 @@ async function bootstrap(): Promise<void> {
     hideInfoToast();
   });
 
-  // OP-4 Binoculars setup
+  // OP-4 & Field Cover Binoculars setup
+  let binoFieldMode = false;
   const binoSpotted = new Set<string>();
   const binoTargets = [
     {
@@ -781,6 +822,7 @@ async function bootstrap(): Promise<void> {
       label: "GMC CCKW 6×6",
       mapLeft: "62%",
       mapTop: "42%",
+      isStealth: false,
       getPos: () => fleet.getVehicle("truck").pos.clone().add(new THREE.Vector3(0, 2.0, 0)),
     },
     {
@@ -788,6 +830,7 @@ async function bootstrap(): Promise<void> {
       label: "East Timber Bridge",
       mapLeft: "75%",
       mapTop: "54%",
+      isStealth: false,
       getPos: () => new THREE.Vector3(88, getTerrainHeight(88, 21) + 2.0, 21),
     },
     {
@@ -795,6 +838,7 @@ async function bootstrap(): Promise<void> {
       label: "M4A3(76)W Sherman",
       mapLeft: "50%",
       mapTop: "49%",
+      isStealth: false,
       getPos: () => fleet.getVehicle("sherman").pos.clone().add(new THREE.Vector3(0, 2.2, 0)),
     },
     {
@@ -802,8 +846,17 @@ async function bootstrap(): Promise<void> {
       label: "Old Supply Depot",
       mapLeft: "64%",
       mapTop: "36%",
+      isStealth: false,
       getPos: () => new THREE.Vector3(48, getTerrainHeight(48, -32) + 2.2, -32),
     },
+    ...stealth.targets.map((st) => ({
+      id: st.id,
+      label: st.label,
+      mapLeft: "28%",
+      mapTop: "62%",
+      isStealth: true,
+      getPos: () => new THREE.Vector3(st.x, getTerrainHeight(st.x, st.z) + st.yOffset, st.z),
+    })),
   ];
   const syncPhotoPinsOnMap = () => {
     mapPhotoPins.innerHTML = "";
@@ -816,24 +869,38 @@ async function bootstrap(): Promise<void> {
       pin.textContent = `📷 ${bt.label}`;
       pin.addEventListener("click", () => {
         sound.click();
-        mapNote.textContent = `Recon Photo Logged: ${bt.label} tagged from OP-4 Bunker.`;
+        mapNote.textContent = `Recon Photo Logged: ${bt.label}.`;
       });
       mapPhotoPins.appendChild(pin);
     }
   };
   const binoPinMap = new Map<string, HTMLButtonElement>();
+  const registerBinoTag = (bt: (typeof binoTargets)[number]) => {
+    if (!binoSpotted.has(bt.id)) {
+      binoSpotted.add(bt.id);
+      binoPinMap.get(bt.id)?.classList.add("spotted");
+      if (bt.isStealth) stealth.tagTarget(bt.id);
+      sound.shutter();
+      const opCount = binoTargets.filter((x) => !x.isStealth && binoSpotted.has(x.id)).length;
+      const stealthCount = stealth.taggedCount;
+      binoSpottedCount.textContent = binoFieldMode
+        ? `${stealthCount}/${stealth.targets.length} Intel`
+        : `${opCount}/4`;
+      syncPhotoPinsOnMap();
+      checkBinoStoryObjective();
+      return true;
+    }
+    return false;
+  };
   for (const bt of binoTargets) {
     const el = document.createElement("button");
     el.className = "bino-target";
     el.textContent = bt.label;
     el.addEventListener("click", () => {
-      if (!binoSpotted.has(bt.id)) {
-        binoSpotted.add(bt.id);
-        el.classList.add("spotted");
-        sound.shutter();
-        binoSpottedCount.textContent = `${binoSpotted.size}/${binoTargets.length}`;
-        syncPhotoPinsOnMap();
-        checkBinoStoryObjective();
+      if (registerBinoTag(bt)) {
+        if (bt.isStealth) {
+          openInfoToast("INTEL TAGGED", bt.label, "Report back to Lt. Arthur Miller at Farmhouse HQ when ready.", "", 3600);
+        }
       } else {
         sound.click();
       }
@@ -848,6 +915,7 @@ async function bootstrap(): Promise<void> {
     let bestTarget: (typeof binoTargets)[number] | null = null;
     let bestDist = Infinity;
     for (const bt of binoTargets) {
+      if (bt.isStealth !== binoFieldMode) continue;
       const p = bt.getPos().project(manager.camera);
       if (p.z < -1 || p.z > 1) continue;
       const d = Math.hypot(p.x, p.y);
@@ -856,23 +924,30 @@ async function bootstrap(): Promise<void> {
         bestTarget = bt;
       }
     }
-    if (bestTarget && !binoSpotted.has(bestTarget.id)) {
-      binoSpotted.add(bestTarget.id);
-      binoPinMap.get(bestTarget.id)?.classList.add("spotted");
-      binoSpottedCount.textContent = `${binoSpotted.size}/${binoTargets.length}`;
-      syncPhotoPinsOnMap();
-      openInfoToast("PHOTO TAGGED", bestTarget.label);
-      checkBinoStoryObjective();
+    if (bestTarget && registerBinoTag(bestTarget)) {
+      openInfoToast(
+        bestTarget.isStealth ? "INTEL TAGGED" : "PHOTO TAGGED",
+        bestTarget.label,
+        bestTarget.isStealth ? "Report back to Lt. Arthur Miller at Farmhouse HQ." : "",
+        "",
+        3400
+      );
     } else if (bestTarget) {
       openInfoToast("SNAPSHOT SAVED", bestTarget.label);
     } else {
-      openInfoToast("SNAPSHOT SAVED", "Normandy Valley");
+      openInfoToast("SNAPSHOT SAVED", binoFieldMode ? "Village Edge" : "Normandy Valley");
     }
   });
 
-  function enterBinoculars(): void {
+  function enterBinoculars(forceOp4 = false): void {
+    const distToOp4 = Math.hypot(foot.pos.x - 16, foot.pos.z + 99);
+    binoFieldMode = !forceOp4 && distToOp4 > 28;
     binoActive = true;
-    binoYaw = 0.18;
+    binoYaw = binoFieldMode ? foot.yaw : 0.18;
+    const opCount = binoTargets.filter((x) => !x.isStealth && binoSpotted.has(x.id)).length;
+    binoSpottedCount.textContent = binoFieldMode
+      ? `${stealth.taggedCount}/${stealth.targets.length} Intel`
+      : `${opCount}/4`;
     foot.setAvatarVisible(false);
     binoOverlay.classList.remove("hidden");
     hideInfoToast();
@@ -891,6 +966,9 @@ async function bootstrap(): Promise<void> {
     applyTouchUi();
   }
   binoExitBtn.addEventListener("click", exitBinoculars);
+  touchCrouchBtn.addEventListener("click", () => {
+    if (!fleet.activeId && !binoActive) toggleFootCrouch();
+  });
   touchCamBtn.addEventListener("click", () => {
     if (fleet.activeId) {
       sound.click();
@@ -901,7 +979,80 @@ async function bootstrap(): Promise<void> {
   });
   touchBinoBtn.addEventListener("click", () => {
     if (binoActive) exitBinoculars();
-    else enterBinoculars();
+    else enterBinoculars(false);
+  });
+
+  // Spotted / Compromised Retry & Lt. Miller Debrief handlers
+  const resetStealthRun = (respawnAtOverlook: boolean) => {
+    stealth.resetMission();
+    for (const bt of binoTargets) {
+      if (bt.isStealth) {
+        binoSpotted.delete(bt.id);
+        binoPinMap.get(bt.id)?.classList.remove("spotted");
+      }
+    }
+    spottedModal.classList.add("hidden");
+    debriefModal.classList.add("hidden");
+    stealthHud.classList.add("hidden");
+    if (respawnAtOverlook) {
+      foot.setCrouch(true);
+      foot.spawnAt(-102, 12, -Math.PI * 0.65, 0.08);
+      syncFootCamButton();
+    }
+    applyTouchUi();
+  };
+
+  btnSpottedRetry.addEventListener("click", () => {
+    sound.click();
+    resetStealthRun(true);
+    openInfoToast("RECON RESET", "Try again from hedgerow cover — keep Crouch (C) active near patrols.");
+  });
+
+  const openDebriefModal = () => {
+    debriefTagCount.textContent = `${stealth.taggedCount}/${stealth.targets.length}`;
+    debriefChoices.classList.remove("hidden");
+    debriefResult.classList.add("hidden");
+    debriefModal.classList.remove("hidden");
+    applyTouchUi();
+  };
+
+  closeDebriefBtn.addEventListener("click", () => {
+    debriefModal.classList.add("hidden");
+    applyTouchUi();
+  });
+  btnDebriefContinue.addEventListener("click", () => {
+    debriefModal.classList.add("hidden");
+    applyTouchUi();
+  });
+  btnDebriefRetry.addEventListener("click", () => {
+    sound.click();
+    resetStealthRun(true);
+  });
+
+  debriefChoices.querySelectorAll<HTMLButtonElement>(".debrief-choice-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const route = btn.dataset.route;
+      const tagged = stealth.taggedCount;
+      const goodIntel = tagged >= 2 && route === "east";
+      debriefChoices.classList.add("hidden");
+      debriefResult.classList.remove("hidden", "good", "bad");
+      if (goodIntel) {
+        sound.success();
+        debriefResult.classList.add("good");
+        debriefEndingEyebrow.textContent = "ENDING 1 • GOOD INTEL";
+        debriefEndingTitle.textContent = "Convoy Avoids Ambush Safely";
+        debriefEndingCopy.textContent = `With ${tagged}/3 targets confirmed, you steered the M4A3(76)W column onto the East Bypass Road. The convoy bypassed both the north lane roadblock and the south hedgerow ambush without incident.`;
+      } else {
+        sound.click();
+        debriefResult.classList.add("bad");
+        debriefEndingEyebrow.textContent = "ENDING 2 • INCOMPLETE / BAD INTEL";
+        debriefEndingTitle.textContent = "Convoy Forced to Turn Back";
+        debriefEndingCopy.textContent =
+          tagged < 2
+            ? `With only ${tagged}/3 targets tagged, the convoy lacked enough warning to bypass the opposing roadblock and had to halt and turn back.`
+            : "The convoy took a blocked or observed approach and was forced to turn back to Farmhouse HQ before nightfall.";
+      }
+    });
   });
 
   let binoDragging = false;
@@ -1096,7 +1247,7 @@ async function bootstrap(): Promise<void> {
       return;
     }
     if (action.kind === "bunker-slit") {
-      enterBinoculars();
+      enterBinoculars(true);
       return;
     }
     if (action.kind === "npc") {
@@ -1104,6 +1255,10 @@ async function bootstrap(): Promise<void> {
       action.npc.talked = true;
       sound.radioChirp();
       if (spec.unlockManualId) unlockEntries([spec.unlockManualId]);
+      if (spec.id === "npc-farmhouse-lt" && stealth.taggedCount >= 1) {
+        openDebriefModal();
+        return;
+      }
       if (spec.id === "npc-farmhouse-lt" && storyStep === 0) {
         openInfoToast(
           "OP CROSSROADS • 1/3",
@@ -1595,7 +1750,11 @@ async function bootstrap(): Promise<void> {
         if ((k === "f" || k === "e") && currentPrompt && !isDialogueCardOpen()) {
           executeContextPrompt(currentPrompt);
         } else if (k === "c") {
+          toggleFootCrouch();
+        } else if (k === "v") {
           toggleFootCamera();
+        } else if (k === "b") {
+          enterBinoculars(false);
         } else if (k === "r") {
           if (foot.insideHq) foot.exitFieldHq();
           foot.spawnAt(SPAWN_X, SPAWN_Z, SPAWN_YAW, 0.08);
@@ -1845,19 +2004,27 @@ async function bootstrap(): Promise<void> {
         return;
       }
 
-      // OP-4 Binocular View
+      // OP-4 or Field Cover Binocular View
       if (binoActive) {
         binoYaw -= thumbstick.x * 1.1 * dt;
-        const eyeY = getTerrainHeight(16, -99) + 2.25;
-        manager.camera.position.set(16, eyeY, -99);
+        const originX = binoFieldMode ? foot.pos.x : 16;
+        const originZ = binoFieldMode ? foot.pos.z : -99;
+        const eyeY = binoFieldMode
+          ? foot.pos.y + (foot.crouching ? 1.06 : 1.66)
+          : getTerrainHeight(16, -99) + 2.25;
+        manager.camera.position.set(originX, eyeY, originZ);
         manager.camera.lookAt(
-          16 + Math.sin(binoYaw) * 60,
-          eyeY - 1.8,
-          -99 + Math.cos(binoYaw) * 60
+          originX + Math.sin(binoYaw) * 60,
+          eyeY - (binoFieldMode ? 0.6 : 1.8),
+          originZ + Math.cos(binoYaw) * 60
         );
         const rect = canvas.getBoundingClientRect();
         for (const bt of binoTargets) {
           const el = binoPinMap.get(bt.id)!;
+          if (bt.isStealth !== binoFieldMode) {
+            el.style.display = "none";
+            continue;
+          }
           const worldPt = bt.getPos();
           const distM = Math.round(manager.camera.position.distanceTo(worldPt));
           worldPt.project(manager.camera);
@@ -1870,6 +2037,20 @@ async function bootstrap(): Promise<void> {
               ? `✓ ${bt.label} (${distM}m)`
               : `${bt.label} • ${distM}m`;
           }
+        }
+        // Keep patrols animating even while glassing from cover!
+        const binoStealth = stealth.update(
+          dt,
+          foot.pos,
+          0,
+          foot.crouching,
+          foot.detectionMultiplier,
+          !modalOpen && !foot.insideHq && binoFieldMode
+        );
+        if (binoStealth.justSpotted) {
+          exitBinoculars();
+          spottedModal.classList.remove("hidden");
+          applyTouchUi();
         }
         promptStack.classList.add("hidden");
         dust.update(dt);
@@ -1903,11 +2084,14 @@ async function bootstrap(): Promise<void> {
         promptStack.classList.add("hidden");
         btnContextPrompt.classList.add("hidden");
         touchInteractBtn.classList.add("hidden");
-        // Hide Binoculars, Cam & duplicate floating Exit pill while driving; Exit/Cam live inside the speedometer card
+        // Hide Binoculars, Crouch, Cam & duplicate floating Exit pill while driving; Exit/Cam live inside the speedometer card
         touchBinoBtn.classList.add("hidden");
+        touchCrouchBtn.classList.add("hidden");
         touchCamBtn.classList.add("hidden");
         touchExitBtn.classList.add("hidden");
+        stealthHud.classList.add("hidden");
         btnVehExit.classList.remove("hidden");
+        stealth.update(dt, activeVehicle.pos, 0, false, 1.0, false);
 
         minimap.render(fleet.all, activeVehicle.profile.id);
 
@@ -1984,9 +2168,39 @@ async function bootstrap(): Promise<void> {
           currentPrompt = null;
         }
 
+        // Sprint 14: Update patrolling units, sightline + hearing checks, and alert HUD
+        const stealthRes = stealth.update(
+          dt,
+          foot.pos,
+          foot.speed,
+          foot.crouching,
+          foot.detectionMultiplier,
+          !modalOpen && !foot.insideHq
+        );
+        const showStealthHud =
+          !modalOpen &&
+          !foot.insideHq &&
+          (stealthRes.inMissionZone || foot.crouching || stealthRes.alertLevel > 1);
+        stealthHud.classList.toggle("hidden", !showStealthHud);
+        if (showStealthHud) {
+          stealthStateLabel.textContent = stealthRes.alertState.toUpperCase();
+          stealthStateLabel.className = `stealth-state ${stealthRes.alertState}`;
+          stealthFill.style.width = `${Math.round(stealthRes.alertLevel)}%`;
+          stealthFill.className = `stealth-fill ${stealthRes.alertState}`;
+          stealthPosturePill.textContent = foot.crouching ? "CROUCH" : "STAND";
+          stealthPosturePill.classList.toggle("crouched", foot.crouching);
+          stealthTagsPill.textContent = `INTEL ${stealthRes.taggedCount}/${stealthRes.totalTargets}`;
+        }
+        if (stealthRes.justSpotted) {
+          sound.click();
+          spottedModal.classList.remove("hidden");
+          applyTouchUi();
+        }
+
         // Enforce strictly ONE context action button at a time (touch right-side OR desktop bottom-center)
-        // and hide Binoculars, Cam & context action buttons while dialogue / FIELD NOTE cards are open
+        // and hide Binoculars, Crouch, Cam & context action buttons while dialogue / FIELD NOTE cards are open
         touchBinoBtn.classList.toggle("hidden", actionsSuppressed);
+        touchCrouchBtn.classList.toggle("hidden", actionsSuppressed);
         touchCamBtn.classList.toggle("hidden", actionsSuppressed);
         if (currentPrompt && !actionsSuppressed) {
           if (settings.touchUi) {

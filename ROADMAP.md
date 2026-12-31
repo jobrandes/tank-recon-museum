@@ -43,12 +43,12 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 ---
 
-## Sprint 14 — 10-Minute Stealth-Recon Mission (Next Up)
+## Sprint 14 — 10-Minute Stealth-Recon Mission
 
-- [ ] Player crouch toggle & movement speed/profile adjustment
-- [ ] 2 patrolling sentries with clear patrol loops
-- [ ] Sightlines / detection meter & cover checks
-- [ ] Intel objective & multiple recon endings
+- [x] Player crouch toggle (`C` on desktop, dedicated 50×50 px touch button on mobile) lowering camera/posture, move speed, and detection radius
+- [x] 2 patrolling opposing recon units (`Patrol Alpha`, `Patrol Bravo`) looping along the hedgerow lane & village edge with ground sightline cones
+- [x] Sightline (LOS blocked by buildings/trees/boulders) + hearing radius detection with diegetic/HUD alert meter (`Unseen` → `Suspicious` → `Spotted`) and non-violent retreat-and-retry screen
+- [x] Portable 6×30 field binoculars (`B` / touch button) tagging 3 recon targets from cover + **Lt. Arthur Miller** debrief triggering **Good Intel** vs. **Bad / Incomplete Intel** convoy endings
 
 ---
 
@@ -63,6 +63,7 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 ## Backlog (Low Priority)
 
+- [ ] **Vehicle braking & truck handling:** Add responsive braking/stopping (instead of coasting too far) and tune the `GMC CCKW 6×6` acceleration, torque, and hill-climb speed so it doesn't feel sluggish or stuck.
 - [ ] **NPC visual & posture variety:** Right now the 10 cloned `player_soldier.glb` NPCs share the exact same face/face-paint, uniform, gear, and `Idle` posture. Later we'll diversify them (varied face/skin/uniform tinting, helmet vs. cap/officer variants, distinct idle animations/postures, and removing face paint on non-airborne/rear-echelon troops).
 - [ ] Player soldier stiff/open hands (20-bone rig limit — also tracked in [docs/backlog.md](docs/backlog.md))
 - [ ] Parked rifle / dying Mixamo clips in `assets/mixamo/`

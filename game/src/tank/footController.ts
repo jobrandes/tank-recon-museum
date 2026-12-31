@@ -32,6 +32,8 @@ export class FootController {
   pitch = 0.18;
   avatarYaw = 0;
   speed = 0;
+  crouching = false;
+  private crouchBlend = 0; // 0 = standing, 1 = crouched
   cameraMode: FootCameraMode = "first";
   insideHq = false;
 
@@ -271,13 +273,32 @@ export class FootController {
     this.syncAvatar();
   }
 
+  toggleCrouch(): boolean {
+    this.crouching = !this.crouching;
+    return this.crouching;
+  }
+
+  setCrouch(v: boolean): void {
+    this.crouching = v;
+  }
+
+  /** Detection radius multiplier based on posture & movement noise. */
+  get detectionMultiplier(): number {
+    if (this.crouching) {
+      return this.speed < 0.25 ? 0.42 : 0.56;
+    }
+    if (this.speed > 4.9) return 1.38;
+    return 1.0;
+  }
+
   getEyeCameraPose(): { pos: THREE.Vector3; look: THREE.Vector3 } {
     const fx = Math.sin(this.yaw);
     const fz = Math.cos(this.yaw);
-    const eye = new THREE.Vector3(this.pos.x, this.pos.y + 1.68, this.pos.z);
+    const eyeH = THREE.MathUtils.lerp(1.68, 1.04, this.crouchBlend);
+    const eye = new THREE.Vector3(this.pos.x, this.pos.y + eyeH, this.pos.z);
     const look = new THREE.Vector3(
       this.pos.x + fx * 6,
-      this.pos.y + 1.64 - Math.sin(this.pitch) * 4.5,
+      this.pos.y + (eyeH - 0.04) - Math.sin(this.pitch) * 4.5,
       this.pos.z + fz * 6
     );
     return { pos: eye, look };
@@ -291,7 +312,8 @@ export class FootController {
 
     const shoulderOffset = this.insideHq ? 0.42 : 0.58;
     const baseDist = this.insideHq ? 2.15 : 3.35;
-    const pivotY = this.pos.y + (this.insideHq ? 1.54 : 1.62) + bob * 0.25;
+    const crouchDrop = this.crouchBlend * 0.52;
+    const pivotY = this.pos.y + (this.insideHq ? 1.54 : 1.62) - crouchDrop + bob * 0.25;
     const pivot = new THREE.Vector3(
       this.pos.x + rx * shoulderOffset,
       pivotY,
@@ -470,7 +492,14 @@ export class FootController {
     // Smooth proportional analog speed on touch (walk -> jog -> sprint at full push)
     let isJog = false;
     let targetMaxSpeed = this.insideHq ? 3.2 : 4.3;
-    if (useStick) {
+    if (this.crouching) {
+      if (useStick) {
+        targetMaxSpeed = THREE.MathUtils.lerp(0.95, 2.2, Math.min(1, stickMag));
+      } else {
+        targetMaxSpeed = this.insideHq ? 1.8 : 2.15;
+      }
+      isJog = false;
+    } else if (useStick) {
       const clampedMag = Math.min(1, stickMag);
       if (this.insideHq) {
         targetMaxSpeed = THREE.MathUtils.lerp(1.3, 3.2, clampedMag);
@@ -481,6 +510,13 @@ export class FootController {
     } else {
       isJog = keys.has("shift");
       targetMaxSpeed = this.insideHq ? 3.2 : isJog ? 6.8 : 4.3;
+    }
+
+    // Smoothly blend crouch camera/posture height
+    const targetCrouch = this.crouching ? 1 : 0;
+    this.crouchBlend = THREE.MathUtils.lerp(this.crouchBlend, targetCrouch, 1 - Math.exp(-11 * dt));
+    if (Math.abs(this.crouchBlend - targetCrouch) < 0.002) {
+      this.crouchBlend = targetCrouch;
     }
 
     // Camera forward in XZ plane (note: camera looks along (sin(yaw), 0, cos(yaw)))
@@ -581,17 +617,19 @@ export class FootController {
       this.camBlend = targetBlend;
     }
 
-    // First-person pose with subtle grounded head-bob
-    const bob = this.speed > 0.35 ? Math.sin(this.bobTime) * 0.036 : 0;
-    const sway = this.speed > 0.35 ? Math.cos(this.bobTime * 0.5) * 0.015 : 0;
+    // First-person pose with subtle grounded head-bob & smooth crouch height
+    const eyeH = THREE.MathUtils.lerp(1.68, 1.04, this.crouchBlend);
+    const bobScale = THREE.MathUtils.lerp(1, 0.55, this.crouchBlend);
+    const bob = this.speed > 0.35 ? Math.sin(this.bobTime) * 0.036 * bobScale : 0;
+    const sway = this.speed > 0.35 ? Math.cos(this.bobTime * 0.5) * 0.015 * bobScale : 0;
     const fpPos = new THREE.Vector3(
       this.pos.x + Math.cos(this.yaw) * sway,
-      this.pos.y + 1.68 + bob,
+      this.pos.y + eyeH + bob,
       this.pos.z - Math.sin(this.yaw) * sway
     );
     const fpLook = new THREE.Vector3(
       this.pos.x + fx * 6,
-      this.pos.y + 1.64 - Math.sin(this.pitch) * 4.5 + bob * 0.5,
+      this.pos.y + (eyeH - 0.04) - Math.sin(this.pitch) * 4.5 + bob * 0.5,
       this.pos.z + fz * 6
     );
 
@@ -629,9 +667,9 @@ export class FootController {
           this.animActions.idle?.setEffectiveTimeScale(1.0);
         }
       }
-      this.avatarModel.position.set(0, 0, 0);
-      this.avatarModel.rotation.set(0, 0, 0);
-      this.avatarModel.scale.set(1, 1, 1);
+      this.avatarModel.position.set(0, -this.crouchBlend * 0.28, 0);
+      this.avatarModel.rotation.set(this.crouchBlend * 0.22, 0, 0);
+      this.avatarModel.scale.set(1, 1 - this.crouchBlend * 0.14, 1);
     }
   }
 
