@@ -1,7 +1,7 @@
 {
   "id": "m4_sherman",
-  "display_name": "M4A3E8 Sherman \"Easy Eight\"",
-  "era": "WWII (1944\u20131945)",
+  "display_name": "M4A3(76)W Sherman",
+  "era": "WWII (Summer–Late 1944)",
   "glb_path": "m4_sherman.glb",
   "dimensions_m": [
     3.836,
@@ -24,10 +24,10 @@
   "history": {
     "country": "United States",
     "crew": 5,
-    "weight_tonnes": 33.6,
+    "weight_tonnes": 32.3,
     "engine": "Ford GAA V8 (450 hp)",
     "max_speed_kmh": 42,
     "main_gun": "76 mm M1A2 gun",
-    "suspension": "HVSS (Horizontal Volute Spring Suspension)"
+    "suspension": "VVSS (Vertical Volute Spring Suspension)"
   }
 }

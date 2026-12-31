@@ -138,7 +138,7 @@ export function buildProvingGroundProps(scene: THREE.Scene): THREE.Group {
   sctx.fillText("SECTOR A • PAD 01", 256, 78);
   sctx.font = "bold 28px monospace";
   sctx.fillStyle = "#4d4534";
-  sctx.fillText("M4A3E8  •  RANGE 00m", 256, 134);
+  sctx.fillText("M4A3(76)W  •  RANGE 00m", 256, 134);
 
   const signTex = new THREE.CanvasTexture(signCanvas);
   signTex.colorSpace = THREE.SRGBColorSpace;

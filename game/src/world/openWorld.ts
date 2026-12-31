@@ -881,7 +881,7 @@ export class OpenWorld {
     const grassExclusions: Array<[number, number, number]> = [
       [-6.2, -56.5, 9.5],  // Player spawn / Title screen hero sightline
       [-11.5, -61.5, 6.2], // Willys Jeep parking pad
-      [1.5, -50.5, 7.2],   // M4A3E8 Sherman parking pad
+      [1.5, -50.5, 7.2],   // M4A3(76)W Sherman parking pad
       [41.5, -35.5, 7.2],  // Supply Truck parking pad
       [-14, -76, 14.5],    // Farmhouse yard
       [-12.8, -70.6, 7.5], // Farmhouse front doorway apron
@@ -1027,7 +1027,7 @@ export class OpenWorld {
         tag: "ENGINEERING & MOBILITY",
         title: "Timber Stream Bridge",
         summary:
-          "Crossing bridges safely required checking weight limits first. At 33.6 tonnes, the M4A3E8 relied on reinforced timber or Bailey bridges built by Army engineers.",
+          "Crossing bridges safely required checking weight limits first. At 32.3 tonnes, the M4A3(76)W relied on reinforced timber or Bailey bridges built by Army engineers.",
         funFact:
           "Before rolling over a bridge, commanders often walked ahead on foot to inspect the planks and guide the driver slowly across.",
         x: 88,
@@ -1036,12 +1036,12 @@ export class OpenWorld {
       {
         id: "mud-pit",
         label: "Mud Test Pit",
-        tag: "HVSS TESTING",
-        title: "HVSS Mud Test Pit",
+        tag: "MOBILITY TESTING",
+        title: "Mud Test Pit",
         summary:
-          "Notice how your Sherman slows slightly in soft mud! Proving grounds dug muddy bowls specifically to test wider tracks and coil-spring suspensions.",
+          "Notice how your Sherman slows slightly in soft mud! Proving grounds dug muddy bowls specifically to test track grip and bogie suspension.",
         funFact:
-          "The Easy Eight’s wider 23-inch tracks spread its weight so well it could cross soft mud that trapped narrower-tracked tanks.",
+          "June 1944 Normandy Shermans used VVSS tracks; wider 23-inch HVSS tracks arrived later in December 1944 on the M4A3E8 “Easy Eight.”",
         x: -52,
         z: 46,
       },

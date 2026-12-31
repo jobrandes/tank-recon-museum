@@ -422,7 +422,7 @@ async function bootstrap(): Promise<void> {
     console.warn("HDRI fallback:", err);
   });
 
-  loadingStatus.textContent = "Loading M4A3E8 Sherman & vehicles…";
+  loadingStatus.textContent = "Loading M4A3(76)W Sherman & vehicles…";
   const tankMeta = await tank.load(
     "/assets/tanks/m4_sherman.glb",
     "/assets/tanks/m4_sherman.meta.json"
@@ -790,7 +790,7 @@ async function bootstrap(): Promise<void> {
     },
     {
       id: "bino-sherman",
-      label: "M4A3E8 Sherman",
+      label: "M4A3(76)W Sherman",
       mapLeft: "50%",
       mapTop: "49%",
       getPos: () => fleet.getVehicle("sherman").pos.clone().add(new THREE.Vector3(0, 2.2, 0)),

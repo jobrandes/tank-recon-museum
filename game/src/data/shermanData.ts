@@ -20,7 +20,7 @@ export const SHERMAN_HOTSPOTS: HotspotSpec[] = [
     tag: "OPTICS & ENGINEERING",
     title: "76 mm M1A2 Main Gun",
     summary:
-      "The “Easy Eight” upgraded earlier Shermans with a longer, higher-velocity 76 mm barrel and a distinctive muzzle brake at the tip to help reduce recoil force.",
+      "The M4A3(76)W upgraded earlier 75 mm Normandy Shermans with a longer, higher-velocity 76 mm barrel and a distinctive muzzle brake on later production M1A2 guns to help reduce recoil force.",
     funFact:
       "A built-in gyro-stabilizer let the gunner keep the barrel steadier while rolling over bumpy fields—very advanced technology for 1944!",
     anchorNorm: [0.5, 0.72, 0.93],
@@ -29,13 +29,13 @@ export const SHERMAN_HOTSPOTS: HotspotSpec[] = [
   {
     id: "hvss",
     number: 2,
-    label: "HVSS Tracks",
+    label: "VVSS Bogies",
     tag: "MOBILITY & SUSPENSION",
-    title: "HVSS Suspension & Wide Tracks",
+    title: "VVSS Suspension & Bogies",
     summary:
-      "“Easy Eight” earned its nickname from its experimental E8 Horizontal Volute Spring Suspension. Paired with wider 23-inch tracks, it spread the tank’s 33.6 tonnes over more ground.",
+      "Our stylized model shows Vertical Volute Spring Suspension (VVSS) bogies with vertical coil housings—the standard suspension on June 1944 Normandy Shermans and early M4A3(76)W tanks. Wider horizontal HVSS tracks arrived later in December 1944 on the M4A3E8 “Easy Eight.”",
     funFact:
-      "Wider tracks lowered ground pressure so the Sherman was far less likely to sink into soft mud or snow compared to narrower-tracked models.",
+      "VVSS bogies could be unbolted and swapped right in the field by tank mechanics—one reason Shermans stayed so reliable!",
     anchorNorm: [0.06, 0.16, 0.5],
     cameraOffset: [-4.4, 1.1, 2.2],
   },
@@ -59,7 +59,7 @@ export const SHERMAN_HOTSPOTS: HotspotSpec[] = [
     tag: "DESIGN & PROTECTION",
     title: "Sloped Front Armor & Hatches",
     summary:
-      "Later M4A3 models introduced a single smooth, angled front plate with larger hatches for the driver and co-driver, making maintenance and safe entry/exit much easier.",
+      "Later welded M4A3(76)W models introduced a single smooth, angled front plate with larger hatches for the driver and co-driver, making maintenance and safe entry/exit much easier.",
     funFact:
       "Tilting steel armor at a 47° angle makes the plate effectively thicker from the front—clever geometry inspired by real physics!",
     anchorNorm: [0.5, 0.44, 0.72],

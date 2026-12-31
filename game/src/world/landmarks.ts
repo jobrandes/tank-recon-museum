@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { CircleCollider } from "./openWorld";
 import { makeContactShadow } from "./contactShadow";
 
@@ -380,9 +381,10 @@ function makeWeatheredBarrel(
 }
 
 /**
- * High-res weathered Normandy cobblestone plaza texture with irregular stones,
- * packed dirt/mud wheel wear patches, mossy mortar seams, and a radial feathered
- * alpha edge so the apron blends organically into the surrounding Normandy mud.
+ * Natural weathered Normandy dirt & fine stone-cobble courtyard texture.
+ * Uses finer-scale irregular fieldstones, heavy packed-earth/gravel blending,
+ * subtle noise break-up, and a strictly matte roughness range (0.86..0.99)
+ * so the crossroads never reads as a repeating tile grid.
  */
 function makeCobblePlazaTextures(): {
   map: THREE.CanvasTexture;
@@ -401,102 +403,122 @@ function makeCobblePlazaTextures(): {
 
   const rng = makeRng(4412);
 
-  // Warm earthy Normandy mortar base
-  ctx.fillStyle = "#544c3e";
+  // Packed Normandy earth/gravel base (warm muted soil)
+  ctx.fillStyle = "#5a503e";
   ctx.fillRect(0, 0, size, size);
-  rctx.fillStyle = "rgb(232,232,232)";
+  rctx.fillStyle = "rgb(240,240,240)";
   rctx.fillRect(0, 0, size, size);
 
-  // Irregular multi-toned worn granite & limestone cobbles
-  const rows = 28;
+  // Finer-scale worn granite & limestone cobbles (~56 rows instead of 28)
+  const rows = 56;
   const rowH = size / rows;
   for (let r = 0; r < rows; r++) {
-    let x = r % 2 === 0 ? -8 : -26;
-    while (x < size + 24) {
-      const w = 26 + Math.floor(rng() * 24);
-      const h = rowH - (4 + Math.floor(rng() * 3));
-      const jitterY = (rng() - 0.5) * 3;
-      const base = 98 + Math.floor(rng() * 44);
-      const hueShift = rng();
-      const cr = base + (hueShift > 0.65 ? 16 : hueShift < 0.25 ? 4 : 10);
-      const cg = base + (hueShift < 0.25 ? 8 : 2);
-      const cb = base - (hueShift > 0.65 ? 10 : 8);
+    let x = -12 - rng() * 14;
+    while (x < size + 16) {
+      const w = 13 + Math.floor(rng() * 15);
+      const h = rowH - (2.6 + rng() * 2.2);
+      const jitterY = (rng() - 0.5) * 2.6;
+      const jitterX = (rng() - 0.5) * 1.8;
 
-      ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
-      ctx.beginPath();
-      ctx.roundRect(x + 2, r * rowH + 2 + jitterY, w - 4, h, 4 + rng() * 4);
-      ctx.fill();
+      // Occasional missing/buried stone so dirt shows through organically
+      if (rng() > 0.14) {
+        const base = 92 + Math.floor(rng() * 34);
+        const hueShift = rng();
+        const cr = base + (hueShift > 0.62 ? 13 : hueShift < 0.25 ? 4 : 9);
+        const cg = base + (hueShift < 0.25 ? 7 : 2);
+        const cb = base - (hueShift > 0.62 ? 8 : 6);
 
-      // Subtle bevel edge shadow
-      ctx.strokeStyle = "rgba(32,28,22,0.52)";
-      ctx.lineWidth = 2;
-      ctx.stroke();
+        ctx.save();
+        ctx.translate(x + jitterX + w * 0.5, r * rowH + jitterY + rowH * 0.5);
+        ctx.rotate((rng() - 0.5) * 0.12);
+        ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
+        ctx.beginPath();
+        ctx.roundRect(-w * 0.44, -h * 0.46, w * 0.88, h * 0.92, 2.5 + rng() * 2.5);
+        ctx.fill();
 
-      // Cobble crowns catch slight sunlight sheen (roughness 0.72..0.88)
-      const rv = 182 + Math.floor(rng() * 44);
-      rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
-      rctx.beginPath();
-      rctx.roundRect(x + 3, r * rowH + 3 + jitterY, w - 6, h - 2, 4);
-      rctx.fill();
+        // Soft earthy mortar edge instead of harsh black grid lines
+        ctx.strokeStyle = "rgba(52,44,32,0.38)";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+
+        // Strictly matte cobbles (roughness 0.84..0.95)
+        const rv = 216 + Math.floor(rng() * 28);
+        rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
+        rctx.fillRect(x + 1, r * rowH + 1 + jitterY, w - 2, h);
+      }
 
       x += w;
     }
   }
 
-  // Organic packed dirt / mud drift patches breaking up stone uniformity
-  for (let i = 0; i < 65; i++) {
+  // Broad Normandy dirt & packed soil drifts breaking up stone continuity
+  for (let i = 0; i < 110; i++) {
     const px = rng() * size;
     const py = rng() * size;
-    const rad = 28 + rng() * 115;
-    const dirtGrad = ctx.createRadialGradient(px, py, rad * 0.1, px, py, rad);
-    dirtGrad.addColorStop(0, `rgba(98,82,58,${0.32 + rng() * 0.34})`);
-    dirtGrad.addColorStop(1, "rgba(98,82,58,0)");
+    const rad = 24 + rng() * 130;
+    const tone = rng() > 0.5 ? "102,88,63" : "86,75,54";
+    const dirtGrad = ctx.createRadialGradient(px, py, rad * 0.12, px, py, rad);
+    dirtGrad.addColorStop(0, `rgba(${tone},${0.32 + rng() * 0.36})`);
+    dirtGrad.addColorStop(1, `rgba(${tone},0)`);
     ctx.fillStyle = dirtGrad;
     ctx.beginPath();
     ctx.arc(px, py, rad, 0, Math.PI * 2);
     ctx.fill();
 
-    // Dirt stays rougher (matte)
-    const rg = rctx.createRadialGradient(px, py, rad * 0.1, px, py, rad);
-    rg.addColorStop(0, "rgba(246,246,246,0.7)");
-    rg.addColorStop(1, "rgba(246,246,246,0)");
+    const rg = rctx.createRadialGradient(px, py, rad * 0.12, px, py, rad);
+    rg.addColorStop(0, "rgba(250,250,250,0.85)");
+    rg.addColorStop(1, "rgba(250,250,250,0)");
     rctx.fillStyle = rg;
     rctx.beginPath();
     rctx.arc(px, py, rad, 0, Math.PI * 2);
     rctx.fill();
   }
 
-  // Subtle moss patches around perimeter & damp corners (especially near Café apron)
-  for (let i = 0; i < 85; i++) {
+  // Fine gravel/sand speckle noise across entire courtyard to kill repeating feel
+  for (let i = 0; i < 9500; i++) {
+    const px = rng() * size;
+    const py = rng() * size;
+    const s = 1 + rng() * 2.4;
+    if (rng() > 0.45) {
+      ctx.fillStyle = `rgba(62,53,38,${0.14 + rng() * 0.2})`;
+    } else {
+      ctx.fillStyle = `rgba(148,136,112,${0.12 + rng() * 0.18})`;
+    }
+    ctx.fillRect(px, py, s, s);
+  }
+
+  // Moss patches near edges & damp corners
+  for (let i = 0; i < 95; i++) {
     const angle = rng() * Math.PI * 2;
-    const dist = size * (0.24 + rng() * 0.24);
+    const dist = size * (0.22 + rng() * 0.26);
     const px = size * 0.5 + Math.cos(angle) * dist;
     const py = size * 0.5 + Math.sin(angle) * dist;
-    const rad = 16 + rng() * 54;
+    const rad = 14 + rng() * 58;
     const mossGrad = ctx.createRadialGradient(px, py, 2, px, py, rad);
-    mossGrad.addColorStop(0, `rgba(74,84,48,${0.28 + rng() * 0.28})`);
-    mossGrad.addColorStop(1, "rgba(74,84,48,0)");
+    mossGrad.addColorStop(0, `rgba(74,82,48,${0.28 + rng() * 0.26})`);
+    mossGrad.addColorStop(1, "rgba(74,82,48,0)");
     ctx.fillStyle = mossGrad;
     ctx.beginPath();
     ctx.arc(px, py, rad, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Soft radial dirt/alpha feather at the outer rim so plaza blends into Normandy mud
+  // Soft radial dirt rim blending into surrounding terrain
   const cx = size / 2;
   const cy = size / 2;
-  const mudRim = ctx.createRadialGradient(cx, cy, size * 0.34, cx, cy, size * 0.5);
+  const mudRim = ctx.createRadialGradient(cx, cy, size * 0.3, cx, cy, size * 0.5);
   mudRim.addColorStop(0, "rgba(116,98,70,0)");
-  mudRim.addColorStop(0.75, "rgba(116,98,70,0.45)");
-  mudRim.addColorStop(1, "rgba(110,92,66,0.88)");
+  mudRim.addColorStop(0.7, "rgba(112,96,68,0.48)");
+  mudRim.addColorStop(1, "rgba(106,90,64,0.92)");
   ctx.fillStyle = mudRim;
   ctx.fillRect(0, 0, size, size);
 
-  // Fade alpha cleanly along the outer 12% of the circle for organic feathered edges
+  // Fade alpha cleanly along outer rim for organic feathered edges
   ctx.globalCompositeOperation = "destination-in";
-  const alphaMask = ctx.createRadialGradient(cx, cy, size * 0.38, cx, cy, size * 0.495);
+  const alphaMask = ctx.createRadialGradient(cx, cy, size * 0.35, cx, cy, size * 0.495);
   alphaMask.addColorStop(0, "rgba(0,0,0,1)");
-  alphaMask.addColorStop(0.65, "rgba(0,0,0,0.82)");
+  alphaMask.addColorStop(0.62, "rgba(0,0,0,0.82)");
   alphaMask.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = alphaMask;
   ctx.fillRect(0, 0, size, size);
@@ -756,10 +778,10 @@ export function buildVillageCrossroads(
     map: plazaTex.map,
     roughnessMap: plazaTex.roughnessMap,
     bumpMap: plazaTex.roughnessMap,
-    bumpScale: 0.032,
+    bumpScale: 0.018,
     transparent: true,
-    roughness: 0.92,
-    metalness: 0.04,
+    roughness: 0.96,
+    metalness: 0.0,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -946,6 +968,44 @@ export function buildVillageCrossroads(
   }
   root.add(barn);
   addCollider(17.5, -14.5, 6.8);
+
+  // Swap flat placeholder Café & Barn with real normalized Sketchfab Normandy `.glb` models
+  const gltfLoader = new GLTFLoader();
+  gltfLoader
+    .loadAsync("/assets/models/normandy_stone_house.glb")
+    .then((gltf) => {
+      const realCafe = gltf.scene;
+      realCafe.name = "NormandyStoneHouse_Cafe";
+      realCafe.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+      realCafe.position.set(-16.5, -0.18, -16.5);
+      realCafe.rotation.y = 0.45;
+      root.add(realCafe);
+      cafe.visible = false;
+    })
+    .catch((err) => console.warn("Using procedural Café fallback:", err));
+
+  gltfLoader
+    .loadAsync("/assets/models/normandy_barn.glb")
+    .then((gltf) => {
+      const realBarn = gltf.scene;
+      realBarn.name = "NormandyRuralBarn";
+      realBarn.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+      realBarn.position.set(17.5, -0.16, -14.5);
+      realBarn.rotation.y = -0.35;
+      root.add(realBarn);
+      barn.visible = false;
+    })
+    .catch((err) => console.warn("Using procedural Barn fallback:", err));
 
   // 4. Building C: Field Motor Pool / Repair Garage (SE corner)
   const garage = new THREE.Group();

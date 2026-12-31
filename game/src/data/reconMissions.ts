@@ -36,12 +36,12 @@ export const RECON_MISSIONS: ReconMission[] = [
     step: 1,
     type: "locate",
     code: "RECON-01",
-    prompt: "Find the part that gives the “Easy Eight” a smoother ride in soft mud and snow.",
-    hint: "Look low along the side where the wide tracks meet the spring bogies.",
+    prompt: "Find the vertical coil-spring bogies that helped keep the Sherman moving over bumpy Normandy roads.",
+    hint: "Look low along the side where the tracks meet the vertical spring bogies.",
     targetHotspotId: "hvss",
     unlocks: ["hvss"],
     explanation:
-      "Spot on! The E8 Horizontal Volute Spring Suspension (HVSS) paired with wide 23-inch tracks spread the tank’s weight evenly across soft ground.",
+      "Spot on! Vertical Volute Spring Suspension (VVSS) bogies carried June 1944 Normandy Shermans and early M4A3(76)W tanks, before the wider HVSS “Easy Eight” arrived in December 1944.",
     points: 100,
   },
   {
@@ -62,18 +62,18 @@ export const RECON_MISSIONS: ReconMission[] = [
     step: 3,
     type: "quiz",
     code: "INTEL-01",
-    prompt: "Why did crews nickname the M4A3E8 the “Easy Eight”?",
-    hint: "Think about the experimental letters and number in its name: E8.",
+    prompt: "Which Sherman variants actually landed in Normandy in June 1944?",
+    hint: "Think about which main gun came first before the later 76 mm and December 1944 “Easy Eight” upgrades.",
     options: [
-      { id: "a", text: "It carried a crew of eight soldiers" },
-      { id: "b", text: "Its “E8” experimental smooth-riding HVSS suspension" },
-      { id: "c", text: "It had eight separate fuel tanks" },
-      { id: "d", text: "It could reach 80 miles per hour on roads" },
+      { id: "a", text: "M4A3E8 “Easy Eight” with HVSS tracks" },
+      { id: "b", text: "75 mm M4 & M4A1 Shermans (76 mm arrived July–Aug 1944)" },
+      { id: "c", text: "Post-war M48 Patton tanks" },
+      { id: "d", text: "WWI Mark IV landships" },
     ],
     correctOptionId: "b",
     unlocks: ["history-easy8"],
     explanation:
-      "Correct! In the US Army designation, “E8” stood for the 8th experimental upgrade—its smooth-riding Horizontal Volute Spring Suspension.",
+      "Correct! June 1944 Normandy landings used 75 mm M4/M4A1 Shermans. The M4A1(76)W arrived in July, the M4A3(76)W in August, and the HVSS “Easy Eight” (M4A3E8) in December 1944.",
     points: 150,
   },
   {
@@ -127,11 +127,11 @@ export const FIELD_MANUAL_ENTRIES: FieldManualEntry[] = [
   {
     id: "hvss",
     category: "MOBILITY",
-    title: "HVSS Suspension & Wide Tracks",
-    specLine: "23-inch T66/T80 tracks • Horizontal coil springs",
+    title: "VVSS Suspension & Later HVSS",
+    specLine: "16.5-inch tracks • Vertical Volute Spring Suspension",
     summary:
-      "Spread the Sherman’s 33.6-tonne weight across a larger patch of earth so it floated over mud and snow much better than earlier models.",
-    funFact: "Mechanics loved HVSS because bogie assemblies could be swapped right in the field!",
+      "June 1944 Normandy Shermans and early M4A3(76)W tanks rode on VVSS vertical coil bogies. Later in December 1944, the M4A3E8 “Easy Eight” introduced wider 23-inch HVSS tracks for deep mud and snow.",
+    funFact: "Mechanics loved VVSS because bogie assemblies could be unbolted and swapped right in the field!",
   },
   {
     id: "front-hull",
@@ -145,10 +145,10 @@ export const FIELD_MANUAL_ENTRIES: FieldManualEntry[] = [
   {
     id: "history-easy8",
     category: "HISTORY",
-    title: "How “Easy Eight” Got Its Name",
-    specLine: "Designation: M4A3(76)W HVSS (E8)",
+    title: "Sherman Timeline: June to Dec 1944",
+    specLine: "M4/M4A1 (Jun) → M4A3(76)W (Aug) → M4A3E8 (Dec)",
     summary:
-      "In WWII phonetic radio alphabet, “E” was pronounced “Easy,” so the E8 upgrade quickly became the famous “Easy Eight” nicknamed by its crews.",
+      "Our stylized model depicts an M4A3(76)W-style welded-hull Sherman with a 76 mm gun and VVSS bogies. Historically, 75 mm M4/M4A1 Shermans landed in June 1944 Normandy, while the HVSS “Easy Eight” (M4A3E8) arrived later in December 1944.",
     funFact: "Over 49,000 Sherman tanks of all versions were built—more than any other American tank.",
   },
   {
@@ -166,7 +166,7 @@ export const FIELD_MANUAL_ENTRIES: FieldManualEntry[] = [
     title: "Ford GAA V8 Engine Deck",
     specLine: "450 hp • 1,100 cu in aluminum V8",
     summary:
-      "Accessible through the rear louvered deck, the liquid-cooled V8 propelled the M4A3E8 up to 42 km/h (26 mph) on firm roads.",
+      "Accessible through the rear louvered deck, the liquid-cooled V8 propelled the M4A3(76)W up to 42 km/h (26 mph) on firm roads.",
     funFact: "Outside racks held rolled tents, spare tools, and canvas bags for long field trips.",
   },
   {

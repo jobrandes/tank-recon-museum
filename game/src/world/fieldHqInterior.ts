@@ -216,11 +216,11 @@ export class FieldHqInterior {
     drawNote(28, 30, 210, 125, "WEATHER & SOIL", [
       "Sky: Overcast 2,400 ft",
       "Mud Pit: Soft / Damp",
-      "HVSS Track Test: GO",
+      "VVSS Track Test: GO",
     ]);
     drawNote(262, 34, 220, 125, "BRIDGE RATING", [
       "East Stream Span: 40T",
-      "M4A3E8 Weight: 33.6T",
+      "M4A3(76)W Weight: 32.3T",
       "Status: CLEARED SAFE",
     ]);
     drawNote(45, 174, 420, 112, "DAILY RECON DISPATCH", [
