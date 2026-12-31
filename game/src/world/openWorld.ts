@@ -166,8 +166,8 @@ export function getMudPitFactor(x: number, z: number): number {
   return 1 - t * t * (3 - 2 * t);
 }
 
-/** Analytic height function shared by terrain mesh, physics, props, and minimap. */
-export function getTerrainHeight(x: number, z: number): number {
+/** Analytic terrain height without the timber bridge deck override (used for creek bed & water ribbon). */
+function getRawTerrainHeight(x: number, z: number): number {
   const r = Math.hypot(x, z);
 
   // Flat starting clearing near (0, 0) blended out smoothly
@@ -246,6 +246,13 @@ export function getTerrainHeight(x: number, z: number): number {
   if (plaza > 0) {
     h = THREE.MathUtils.lerp(h, 1.4, plaza);
   }
+
+  return h;
+}
+
+/** Analytic height function shared by terrain mesh, physics, props, and minimap. */
+export function getTerrainHeight(x: number, z: number): number {
+  const h = getRawTerrainHeight(x, z);
 
   // Timber bridge deck surface override (flat span over stream)
   if (isOnBridge(x, z)) {
@@ -413,22 +420,32 @@ export class OpenWorld {
   }
 
   private buildStreamWater(): THREE.Mesh {
-    const geo = new THREE.PlaneGeometry(32, WORLD_SIZE, 1, 64);
+    // Narrow creek ribbon that hugs the carved stream bed elevation instead of cutting flat through hills
+    const geo = new THREE.PlaneGeometry(15, WORLD_SIZE, 1, 140);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
       const z = pos.getZ(i);
-      pos.setX(i, pos.getX(i) + getStreamCenterX(z));
-      pos.setY(i, -0.55);
+      const sx = getStreamCenterX(z);
+      const bedH = getRawTerrainHeight(sx, z);
+      const bankH = Math.min(getRawTerrainHeight(sx - 9, z), getRawTerrainHeight(sx + 9, z));
+      let waterY = Math.min(bedH + 0.28, bankH - 0.18);
+      if (z > 12 && z < 30) {
+        // Keep creek surface cleanly underneath the 1.15m timber bridge deck
+        waterY = Math.min(waterY, 0.42);
+      }
+      pos.setX(i, pos.getX(i) + sx);
+      pos.setY(i, waterY);
     }
     geo.computeVertexNormals();
 
     const mat = new THREE.MeshStandardMaterial({
-      color: 0x3b6770,
-      roughness: 0.16,
-      metalness: 0.35,
+      color: 0x26464c,
+      roughness: 0.24,
+      metalness: 0.26,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.72,
+      depthWrite: false,
     });
     const water = new THREE.Mesh(geo, mat);
     water.receiveShadow = true;
@@ -1078,7 +1095,7 @@ export class OpenWorld {
     this.windUniform.uTime.value = time;
 
     // Gentle stream shimmer
-    this.waterMesh.position.y = Math.sin(time * 1.4) * 0.03;
+    this.waterMesh.position.y = Math.sin(time * 1.4) * 0.018;
 
     // Animate subtle undiscovered discovery beacons when playing
     if (!this.markersEnabled) return;

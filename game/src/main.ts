@@ -189,6 +189,7 @@ async function bootstrap(): Promise<void> {
   const syncPortraitGuard = () => {
     const blocked = isMobilePortrait();
     document.body.classList.toggle("portrait-blocked", blocked);
+    portraitGuard.style.display = blocked ? "grid" : "none";
     portraitGuard.setAttribute("aria-hidden", String(!blocked));
     if (blocked) {
       thumbstick.reset();
@@ -205,6 +206,7 @@ async function bootstrap(): Promise<void> {
     }
   };
 
+  window.addEventListener("load", syncPortraitGuard);
   window.addEventListener("resize", syncPortraitGuard);
   window.addEventListener("orientationchange", syncPortraitGuard);
   window.matchMedia?.("(orientation: portrait)").addEventListener?.("change", syncPortraitGuard);
