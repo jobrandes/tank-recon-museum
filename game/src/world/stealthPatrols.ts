@@ -337,16 +337,28 @@ export class StealthPatrolSystem {
         placeWorldProp(bw, -131.5, 11.2, 0.38, 0.88, 1.2, 0.55, 0.9);
       }
 
-      // 4. Tarp-covered supply crate stacks (Ambush, Radio Relay, Supply Depot)
+      // 4. Tarp-covered supply crate stacks (muted olive-drab khaki, scaled down ~0.55x, clear of relay mast)
       if (tarpRes.status === "fulfilled") {
         const tp = tarpRes.value.scene;
+        tp.traverse((o) => {
+          if (o instanceof THREE.Mesh) {
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            for (const mat of mats) {
+              if (mat instanceof THREE.MeshStandardMaterial) {
+                mat.color.setHex(0x6b6f57);
+                mat.roughness = 0.92;
+                mat.metalness = 0.0;
+              }
+            }
+          }
+        });
         if (ambushG) {
-          placeLocalProp(ambushG, tp, 0.12, 0.02, 0.40, 0.85, 0.85, 1.15);
+          placeLocalProp(ambushG, tp, 0.14, 0.04, 0.40, 0.46, 0.65, 0.95);
         }
         if (relayG) {
-          placeLocalProp(relayG, tp, 0.55, 0.72, -0.35, 0.80, 0.8, 1.1);
+          placeLocalProp(relayG, tp, 1.18, 0.96, -0.35, 0.44, 0.62, 0.92);
         }
-        placeWorldProp(tp, 49.5, -34.2, 0.28, 0.90, 0.9, 1.25, 1.0);
+        placeWorldProp(tp, 49.5, -34.2, 0.28, 0.48, 0.72, 1.0, 0.85);
       }
 
       // 5. Rustic wooden Normandy farm carts (Farmhouse yard & village edge)
@@ -356,9 +368,21 @@ export class StealthPatrolSystem {
         placeWorldProp(ct, -131.8, 34.5, -0.82, 1.10, 1.35, 0.72, 1.25);
       }
 
-      // 6. Rusted 55-gallon steel oil drums (Supply Depot cluster & Field Radio Relay)
+      // 6. Rusted 55-gallon steel oil drums (muted weathered olive-drab / dark rust tint)
       if (drumRes.status === "fulfilled") {
         const dr = drumRes.value.scene;
+        dr.traverse((o) => {
+          if (o instanceof THREE.Mesh) {
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            for (const mat of mats) {
+              if (mat instanceof THREE.MeshStandardMaterial) {
+                mat.color.setHex(0x5c5b4f);
+                mat.roughness = Math.max(mat.roughness, 0.78);
+                mat.metalness = Math.min(mat.metalness, 0.35);
+              }
+            }
+          }
+        });
         if (relayG) {
           placeLocalProp(relayG, dr, -0.92, -0.58, 0.3, 0.90, 0.42, 0.42);
         }

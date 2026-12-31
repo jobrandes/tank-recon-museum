@@ -954,13 +954,14 @@ export class OpenWorld {
     };
 
     const bankMat = new THREE.MeshStandardMaterial({
-      color: 0x5c533c,
+      color: 0x736b4e,
       map: loadTex("diff.jpg", true),
       roughnessMap: loadTex("rough.jpg", false),
       normalMap: loadTex("nor_gl.jpg", false),
-      normalScale: new THREE.Vector2(1.25, 1.25),
+      normalScale: new THREE.Vector2(0.85, 0.85),
       roughness: 0.96,
       metalness: 0.0,
+      side: THREE.DoubleSide,
     });
 
     // Tapered rounded-top earthen berm profile (height ~1.55m above base, buried 0.75m deep)
@@ -1007,16 +1008,16 @@ export class OpenWorld {
 
         // Top the crest with dense hedgerow shrubs (pushed into shrubPlacements so scanned_shrub.glb renders them!)
         if (i > 0 && i < segs) {
-          const crestY = getTerrainHeight(cx, cz) + crestH * endTaper - 0.24;
-          const countOnNode = 1 + (rng() > 0.35 ? 1 : 0);
+          const crestY = getTerrainHeight(cx, cz) + crestH * endTaper - 0.30;
+          const countOnNode = 2 + (rng() > 0.35 ? 1 : 0);
           for (let k = 0; k < countOnNode; k++) {
-            const ox = nx * (rng() - 0.5) * halfW * 0.62 + dx * (rng() - 0.5) * 1.4;
-            const oz = nz * (rng() - 0.5) * halfW * 0.62 + dz * (rng() - 0.5) * 1.4;
-            const s = 1.05 + rng() * 0.68;
-            const tint = new THREE.Color().setHSL(0.22 + (rng() - 0.5) * 0.04, 0.24 + rng() * 0.12, 0.56 + rng() * 0.22);
+            const ox = nx * (rng() - 0.5) * halfW * 0.78 + dx * (rng() - 0.5) * 1.8;
+            const oz = nz * (rng() - 0.5) * halfW * 0.78 + dz * (rng() - 0.5) * 1.8;
+            const s = 1.15 + rng() * 0.72;
+            const tint = new THREE.Color().setHSL(0.22 + (rng() - 0.5) * 0.04, 0.24 + rng() * 0.12, 0.58 + rng() * 0.22);
             this.shrubPlacements.push({
               x: cx + ox,
-              y: crestY - 0.12,
+              y: crestY - 0.14,
               z: cz + oz,
               scale: s,
               rotY: rng() * Math.PI * 2,
@@ -1032,7 +1033,8 @@ export class OpenWorld {
           const b = a + 1;
           const c = (i + 1) * cols + j;
           const d = c + 1;
-          indices.push(a, c, b, b, c, d);
+          // Outward upward (+Y) triangle winding so embankments light naturally instead of rendering black
+          indices.push(a, b, c, b, d, c);
         }
       }
 
@@ -1249,7 +1251,8 @@ export class OpenWorld {
       can.castShadow = true;
       depot.add(can);
     }
-    this.group.add(depot);
+    // Place procedural supply depot crates in fallbackSceneryGroup so scanned_crate.glb replaces them without z-fighting
+    this.fallbackSceneryGroup.add(depot);
     this.colliders.push({ x: dx - 3.2, z: dz - 2.6, radius: 2.1, kind: "prop" });
 
     // Forward Observation Post sandbag ring (16, -98)
