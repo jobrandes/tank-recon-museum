@@ -176,12 +176,8 @@ export async function loadScannedScenery(opts: {
       { amp: 0.07, hStart: 0.1, hSpan: 1.4 },
       0.35
     ),
-    // 3. Photorealistic scanned boulders (Poly Haven boulder_01)
-    buildInstancedFromGlb("/assets/models/scanned_boulder.glb", opts.boulders, true, undefined, undefined, {
-      name: "scanned_boulder",
-      near: 14,
-      mid: 70,
-    }),
+    // 3. Clean low-poly Normandy field boulder (smooth-shaded, Poly Haven CC0 rock_boulder_cracked PBR)
+    buildInstancedFromGlb("/assets/models/scanned_boulder.glb?v=16", opts.boulders, true),
     // 4. Photorealistic scanned alpha-masked grass clusters (Poly Haven grass_medium_01, 290 tris!)
     buildInstancedFromGlb(
       "/assets/models/scanned_grass.glb",

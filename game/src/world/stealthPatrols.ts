@@ -47,7 +47,7 @@ export interface StealthUpdateResult {
   inMissionZone: boolean;
 }
 
-const RIGGED_SOLDIER_GLB = "/assets/characters/player_soldier.glb?v=15.2";
+const RIGGED_SOLDIER_GLB = "/assets/characters/player_soldier.glb?v=16";
 
 /**
  * Sprint 14: Non-violent, non-graphic Stealth-Recon Mission Controller.
@@ -400,9 +400,59 @@ export class StealthPatrolSystem {
 
   private loadPatrolModels(): void {
     const loader = new GLTFLoader();
-    loader
-      .loadAsync(RIGGED_SOLDIER_GLB)
-      .then((gltf) => {
+    const patrolVariants = [
+      {
+        // Patrol Alpha — cool slate field-gray scout, standard build, slung M1 Garand
+        tint: 0x7a878c,
+        gearTint: 0x626b6e,
+        scale: new THREE.Vector3(1.0, 1.01, 1.0),
+        walkRate: 0.96,
+        phaseOffset: 0.0,
+        weaponUrl: "/assets/weapons/m1_garand.glb",
+      },
+      {
+        // Patrol Bravo — warmer olive-gray flank spotter, slightly stockier/shorter, slung M1 Carbine
+        tint: 0x91947f,
+        gearTint: 0x756c58,
+        scale: new THREE.Vector3(1.04, 0.96, 1.04),
+        walkRate: 0.87,
+        phaseOffset: 0.45,
+        weaponUrl: "/assets/weapons/m1_carbine.glb",
+      },
+    ];
+
+    const normalizeWeapon = (raw: THREE.Group): THREE.Group => {
+      raw.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+        }
+      });
+      raw.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(raw);
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const centered = new THREE.Group();
+      raw.position.sub(center);
+      centered.add(raw);
+      const aligned = new THREE.Group();
+      if (size.z >= size.y && size.z >= size.x) {
+        centered.rotation.x = Math.PI / 2;
+        const flat = new THREE.Group();
+        flat.add(centered);
+        flat.rotation.y = Math.PI / 2;
+        aligned.add(flat);
+      } else {
+        aligned.add(centered);
+      }
+      return aligned;
+    };
+
+    Promise.all([
+      loader.loadAsync(RIGGED_SOLDIER_GLB),
+      ...patrolVariants.map((v) => loader.loadAsync(v.weaponUrl).catch(() => null)),
+    ])
+      .then(([gltf, ...weaponGltfs]) => {
         const walkClip =
           gltf.animations.find((c) => c.name === "Walk") ||
           gltf.animations.find((c) => c.name.toLowerCase().includes("walk"));
@@ -412,8 +462,11 @@ export class StealthPatrolSystem {
 
         for (let i = 0; i < this.patrols.length; i++) {
           const p = this.patrols[i];
+          const variant = patrolVariants[i % patrolVariants.length];
           const clone = SkeletonUtils.clone(gltf.scene);
-          // Distinct muted field-gray tint so opposing patrols read clearly from US allies
+          clone.scale.copy(variant.scale);
+
+          // Distinct field-gray / olive-gray uniform & gear tints so Alpha and Bravo don't look like twins
           clone.traverse((obj) => {
             if (obj instanceof THREE.Mesh) {
               obj.castShadow = true;
@@ -421,11 +474,29 @@ export class StealthPatrolSystem {
               obj.frustumCulled = false;
               if (obj.material instanceof THREE.MeshStandardMaterial) {
                 const mat = obj.material.clone();
-                mat.color.multiply(new THREE.Color(0x889396));
+                const isGear = mat.name.includes("misc") || mat.name.includes("helm");
+                mat.color.multiply(new THREE.Color(isGear ? variant.gearTint : variant.tint));
                 obj.material = mat;
               }
             }
           });
+
+          // Distinct slung weapon silhouette attached to Spine1
+          const wGltf = weaponGltfs[i];
+          if (wGltf) {
+            const weapon = normalizeWeapon(wGltf.scene.clone(true));
+            weapon.name = "PatrolSlungWeapon";
+            const spineBone =
+              clone.getObjectByName("Spine1") ||
+              clone.getObjectByName("Spine2") ||
+              clone.getObjectByName("Spine");
+            if (spineBone) {
+              weapon.position.set(-0.18, 0.04, -0.22);
+              weapon.rotation.set(0.06, 0, i === 0 ? -0.42 : -0.52);
+              spineBone.add(weapon);
+            }
+          }
+
           const ph = p.root.getObjectByName("placeholder");
           if (ph) p.root.remove(ph);
           p.root.add(clone);
@@ -435,7 +506,8 @@ export class StealthPatrolSystem {
           if (walkClip) {
             const act = mixer.clipAction(walkClip);
             act.setLoop(THREE.LoopRepeat, Infinity);
-            act.setEffectiveTimeScale(0.92);
+            act.setEffectiveTimeScale(variant.walkRate);
+            act.time = variant.phaseOffset;
             act.play();
             p.walkAction = act;
           }

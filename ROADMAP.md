@@ -62,6 +62,15 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 ---
 
+## Sprint 16 — Boulder Replacement, Crouch Shoulder Polish & Patrol Variety
+
+- [x] Replaced shard-pile `scanned_boulder.glb` (26,611 tris / 5.0 MB) with a clean, smooth-shaded solid low-poly Normandy field boulder mesh (320 tris / 424 KB, `scripts/blender/build_boulder.py`) using Poly Haven CC0 `rock_boulder_cracked` PBR textures, continuous cube-projected UVs, and flat-bottomed ground seating (`?v=16`, bypassing old shard `scenery_lods.glb` swap)
+- [x] Tweaked `CrouchIdle` and `CrouchWalk` in `scripts/blender/build_player_soldier.py` to protract/roll `LeftShoulder` and `RightShoulder` forward with the arm swing and dial back forward `LeftArm`/`RightArm` pitch for tighter shoulder socket seams (`?v=16`)
+- [x] Added distinct visual variety to `Patrol Alpha` (cool slate field-gray, slung M1 Garand, standard height) and `Patrol Bravo` (warm olive-gray, slightly stockier build, staggered walk cadence/phase, slung M1 Carbine) in `game/src/world/stealthPatrols.ts`
+- [ ] *(Open for Perf Pass)* 12.5k-tri soldier eyeballs & JS frame spikes
+
+---
+
 ## Paused Scenery Sprints (On Hold per PO Decision)
 
 - [ ] *(Paused)* Terrain Elevation & Road Network (hills, dirt piles, berms, shell craters, expanded roads)

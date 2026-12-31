@@ -330,19 +330,27 @@ def bake_mixamorig_delta_action(
             src_bn = f"{prefix}{bn}"
             spb = src_arm.pose.bones[src_bn]
             if bn in arm_shoulder_bones:
-                # Keep clavicles neutral so shoulders stay broad and natural on I-pose rig
-                frame_rots[bn] = tgt_rest_rot[bn].copy()
+                # Slightly protract/roll clavicles forward to follow arm swing so the
+                # shoulder socket seam stays tight instead of looking locked neutral.
+                if bn == "LeftShoulder":
+                    sh_fwd = 0.08 + swing * 0.35
+                    q_sh = Quaternion((0.0, 0.0, 1.0), -sh_fwd)
+                else:
+                    sh_fwd = 0.08 - swing * 0.35
+                    q_sh = Quaternion((0.0, 0.0, 1.0), sh_fwd)
+                frame_rots[bn] = (q_sh.to_matrix() @ tgt_rest_rot[bn]).normalized()
             elif bn in arm_dir_bones:
                 # Raw Mixamo T-pose `mixamorig:*` crouch FBXs have twisted RightArm values behind
                 # the torso; place both arms symmetrically slightly out and forward for balance.
+                # Sprint 16: dial back forward pitch slightly so shoulder sockets sit tighter.
                 if bn == "LeftArm":
-                    u_src = Vector((0.28, -0.22 - swing * 0.7, -0.93)).normalized()
+                    u_src = Vector((0.23, -0.14 - swing * 0.55, -0.96)).normalized()
                 elif bn == "RightArm":
-                    u_src = Vector((-0.28, -0.22 + swing * 0.7, -0.93)).normalized()
+                    u_src = Vector((-0.23, -0.14 + swing * 0.55, -0.96)).normalized()
                 elif bn in {"LeftForeArm", "LeftHand"}:
-                    u_src = Vector((-0.18, -0.68 - swing * 0.9, -0.71)).normalized()
+                    u_src = Vector((-0.16, -0.62 - swing * 0.78, -0.77)).normalized()
                 else:  # RightForeArm, RightHand
-                    u_src = Vector((0.18, -0.68 + swing * 0.9, -0.71)).normalized()
+                    u_src = Vector((0.16, -0.62 + swing * 0.78, -0.77)).normalized()
                 q_swing = tgt_rest_dir[bn].rotation_difference(u_src)
                 frame_rots[bn] = (q_swing.to_matrix() @ tgt_rest_rot[bn]).normalized()
             else:

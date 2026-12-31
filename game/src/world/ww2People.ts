@@ -36,7 +36,7 @@ export interface SpawnedNpc {
   talked: boolean;
 }
 
-const RIGGED_SOLDIER_GLB = "/assets/characters/player_soldier.glb?v=15.2";
+const RIGGED_SOLDIER_GLB = "/assets/characters/player_soldier.glb?v=16";
 const OFFICER_GLB = "/assets/characters/ww2_soldier_officer.glb";
 const HELMET_GLB = "/assets/characters/ww2_soldier_helmet.glb";
 const M1_GARAND_GLB = "/assets/weapons/m1_garand.glb";

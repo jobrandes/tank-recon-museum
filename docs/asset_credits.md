@@ -12,7 +12,7 @@ Track every external 3D model, HDRI, PBR texture set, and prop used in this proj
 | `rough_concrete` | PBR Texture | `game/public/assets/textures/concrete/` | https://polyhaven.com/a/rough_concrete | Poly Haven | CC0 | 1K WWII observation bunker casemate |
 | `byzantine_stone_wall` | PBR Texture | `game/public/assets/textures/stone/` | https://polyhaven.com/a/byzantine_stone_wall | Poly Haven | CC0 | 1K Normandy stone farmhouse & barn |
 | `dark_wooden_planks` | PBR Texture | `game/public/assets/textures/planks/` | https://polyhaven.com/a/dark_wooden_planks | Poly Haven | CC0 | 1K bridge deck, barn doors, shutters |
-| `boulder_01` | Scanned Rock (GLB) | `game/public/assets/models/scanned_boulder.glb` | https://polyhaven.com/a/boulder_01 | Poly Haven | CC0 | 1K photoreal scanned boulder (optimized in Blender) |
+| `scanned_boulder` | Procedural Rock (GLB) | `game/public/assets/models/scanned_boulder.glb` | https://polyhaven.com/a/rock_boulder_cracked | Procedural mesh + Poly Haven PBR | CC0 | Sprint 16 clean low-poly Normandy field boulder (320 tris, smooth-shaded, cube-projected UVs, 424 KB WebP) using `rock_boulder_cracked` PBR |
 | `grass_medium_01` | Scanned Grass (GLB) | `game/public/assets/models/scanned_grass.glb` | https://polyhaven.com/a/grass_medium_01 | Poly Haven | CC0 | 1K alpha-masked grass cluster (`tall_a_LOD0`, 290 tris) |
 | `shrub_01` | Scanned Shrub (GLB) | `game/public/assets/models/scanned_shrub.glb` | https://polyhaven.com/a/shrub_01 | Poly Haven | CC0 | 1K scanned hedgerow shrub |
 | `island_tree_02` | Scanned Tree (GLB) | `game/public/assets/models/scanned_tree.glb` | https://polyhaven.com/a/island_tree_02 | Poly Haven | CC0 | 1K scanned bark, branches & alpha leaf cards (optimized in Blender) |
