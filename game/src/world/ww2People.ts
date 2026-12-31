@@ -18,7 +18,7 @@ export interface NpcDialogueSpec {
   z: number;
   facingDeg: number;
   heightScale?: number;
-  /** Optional June 1944 WWII period weapon GLB slung diagonally across the back. */
+  /** Optional August 1944 WWII period weapon GLB slung diagonally across the back. */
   weaponUrl?: string;
   /** Gentle idle look-around yaw sway amplitude in radians (0 = steady watch). */
   lookSwayRad?: number;
@@ -269,7 +269,7 @@ export class WW2PeopleManager {
       new Set(SKETCHFAB_NPCS.map((n) => n.weaponUrl).filter((u): u is string => Boolean(u)))
     );
 
-    // Load our rigged Mixamo soldier (Idle clip) + all 3 period-accurate June 1944 weapons in parallel
+    // Load our rigged Mixamo soldier (Idle clip) + all 3 period-accurate August 1944 weapons in parallel
     let riggedProto: THREE.Group | null = null;
     let idleClip: THREE.AnimationClip | null = null;
     const fallbackCache = new Map<string, THREE.Group>();
@@ -366,7 +366,7 @@ export class WW2PeopleManager {
       const hScale = spec.heightScale ?? 1.0;
       inner.scale.setScalar(hScale);
 
-      // Attach period-accurate June 1944 weapon shifted cleanly beside the pack along the right shoulder strap
+      // Attach period-accurate August 1944 weapon shifted cleanly beside the pack along the right shoulder strap
       if (spec.weaponUrl) {
         const wProto = weaponCache.get(spec.weaponUrl);
         if (wProto) {

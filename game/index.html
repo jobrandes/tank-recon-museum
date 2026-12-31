@@ -23,7 +23,7 @@
       <div id="loading-overlay">
         <div class="loader-card">
           <div class="loader-spinner"></div>
-          <p class="loader-eyebrow">NORMANDY &bull; JUNE 1944</p>
+          <p class="loader-eyebrow">NORMANDY &bull; AUGUST 1944</p>
           <h1 id="loading-title">1944: RECON</h1>
           <p id="loading-status">Preparing Golden Hour countryside…</p>
         </div>
@@ -33,7 +33,7 @@
       <section id="title-screen" class="title-screen hidden" aria-label="Game Title Screen">
         <div class="title-vignette"></div>
         <div class="title-content">
-          <span class="title-eyebrow">JUNE 1944 &bull; NORMANDY SECTOR</span>
+          <span class="title-eyebrow">AUGUST 1944 &bull; NORMANDY BREAKOUT</span>
           <h1 class="game-logo">1944: RECON</h1>
           <p class="game-subtitle">Normandy Open-World Historical Exploration</p>
           <div class="title-actions">
@@ -41,6 +41,7 @@
             <div class="title-secondary-row">
               <button id="btn-title-journal" class="title-sec-btn">FIELD JOURNAL</button>
               <button id="btn-title-settings" class="title-sec-btn">SETTINGS</button>
+              <button id="btn-title-credits" class="title-sec-btn">CREDITS</button>
             </div>
           </div>
         </div>
@@ -210,7 +211,27 @@
             <button id="btn-settings-inspect" class="ghost-btn">Sherman Archive</button>
             <button id="btn-settings-title" class="ghost-btn">Title Screen</button>
           </div>
+          <div class="settings-credits-row">
+            <button id="btn-settings-credits" class="ghost-btn compact-credits-btn">Asset Credits &amp; Licenses</button>
+          </div>
           <p id="settings-build-stamp" class="settings-build-stamp"></p>
+        </div>
+      </div>
+
+      <!-- Asset Credits & Licenses Modal -->
+      <div id="credits-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Asset Credits">
+        <div class="modal-card credits-card">
+          <div class="modal-header">
+            <div>
+              <span class="eyebrow">OPEN &amp; COMMERCIAL ATTRIBUTIONS</span>
+              <h2>Asset Credits</h2>
+            </div>
+            <button id="close-credits" class="icon-btn large" title="Close Credits">✕</button>
+          </div>
+          <p class="credits-intro">
+            1944: RECON (August 1944 &bull; Normandy Breakout) is built with open CC0, CC-BY-4.0, and free commercial 3D assets.
+          </p>
+          <div id="credits-list" class="credits-list"></div>
         </div>
       </div>
 

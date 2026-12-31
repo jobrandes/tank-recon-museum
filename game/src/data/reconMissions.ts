@@ -41,7 +41,7 @@ export const RECON_MISSIONS: ReconMission[] = [
     targetHotspotId: "hvss",
     unlocks: ["hvss"],
     explanation:
-      "Spot on! Vertical Volute Spring Suspension (VVSS) bogies carried June 1944 Normandy Shermans and early M4A3(76)W tanks, before the wider HVSS “Easy Eight” arrived in December 1944.",
+      "Spot on! Vertical Volute Spring Suspension (VVSS) bogies carried August 1944 Normandy Breakout Shermans including the M4A3(76)W, before the wider HVSS “Easy Eight” arrived in December 1944.",
     points: 100,
   },
   {
@@ -62,18 +62,18 @@ export const RECON_MISSIONS: ReconMission[] = [
     step: 3,
     type: "quiz",
     code: "INTEL-01",
-    prompt: "Which Sherman variants actually landed in Normandy in June 1944?",
-    hint: "Think about which main gun came first before the later 76 mm and December 1944 “Easy Eight” upgrades.",
+    prompt: "During the August 1944 Normandy Breakout (post-Operation Cobra), which upgraded Sherman was entering frontline service with the 76 mm gun?",
+    hint: "Our tank is set in August 1944—after the June 75 mm landings, and before December’s HVSS “Easy Eight.”",
     options: [
       { id: "a", text: "M4A3E8 “Easy Eight” with HVSS tracks" },
-      { id: "b", text: "75 mm M4 & M4A1 Shermans (76 mm arrived July–Aug 1944)" },
+      { id: "b", text: "M4A3(76)W with VVSS tracks (following July’s M4A1(76)W)" },
       { id: "c", text: "Post-war M48 Patton tanks" },
       { id: "d", text: "WWI Mark IV landships" },
     ],
     correctOptionId: "b",
     unlocks: ["history-easy8"],
     explanation:
-      "Correct! June 1944 Normandy landings used 75 mm M4/M4A1 Shermans. The M4A1(76)W arrived in July, the M4A3(76)W in August, and the HVSS “Easy Eight” (M4A3E8) in December 1944.",
+      "Correct! Following the June 1944 75 mm landings and Operation Cobra, the M4A1(76)W arrived in July and the welded-hull M4A3(76)W entered Normandy in August 1944. The HVSS “Easy Eight” (M4A3E8) arrived in December 1944.",
     points: 150,
   },
   {
@@ -130,7 +130,7 @@ export const FIELD_MANUAL_ENTRIES: FieldManualEntry[] = [
     title: "VVSS Suspension & Later HVSS",
     specLine: "16.5-inch tracks • Vertical Volute Spring Suspension",
     summary:
-      "June 1944 Normandy Shermans and early M4A3(76)W tanks rode on VVSS vertical coil bogies. Later in December 1944, the M4A3E8 “Easy Eight” introduced wider 23-inch HVSS tracks for deep mud and snow.",
+      "August 1944 Normandy Breakout Shermans—including the M4A3(76)W—rode on VVSS vertical coil bogies. Later in December 1944, the M4A3E8 “Easy Eight” introduced wider 23-inch HVSS tracks for deep mud and snow.",
     funFact: "Mechanics loved VVSS because bogie assemblies could be unbolted and swapped right in the field!",
   },
   {
@@ -145,10 +145,10 @@ export const FIELD_MANUAL_ENTRIES: FieldManualEntry[] = [
   {
     id: "history-easy8",
     category: "HISTORY",
-    title: "Sherman Timeline: June to Dec 1944",
+    title: "Sherman Timeline: August 1944 Breakout",
     specLine: "M4/M4A1 (Jun) → M4A3(76)W (Aug) → M4A3E8 (Dec)",
     summary:
-      "Our stylized model depicts an M4A3(76)W-style welded-hull Sherman with a 76 mm gun and VVSS bogies. Historically, 75 mm M4/M4A1 Shermans landed in June 1944 Normandy, while the HVSS “Easy Eight” (M4A3E8) arrived later in December 1944.",
+      "Set in August 1944 during the Normandy Breakout (post-Operation Cobra), our M4A3(76)W welded-hull Sherman with its 76 mm gun and VVSS bogies is historically accurate for the campaign. Wider HVSS “Easy Eight” (M4A3E8) tanks arrived later in December 1944.",
     funFact: "Over 49,000 Sherman tanks of all versions were built—more than any other American tank.",
   },
   {

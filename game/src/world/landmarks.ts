@@ -1053,8 +1053,8 @@ export function buildVillageCrossroads(
     root.add(dirt);
   };
 
-  // Swap flat placeholder Café & Barn with real normalized Sketchfab Normandy `.glb` models + stone skirts & AO collars
-  // Also expand Village Crossroads into a 9-structure Normandy hamlet with war-damaged ruins framing all 4 approaches.
+  // Swap flat placeholder Café & Barn with real normalized Sketchfab Normandy `.glb` models + stone skirts & AO collars.
+  // Sprint 13.2: Removed shredded photogrammetry ruins to keep the crossroads clean, intact, and fast.
   const gltfLoader = new GLTFLoader();
   gltfLoader
     .loadAsync("/assets/models/normandy_stone_house.glb")
@@ -1112,92 +1112,6 @@ export function buildVillageCrossroads(
       barn.visible = false;
     })
     .catch((err) => console.warn("Using procedural Barn fallback:", err));
-
-  // Helper: scatter non-graphic blast scorch marks & loose rubble beside ruined buildings
-  const addBlastScorchAndRubble = (lx: number, lz: number, radius: number, seed: number) => {
-    const gy = localGroundY(lx, lz);
-    const scorch = makeGroundDecal(radius, "#2b2620", 0.56);
-    scorch.position.set(lx, gy + 0.06, lz);
-    root.add(scorch);
-
-    const rr = makeRng(seed);
-    for (let i = 0; i < 8; i++) {
-      const a = rr() * Math.PI * 2;
-      const d = rr() * radius * 0.65;
-      const sx = 0.34 + rr() * 0.62;
-      const sy = 0.20 + rr() * 0.34;
-      const sz = 0.28 + rr() * 0.52;
-      const chunk = new THREE.Mesh(
-        new THREE.BoxGeometry(sx, sy, sz),
-        i % 3 === 0 ? concreteMat : stoneWallMat
-      );
-      const px = lx + Math.cos(a) * d;
-      const pz = lz + Math.sin(a) * d;
-      chunk.position.set(px, localGroundY(px, pz) + sy * 0.34, pz);
-      chunk.rotation.set((rr() - 0.5) * 0.45, rr() * Math.PI, (rr() - 0.5) * 0.45);
-      chunk.castShadow = true;
-      chunk.receiveShadow = true;
-      root.add(chunk);
-    }
-  };
-
-  // Sprint 13: War-damaged / bombed-out corner stone ruins (Blender 5.3.1 WebP PBR)
-  gltfLoader
-    .loadAsync("/assets/models/normandy_ruin_corner.glb")
-    .then((gltf) => {
-      const ruinCornerPlacements: Array<[string, number, number, number, number, number]> = [
-        ["NormandyRuinCorner_SW", -20.5, 19.5, -0.72, -14.2, 16.5],
-        ["NormandyRuinCorner_East", 36.5, -16.5, 0.12, 32.5, -11.5],
-      ];
-      for (const [name, rx, rz, rotY, sx, sz] of ruinCornerPlacements) {
-        const ruin = gltf.scene.clone(true);
-        ruin.name = name;
-        ruin.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-          }
-        });
-        const gy = minCornerGroundY(rx, rz, 5.4, 4.4);
-        ruin.position.set(rx, gy - 0.28, rz);
-        ruin.rotation.y = rotY;
-        ruin.add(makeFoundationSkirt(10.4, 8.2, stoneWallMat, 2.2));
-        root.add(ruin);
-        addBuildingGroundCollar(rx, rz, rotY, 5.8, 4.9);
-        addBlastScorchAndRubble(sx, sz, 4.2, name.length * 137);
-        addCollider(rx, rz, 5.9);
-      }
-    })
-    .catch((err) => console.warn("Could not load normandy_ruin_corner.glb:", err));
-
-  // Sprint 13: War-damaged / bombed-out rowhouse shells (Blender 5.3.1 WebP PBR)
-  gltfLoader
-    .loadAsync("/assets/models/normandy_ruin_rowhouse.glb")
-    .then((gltf) => {
-      const rowhousePlacements: Array<[string, number, number, number, number, number]> = [
-        ["NormandyRuinRowhouse_NE", 16.8, -34.5, -Math.PI / 2 + 0.08, 12.6, -32.2],
-        ["NormandyRuinRowhouse_West", -36.5, -16.5, 0.06, -33.0, -11.2],
-      ];
-      for (const [name, rx, rz, rotY, sx, sz] of rowhousePlacements) {
-        const ruin = gltf.scene.clone(true);
-        ruin.name = name;
-        ruin.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-          }
-        });
-        const gy = minCornerGroundY(rx, rz, 5.8, 4.2);
-        ruin.position.set(rx, gy - 0.28, rz);
-        ruin.rotation.y = rotY;
-        ruin.add(makeFoundationSkirt(11.0, 7.6, stoneWallMat, 2.2));
-        root.add(ruin);
-        addBuildingGroundCollar(rx, rz, rotY, 6.2, 4.6);
-        addBlastScorchAndRubble(sx, sz, 4.5, name.length * 191);
-        addCollider(rx, rz, 6.0);
-      }
-    })
-    .catch((err) => console.warn("Could not load normandy_ruin_rowhouse.glb:", err));
 
   // 4. Building C: Field Motor Pool / Repair Garage (SE corner)
   const garageGroundY = minCornerGroundY(16.8, 17.5, 5.8, 5.2);

@@ -14,6 +14,7 @@ import { VirtualThumbstick, VirtualLookPad, installPinchZoomLock } from "./ui/to
 import { loadAssetCatalog, tryLoadOptionalAsset, type LoadedCatalogObject } from "./engine/assetCatalog";
 import { Minimap } from "./ui/minimap";
 import { SHERMAN_HOTSPOTS, type HotspotSpec } from "./data/shermanData";
+import { initCreditsModal } from "./ui/creditsModal";
 import { RECON_MISSIONS, FIELD_MANUAL_ENTRIES, type ReconMission } from "./data/reconMissions";
 import { SoundEngine } from "./audio/soundEngine";
 
@@ -118,6 +119,7 @@ async function bootstrap(): Promise<void> {
   const stampText = typeof __BUILD_STAMP__ === "string" ? __BUILD_STAMP__ : "build dev";
   if (buildStampEl) buildStampEl.textContent = stampText;
   if (settingsBuildStampEl) settingsBuildStampEl.textContent = stampText;
+  initCreditsModal();
 
   const canvas = document.getElementById("scene-canvas") as HTMLCanvasElement;
   const hotspotLayer = document.getElementById("hotspot-layer")!;
