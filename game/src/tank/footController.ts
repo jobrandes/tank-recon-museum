@@ -67,9 +67,14 @@ export class FootController {
   private pendingYawDelta = 0;
   private pendingPitchDelta = 0;
 
-  // Exterior building doorway triggers
-  readonly farmhouseDoor = new THREE.Vector3(-12.8, 0, -70.6);
+  // Exterior building doorway triggers (exact transformed center of Farmhouse HQ double doors)
+  readonly farmhouseDoor = new THREE.Vector3(-15.23, 0, -72.29);
   readonly bunkerSlit = new THREE.Vector3(16.0, 0, -98.8);
+
+  /** Live world center of the Farmhouse HQ front double door (matches GLB transform exactly). */
+  private get activeFarmhouseDoor(): THREE.Vector3 {
+    return this.world.hqDoorWorldPos ?? this.farmhouseDoor;
+  }
 
   // Sprint 19.1: Proximity auto-opening double oak door state & cooldown
   private extDoorOpen = false;
@@ -429,15 +434,16 @@ export class FootController {
   }
 
   enterFieldHq(): void {
-    // Save an exit position safely outside the doorway threshold (at least 3.1m away)
-    const dx = this.pos.x - this.farmhouseDoor.x;
-    const dz = this.pos.z - this.farmhouseDoor.z;
+    // Save an exit position safely down the front steps (~4.3m out along the front facade normal)
+    const door = this.activeFarmhouseDoor;
+    const dx = this.pos.x - door.x;
+    const dz = this.pos.z - door.z;
     const d = Math.hypot(dx, dz) || 1;
-    const returnDist = Math.max(3.15, d);
+    const returnDist = Math.max(4.3, d);
     this.outdoorReturnPos.set(
-      this.farmhouseDoor.x + (dx / d) * returnDist,
+      door.x + (dx / d) * returnDist,
       0,
-      this.farmhouseDoor.z + (dz / d) * returnDist
+      door.z + (dz / d) * returnDist
     );
     this.outdoorReturnYaw = Math.atan2(dx, dz); // face outward toward farmyard on exit
 
@@ -658,10 +664,11 @@ export class FootController {
         this.onAutoDoorTransition?.("exit");
       }
     } else {
-      const dist = Math.hypot(this.pos.x - this.farmhouseDoor.x, this.pos.z - this.farmhouseDoor.z);
-      if (dist <= 2.25) {
+      const door = this.activeFarmhouseDoor;
+      const dist = Math.hypot(this.pos.x - door.x, this.pos.z - door.z);
+      if (dist <= 3.6) {
         this.extDoorOpen = true;
-      } else if (dist > 3.2) {
+      } else if (dist > 4.6) {
         this.extDoorOpen = false;
       }
       const targetOpen = this.extDoorOpen ? 1 : 0;
@@ -674,7 +681,7 @@ export class FootController {
       if (this.world.hqDoorLeft) this.world.hqDoorLeft.rotation.y = -openRad;
       if (this.world.hqDoorRight) this.world.hqDoorRight.rotation.y = openRad;
 
-      if (this.doorCooldown <= 0 && dist <= 1.35) {
+      if (this.doorCooldown <= 0 && dist <= 1.85) {
         this.doorCooldown = 1.25;
         this.onAutoDoorTransition?.("enter");
       }

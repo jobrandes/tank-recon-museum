@@ -775,7 +775,17 @@ export function buildStoneFarmhouse(
     g.add(bale);
   }
 
-  colliders.push({ x, z, radius: 7.4, kind: "prop" });
+  // Sprint 19.1: Leave the front oak doorway & stone steps open so the player can walk right up
+  // and through the auto-opening double doors, while keeping the rest of the farmhouse solid.
+  const rot = -0.32;
+  const addLocalCollider = (lx: number, lz: number, radius: number) => {
+    const wx = x + lx * Math.cos(rot) + lz * Math.sin(rot);
+    const wz = z - lx * Math.sin(rot) + lz * Math.cos(rot);
+    colliders.push({ x: wx, z: wz, radius, kind: "prop" });
+  };
+  addLocalCollider(-3.8, 0.2, 3.1); // West wing wall
+  addLocalCollider(3.8, 0.2, 3.1);  // East wing wall
+  addLocalCollider(0.0, -1.6, 2.7); // Rear wall core
   return g;
 }
 

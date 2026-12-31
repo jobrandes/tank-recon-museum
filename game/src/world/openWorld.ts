@@ -284,6 +284,7 @@ export class OpenWorld {
   readonly markers: DiscoveryMarker[] = [];
   hqDoorLeft: THREE.Object3D | null = null;
   hqDoorRight: THREE.Object3D | null = null;
+  hqDoorWorldPos: THREE.Vector3 | null = null;
 
   private waterMesh: THREE.Mesh;
   private waterUniforms = {
@@ -1464,6 +1465,15 @@ export class OpenWorld {
       onFarmhouseDoorsLoaded: (left, right) => {
         this.hqDoorLeft = left;
         this.hqDoorRight = right;
+        if (left && right) {
+          left.updateWorldMatrix(true, false);
+          right.updateWorldMatrix(true, false);
+          const lp = new THREE.Vector3();
+          const rp = new THREE.Vector3();
+          left.getWorldPosition(lp);
+          right.getWorldPosition(rp);
+          this.hqDoorWorldPos = lp.add(rp).multiplyScalar(0.5);
+        }
       },
     }).then((sets) => {
       this.lodSets = sets;
