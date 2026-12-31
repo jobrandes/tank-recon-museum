@@ -41,9 +41,16 @@ export class FootController {
   private animActions: Partial<Record<"idle" | "walk" | "run", THREE.AnimationAction>> = {};
   private activeAnim: "idle" | "walk" | "run" | null = null;
   private avatarAllowed = true;
+  private animPaused = false;
   private avatarLoadPromise: Promise<void> | null = null;
   private camBlend = 0; // 0 = 1st-person, 1 = 3rd-person over-the-shoulder
-  private idleTime = 0;
+  private readonly onVisibilityChange = () => {
+    if (document.hidden) {
+      this.pauseAnimation(true);
+    } else if (this.avatarAllowed) {
+      this.resumeAnimation();
+    }
+  };
 
   private stepAccum = 0;
   private bobTime = 0;
@@ -93,6 +100,7 @@ export class FootController {
       this.yaw -= dx * sens;
       this.pitch = THREE.MathUtils.clamp(this.pitch + dy * (sens * 0.78), -0.45, 0.72);
     });
+    document.addEventListener("visibilitychange", this.onVisibilityChange);
   }
 
   spawnAt(x: number, z: number, yaw: number, pitch = 0.08): void {
@@ -104,6 +112,7 @@ export class FootController {
     this.avatarYaw = yaw;
     this.pitch = pitch;
     this.speed = 0;
+    this.resetAnimation();
     this.syncAvatar();
   }
 
@@ -111,13 +120,15 @@ export class FootController {
     if (this.avatarLoadPromise) return this.avatarLoadPromise;
     const loader = new GLTFLoader();
     this.avatarLoadPromise = loader
-      .loadAsync("/assets/characters/ww2_player_animated.glb")
+      .loadAsync("/assets/characters/player_soldier.glb")
       .then((gltf) => {
         const model = gltf.scene;
         model.traverse((obj) => {
           if (obj instanceof THREE.Mesh) {
             obj.castShadow = true;
             obj.receiveShadow = true;
+            // Ensure skinned meshes stay crisp in 3rd-person and never get culled off-axis
+            obj.frustumCulled = false;
           }
         });
         this.avatarModel = model;
@@ -128,22 +139,25 @@ export class FootController {
         if (gltf.animations && gltf.animations.length > 0) {
           this.avatarMixer = new THREE.AnimationMixer(model);
           for (const clip of gltf.animations) {
-            const key = clip.name.toLowerCase();
             const action = this.avatarMixer.clipAction(clip);
-            action.loop = THREE.LoopRepeat;
-            if (key.includes("idle")) this.animActions.idle = action;
-            else if (key.includes("walk")) this.animActions.walk = action;
-            else if (key.includes("run") || key.includes("jog")) this.animActions.run = action;
+            action.setLoop(THREE.LoopRepeat, Infinity);
+            action.clampWhenFinished = false;
+            const exact = clip.name;
+            const key = clip.name.toLowerCase();
+            if (exact === "Idle" || (!this.animActions.idle && key.includes("idle"))) {
+              this.animActions.idle = action;
+            } else if (exact === "Walk" || (!this.animActions.walk && key.includes("walk"))) {
+              this.animActions.walk = action;
+            } else if (exact === "Run" || (!this.animActions.run && (key.includes("run") || key.includes("jog")))) {
+              this.animActions.run = action;
+            }
           }
-          if (this.animActions.idle) {
-            this.activeAnim = "idle";
-            this.animActions.idle.reset().play();
-          }
+          this.resetAnimation();
         }
         this.syncAvatar();
       })
       .catch((err) => {
-        console.warn("Failed to load animated player soldier avatar:", err);
+        console.warn("Failed to load player_soldier.glb avatar:", err);
       });
     return this.avatarLoadPromise;
   }
@@ -153,11 +167,58 @@ export class FootController {
     const nextAction = this.animActions[next];
     if (!nextAction) return;
     const prevAction = this.activeAnim ? this.animActions[this.activeAnim] : undefined;
-    nextAction.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(fadeSec).play();
+    nextAction.enabled = true;
+    nextAction.reset().setEffectiveTimeScale(1).setEffectiveWeight(1);
     if (prevAction && prevAction !== nextAction) {
-      prevAction.fadeOut(fadeSec);
+      prevAction.crossFadeTo(nextAction, fadeSec, false);
+      nextAction.play();
+    } else {
+      nextAction.fadeIn(fadeSec).play();
     }
     this.activeAnim = next;
+  }
+
+  /**
+   * Immediately reset skeletal animation to a crisp neutral Idle frame (used when
+   * spawning, entering/exiting HQ, exiting a vehicle, or resuming from tab hide).
+   */
+  resetAnimation(): void {
+    this.speed = 0;
+    if (!this.avatarMixer) return;
+    this.avatarMixer.stopAllAction();
+    this.avatarMixer.setTime(0);
+    this.activeAnim = null;
+    if (this.animActions.idle) {
+      const idle = this.animActions.idle;
+      idle.enabled = true;
+      idle.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();
+      this.activeAnim = "idle";
+    }
+    this.avatarMixer.update(0);
+  }
+
+  /**
+   * Pause mixer advancement cleanly (e.g. tab hidden via `visibilitychange` or entering a vehicle).
+   */
+  pauseAnimation(resetToIdle = false): void {
+    this.animPaused = true;
+    if (resetToIdle) {
+      this.resetAnimation();
+    }
+    if (this.avatarMixer) {
+      this.avatarMixer.timeScale = 0;
+    }
+  }
+
+  /**
+   * Resume mixer advancement cleanly after returning from background or exiting a vehicle.
+   */
+  resumeAnimation(): void {
+    this.animPaused = false;
+    if (this.avatarMixer) {
+      this.avatarMixer.timeScale = 1;
+    }
+    this.syncAvatar();
   }
 
   getEyeCameraPose(): { pos: THREE.Vector3; look: THREE.Vector3 } {
@@ -317,6 +378,11 @@ export class FootController {
 
   setAvatarVisible(v: boolean): void {
     this.avatarAllowed = v;
+    if (!v) {
+      this.pauseAnimation(true);
+    } else if (!document.hidden) {
+      this.resumeAnimation();
+    }
     this.syncAvatar();
   }
 
@@ -453,10 +519,9 @@ export class FootController {
       this.pos.y = getTerrainHeight(this.pos.x, this.pos.z);
     }
 
-    this.idleTime += dt;
     this.syncAvatar();
-    if (this.avatarMixer) {
-      this.avatarMixer.update(dt);
+    if (this.avatarMixer && !this.animPaused && this.avatarGroup.visible) {
+      this.avatarMixer.update(Math.min(0.05, dt));
     }
 
     // Smoothly blend between 1st-person eye view and over-the-shoulder 3rd-person camera
@@ -500,27 +565,24 @@ export class FootController {
     this.avatarGroup.position.set(this.pos.x, this.pos.y - 0.02, this.pos.z);
     this.avatarGroup.rotation.y = this.avatarYaw;
 
-    // Drive real skeletal Idle / Walk / Run clips via AnimationMixer
+    // Drive real Mixamo skeletal Idle / Walk / Run clips via AnimationMixer
     if (this.avatarMixer && (this.animActions.idle || this.animActions.walk || this.animActions.run)) {
-      if (this.speed > 4.9 && this.animActions.run) {
-        this.setAvatarAnimState("run", 0.2);
-        this.animActions.run.setEffectiveTimeScale(THREE.MathUtils.clamp(this.speed / 6.6, 0.85, 1.38));
-      } else if (this.speed > 0.35 && this.animActions.walk) {
-        this.setAvatarAnimState("walk", 0.2);
-        this.animActions.walk.setEffectiveTimeScale(THREE.MathUtils.clamp(this.speed / 3.8, 0.72, 1.35));
-      } else {
-        this.setAvatarAnimState("idle", 0.24);
-        this.animActions.idle?.setEffectiveTimeScale(1.0);
+      if (show && !this.animPaused) {
+        if (this.speed > 4.9 && this.animActions.run) {
+          this.setAvatarAnimState("run", 0.2);
+          this.animActions.run.setEffectiveTimeScale(THREE.MathUtils.clamp(this.speed / 6.6, 0.85, 1.38));
+        } else if (this.speed > 0.35 && this.animActions.walk) {
+          this.setAvatarAnimState("walk", 0.2);
+          this.animActions.walk.setEffectiveTimeScale(THREE.MathUtils.clamp(this.speed / 3.8, 0.72, 1.35));
+        } else {
+          this.setAvatarAnimState("idle", 0.24);
+          this.animActions.idle?.setEffectiveTimeScale(1.0);
+        }
       }
       this.avatarModel.position.set(0, 0, 0);
       this.avatarModel.rotation.set(0, 0, 0);
       this.avatarModel.scale.set(1, 1, 1);
-      return;
     }
-
-    // Fallback subtle motion if mixer failed to initialize
-    const breath = Math.sin(this.idleTime * 1.9) * 0.009;
-    this.avatarModel.scale.set(1 + breath * 0.4, 1 + breath, 1 + breath * 0.4);
   }
 
   canMountTank(parkedTankPos: THREE.Vector3): boolean {

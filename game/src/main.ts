@@ -1052,6 +1052,7 @@ async function bootstrap(): Promise<void> {
     sound.click();
     sound.setEngineProfile(v.profile.id);
     sound.setEngine(true);
+    foot.pauseAnimation(true);
     foot.setAvatarVisible(false);
     const target = foot.getCameraPose().look;
     fleet.enter(v.profile.id, manager.camera.position, target);
@@ -1074,6 +1075,7 @@ async function bootstrap(): Promise<void> {
       foot.spawnAt(result.exitPos.x, result.exitPos.z, result.exitYaw, 0.08);
     }
     foot.setAvatarVisible(true);
+    foot.resumeAnimation();
     syncFootCamButton();
     exitGlideT = 0;
     vehicleSpeedo.classList.add("hidden");
@@ -1621,6 +1623,12 @@ async function bootstrap(): Promise<void> {
   const projVec = new THREE.Vector3();
   let lastTime = performance.now();
   const startTime = lastTime;
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+      lastTime = performance.now();
+    }
+  });
 
   function animate(now: number): void {
     requestAnimationFrame(animate);
