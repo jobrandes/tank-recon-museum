@@ -338,45 +338,30 @@ export class FieldHqInterior {
     radioTable.add(makeContactShadow(0.95, 0.58, 0.48, 0.015));
     this.group.add(radioTable);
 
-    // 3. Compact EE-8 field telephone box next to the transceiver on the radio table
-    const phoneGroup = new THREE.Group();
-    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x3b2c1d, roughness: 0.78 });
-    const metalMat = new THREE.MeshStandardMaterial({ color: 0x262825, metalness: 0.65, roughness: 0.5 });
-    const phoneCase = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.14), leatherMat);
-    phoneCase.position.y = 0.11;
-    phoneCase.castShadow = true;
-    phoneGroup.add(phoneCase);
-    const handset = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 8), metalMat);
-    handset.rotation.z = Math.PI / 2;
-    handset.position.set(0, 0.235, 0.02);
-    phoneGroup.add(handset);
+    // 3. Detailed EE-8-B field telephone with stitched leather case, brass latch, crank & handset cord
+    const phoneGroup = this.makeEe8FieldPhone();
     phoneGroup.position.set(3.36, 0.78, -0.76);
     phoneGroup.rotation.y = -1.25;
+    phoneGroup.add(makeContactShadow(0.14, 0.12, 0.42, 0.004));
     this.group.add(phoneGroup);
 
-    // 4. Pair of grounded WWII olive-drab jerry cans near SE corner
-    const makeJerryCan = (x: number, z: number, ry: number, color: number) => {
-      const jc = new THREE.Group();
-      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.35 });
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.17), mat);
-      body.position.y = 0.22;
-      body.castShadow = true;
-      body.receiveShadow = true;
-      jc.add(body);
-      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.04), mat);
-      handle.position.set(-0.04, 0.46, 0);
-      jc.add(handle);
-      const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.08, 8), mat);
-      spout.position.set(0.10, 0.46, 0);
-      spout.rotation.z = -0.35;
-      jc.add(spout);
-      jc.position.set(x, 0, z);
-      jc.rotation.y = ry;
-      jc.add(makeContactShadow(0.24, 0.16, 0.45, 0.014));
-      return jc;
-    };
-    this.group.add(makeJerryCan(3.65, 2.55, 0.42, 0x424a38));
-    this.group.add(makeJerryCan(3.98, 2.22, -0.25, 0x4b4739));
+    // 4. Pair of sculpted, stenciled 5-gallon WWII jerry cans (GAS & WATER) near SE corner
+    const gasCan = this.makeWw2JerryCan(0x455038, "GAS", "5 GAL • ORD");
+    gasCan.position.set(3.65, 0, 2.55);
+    gasCan.rotation.y = 0.42;
+    this.group.add(gasCan);
+
+    const waterCan = this.makeWw2JerryCan(0x525245, "WATER", "US • 1944");
+    waterCan.position.set(3.98, 0, 2.22);
+    waterCan.rotation.y = -0.25;
+    this.group.add(waterCan);
+
+    // 4b. Rugged brass & olive-drab WWII Coleman/hurricane field lantern atop the map table
+    const lantern = this.makeWw2FieldLantern();
+    lantern.position.set(0.76, 0.78, -0.58);
+    lantern.rotation.y = 0.35;
+    lantern.add(makeContactShadow(0.13, 0.13, 0.45, 0.004));
+    this.group.add(lantern);
 
     // 5. Detailed rolled canvas field bedroll with woven texture, folded spiral ends & leather buckle straps in SW corner
     const bedroll = this.makeCanvasBedroll();
@@ -391,6 +376,368 @@ export class FieldHqInterior {
     footlocker.rotation.y = 0.04;
     footlocker.add(makeContactShadow(0.62, 0.36, 0.54, 0.014));
     this.group.add(footlocker);
+  }
+
+  /** Builds a sculpted, stenciled 5-gallon WWII jerry can with X-emboss ribs, tri-bar handle & angled spout. */
+  private makeWw2JerryCan(baseHex: number, label: string, subLabel: string): THREE.Group {
+    const jc = new THREE.Group();
+    const w = 256;
+    const h = 384;
+    const col = document.createElement("canvas");
+    col.width = w;
+    col.height = h;
+    const ctx = col.getContext("2d")!;
+
+    const rgh = document.createElement("canvas");
+    rgh.width = w;
+    rgh.height = h;
+    const rctx = rgh.getContext("2d")!;
+
+    const baseColor = new THREE.Color(baseHex);
+    ctx.fillStyle = `#${baseColor.getHexString()}`;
+    ctx.fillRect(0, 0, w, h);
+    rctx.fillStyle = "rgb(148,148,148)";
+    rctx.fillRect(0, 0, w, h);
+
+    // Subtle edge wear & lower grime gradient
+    const dirt = ctx.createLinearGradient(0, h * 0.68, 0, h);
+    dirt.addColorStop(0, "rgba(28,22,16,0)");
+    dirt.addColorStop(1, "rgba(24,18,12,0.44)");
+    ctx.fillStyle = dirt;
+    ctx.fillRect(0, h * 0.68, w, h * 0.32);
+
+    // Embossed X-rib depression shading & highlight bevels (classic WWII jerry can silhouette)
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(18,18,14,0.48)";
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    ctx.moveTo(46, 118);
+    ctx.lineTo(w - 46, h - 68);
+    ctx.moveTo(w - 46, 118);
+    ctx.lineTo(46, h - 68);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(195,190,168,0.22)";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(42, 112);
+    ctx.lineTo(w - 50, h - 74);
+    ctx.moveTo(w - 50, 112);
+    ctx.lineTo(42, h - 74);
+    ctx.stroke();
+
+    // Matching roughness contrast inside the X-ribs
+    rctx.strokeStyle = "rgb(215,215,215)";
+    rctx.lineWidth = 20;
+    rctx.beginPath();
+    rctx.moveTo(46, 118);
+    rctx.lineTo(w - 46, h - 68);
+    rctx.moveTo(w - 46, 118);
+    rctx.lineTo(46, h - 68);
+    rctx.stroke();
+
+    // Small paint chips along rim corners
+    for (let i = 0; i < 42; i++) {
+      const px = i % 2 === 0 ? 6 + ((i * 19) % 24) : w - 8 - ((i * 17) % 24);
+      const py = (i * 29) % h;
+      ctx.fillStyle = "rgba(142,140,132,0.45)";
+      ctx.fillRect(px, py, 3, 5);
+      rctx.fillStyle = "rgb(82,82,82)";
+      rctx.fillRect(px, py, 3, 5);
+    }
+
+    // Stenciled GAS / WATER label across upper flank
+    ctx.fillStyle = "rgba(228,218,184,0.82)";
+    ctx.font = "bold 46px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(label, w * 0.5, 62);
+    ctx.font = "bold 20px monospace";
+    ctx.fillStyle = "rgba(218,208,174,0.68)";
+    ctx.fillText(subLabel, w * 0.5, 90);
+
+    const map = new THREE.CanvasTexture(col);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const roughnessMap = new THREE.CanvasTexture(rgh);
+
+    const sideMat = new THREE.MeshStandardMaterial({
+      map,
+      roughnessMap,
+      bumpMap: roughnessMap,
+      bumpScale: 0.02,
+      roughness: 0.64,
+      metalness: 0.42,
+    });
+    const metalMat = new THREE.MeshStandardMaterial({
+      color: baseHex,
+      roughness: 0.58,
+      metalness: 0.46,
+    });
+    const capMat = new THREE.MeshStandardMaterial({
+      color: 0x262823,
+      roughness: 0.48,
+      metalness: 0.72,
+    });
+
+    // Main stamped body
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.175), [
+      metalMat,
+      metalMat,
+      metalMat,
+      metalMat,
+      sideMat,
+      sideMat,
+    ]);
+    body.position.y = 0.21;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    jc.add(body);
+
+    // Subtle upper shoulder bevel block & stamped center weld seam
+    const shoulder = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.036, 0.15), metalMat);
+    shoulder.position.y = 0.435;
+    shoulder.castShadow = true;
+    jc.add(shoulder);
+
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.326, 0.425, 0.014), metalMat);
+    seam.position.y = 0.21;
+    jc.add(seam);
+
+    // Classic WWII tri-bar top carrying handle (3 parallel steel bars)
+    for (const sz of [-0.042, 0, 0.042]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.018, 0.018), metalMat);
+      bar.position.set(-0.045, 0.478, sz);
+      bar.castShadow = true;
+      jc.add(bar);
+    }
+    for (const sx of [-0.125, 0.035]) {
+      const riser = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.052, 0.105), metalMat);
+      riser.position.set(sx, 0.456, 0);
+      jc.add(riser);
+    }
+
+    // Angled filler neck + cam-lock spout cap
+    const spoutGroup = new THREE.Group();
+    spoutGroup.position.set(0.105, 0.435, 0);
+    spoutGroup.rotation.z = -0.38;
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.068, 12), capMat);
+    neck.position.y = 0.026;
+    spoutGroup.add(neck);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.024, 12), capMat);
+    cap.position.y = 0.062;
+    spoutGroup.add(cap);
+    jc.add(spoutGroup);
+
+    jc.add(makeContactShadow(0.24, 0.16, 0.48, 0.014));
+    return jc;
+  }
+
+  /** Builds a rugged brass & olive-drab WWII hurricane / Coleman field lantern with warm emissive globe. */
+  private makeWw2FieldLantern(): THREE.Group {
+    const g = new THREE.Group();
+    const odMetal = new THREE.MeshStandardMaterial({ color: 0x3b4230, metalness: 0.56, roughness: 0.48 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xa68946, metalness: 0.78, roughness: 0.36 });
+    const darkIron = new THREE.MeshStandardMaterial({ color: 0x20221e, metalness: 0.72, roughness: 0.52 });
+
+    // Weighted cylindrical fuel fount base + rim lip
+    const baseRim = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.092, 0.018, 16), brassMat);
+    baseRim.position.y = 0.009;
+    baseRim.castShadow = true;
+    g.add(baseRim);
+
+    const fount = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.086, 0.072, 16), odMetal);
+    fount.position.y = 0.054;
+    fount.castShadow = true;
+    fount.receiveShadow = true;
+    g.add(fount);
+
+    // Brass filler cap & valve thumb-wheel on base
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.02, 10), brassMat);
+    cap.position.set(0.052, 0.082, 0.028);
+    cap.rotation.z = -0.35;
+    g.add(cap);
+    const valveStem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.036, 8), brassMat);
+    valveStem.rotation.x = Math.PI / 2;
+    valveStem.position.set(0, 0.095, 0.052);
+    g.add(valveStem);
+    const valveKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.01, 10), darkIron);
+    valveKnob.rotation.x = Math.PI / 2;
+    valveKnob.position.set(0, 0.095, 0.07);
+    g.add(valveKnob);
+
+    // Collar ring beneath glass globe
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.028, 16), brassMat);
+    collar.position.y = 0.104;
+    g.add(collar);
+
+    // Warm emissive glass hurricane globe (slightly bulged center profile)
+    const globeMat = new THREE.MeshStandardMaterial({
+      color: 0xffdf9b,
+      emissive: 0xffb84a,
+      emissiveIntensity: 1.55,
+      roughness: 0.22,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.88,
+    });
+    const globe = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.056, 0.148, 16), globeMat);
+    globe.position.y = 0.192;
+    g.add(globe);
+
+    // Inner bright mantle core
+    const mantle = new THREE.Mesh(
+      new THREE.SphereGeometry(0.022, 10, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfff5d4 })
+    );
+    mantle.position.y = 0.196;
+    g.add(mantle);
+
+    // 4 vertical wire cage struts guarding the globe
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.165, 6), darkIron);
+      strut.position.set(Math.cos(a) * 0.064, 0.192, Math.sin(a) * 0.064);
+      g.add(strut);
+    }
+
+    // Vented olive-drab ventilator hood & brass finial nut
+    const hoodLower = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.072, 0.044, 16), odMetal);
+    hoodLower.position.y = 0.286;
+    hoodLower.castShadow = true;
+    g.add(hoodLower);
+    const hoodCap = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.088, 0.036, 16), odMetal);
+    hoodCap.position.y = 0.326;
+    hoodCap.castShadow = true;
+    g.add(hoodCap);
+    const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.016, 10), brassMat);
+    finial.position.y = 0.352;
+    g.add(finial);
+
+    // Arching wire bail carrying handle
+    const bail = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.0055, 8, 22, Math.PI), darkIron);
+    bail.position.set(0, 0.292, 0);
+    bail.rotation.x = 0.28;
+    g.add(bail);
+
+    return g;
+  }
+
+  /** Builds a detailed WWII EE-8-B field telephone with stitched leather case, brass latch, crank & cord. */
+  private makeEe8FieldPhone(): THREE.Group {
+    const g = new THREE.Group();
+    const w = 256;
+    const h = 256;
+    const col = document.createElement("canvas");
+    col.width = w;
+    col.height = h;
+    const ctx = col.getContext("2d")!;
+
+    // Rich saddle-leather base with subtle pebbled grain
+    ctx.fillStyle = "#4d3522";
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 650; i++) {
+      ctx.fillStyle = i % 2 === 0 ? "rgba(28,16,8,0.16)" : "rgba(138,98,62,0.10)";
+      ctx.fillRect((i * 53) % w, (i * 37) % h, 4, 3);
+    }
+    // Stitched perimeter border seam
+    ctx.strokeStyle = "rgba(196,172,126,0.52)";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 6]);
+    ctx.strokeRect(14, 14, w - 28, h - 28);
+    ctx.setLineDash([]);
+
+    // Faint Signal Corps stencil on flap
+    ctx.fillStyle = "rgba(220,198,148,0.56)";
+    ctx.font = "bold 24px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("EE-8-B", w * 0.5, h * 0.42);
+    ctx.font = "bold 14px monospace";
+    ctx.fillText("SIGNAL CORPS", w * 0.5, h * 0.58);
+
+    const caseTex = new THREE.CanvasTexture(col);
+    caseTex.colorSpace = THREE.SRGBColorSpace;
+    const leatherMat = new THREE.MeshStandardMaterial({
+      map: caseTex,
+      roughness: 0.78,
+      metalness: 0.04,
+    });
+    const strapLeather = new THREE.MeshStandardMaterial({ color: 0x3b2718, roughness: 0.82 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xb09148, metalness: 0.76, roughness: 0.36 });
+    const handsetMat = new THREE.MeshStandardMaterial({ color: 0x1e201e, metalness: 0.38, roughness: 0.42 });
+
+    // Stitched leather case body + slightly overhanging top flap lid
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.21, 0.14), leatherMat);
+    body.position.y = 0.105;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    g.add(body);
+
+    const flap = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.045, 0.15), leatherMat);
+    flap.position.set(0, 0.212, 0.004);
+    flap.castShadow = true;
+    g.add(flap);
+
+    // Front brass clasp latch & rivet plate
+    const latchPlate = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.056, 0.018), brassMat);
+    latchPlate.position.set(0, 0.188, 0.074);
+    g.add(latchPlate);
+    const rivetL = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.012, 8), brassMat);
+    rivetL.rotation.x = Math.PI / 2;
+    rivetL.position.set(-0.07, 0.18, 0.074);
+    g.add(rivetL);
+    const rivetR = rivetL.clone();
+    rivetR.position.x = 0.07;
+    g.add(rivetR);
+
+    // Side brass D-ring + draped leather carrying strap resting along side onto the tabletop
+    for (const sx of [-1, 1]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 6, 12), brassMat);
+      ring.rotation.y = Math.PI / 2;
+      ring.position.set(sx * 0.106, 0.19, 0);
+      g.add(ring);
+    }
+    const strapCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.106, 0.185, 0),
+      new THREE.Vector3(-0.145, 0.11, 0.04),
+      new THREE.Vector3(-0.155, 0.016, 0.095),
+      new THREE.Vector3(-0.06, 0.01, 0.145),
+    ]);
+    const strap = new THREE.Mesh(new THREE.TubeGeometry(strapCurve, 14, 0.011, 6, false), strapLeather);
+    strap.castShadow = true;
+    g.add(strap);
+
+    // Folding side hand-crank magneto handle on right flank
+    const crankArm = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.065, 0.014), brassMat);
+    crankArm.position.set(0.112, 0.115, 0.012);
+    g.add(crankArm);
+    const crankGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.042, 8), handsetMat);
+    crankGrip.rotation.z = Math.PI / 2;
+    crankGrip.position.set(0.132, 0.088, 0.012);
+    g.add(crankGrip);
+
+    // TS-9 handset resting cleanly on top cradle (bar + ear/mouth cups)
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.16, 10), handsetMat);
+    bar.rotation.z = Math.PI / 2;
+    bar.position.set(0, 0.252, 0.015);
+    bar.castShadow = true;
+    g.add(bar);
+    for (const sx of [-0.082, 0.082]) {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.022, 0.036, 12), handsetMat);
+      cup.position.set(sx, 0.244, 0.015);
+      cup.castShadow = true;
+      g.add(cup);
+    }
+
+    // Braided handset cord curving from handset ear-end into front terminal of the case
+    const cordCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.086, 0.242, 0.015),
+      new THREE.Vector3(-0.12, 0.18, 0.075),
+      new THREE.Vector3(-0.085, 0.09, 0.105),
+      new THREE.Vector3(-0.045, 0.165, 0.072),
+    ]);
+    const cord = new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 16, 0.0055, 6, false), handsetMat);
+    g.add(cord);
+
+    return g;
   }
 
   /** Builds a textured canvas field bedroll with subtle wrinkles, spiral folded ends & leather buckle straps. */
@@ -881,16 +1228,52 @@ export class FieldHqInterior {
     };
 
     await Promise.all([
-      // Properly scaled hurricane oil lamp (0.8m native -> 0.54 = ~43cm realistic tabletop lantern)
-      spawn("/assets/interior/oil_lamp.glb", 0.78, 0.78, -0.58, 0.4, 0.54),
       // Vintage field radio seated squarely atop the folding wooden radio table
       spawn("/assets/interior/field_radio.glb", 3.36, 0.78, -1.35, -Math.PI / 2, 1.0),
       // Wooden camp stools flanking the command table
       spawn("/assets/interior/camp_stool.glb", -0.82, 0, 0.56, 0.42, 1.0),
       spawn("/assets/interior/camp_stool.glb", 0.86, 0, 0.52, -0.35, 1.0),
-      // Stacked supply crates in NW corner
-      spawn("/assets/models/scanned_crate.glb", -3.65, 0, -2.75, 0.22, 0.96),
-      spawn("/assets/models/scanned_crate.glb", -3.58, 0.54, -2.80, -0.18, 0.86),
+      // Stacked supply crates in NW corner — compute exact Box3 bounds so zero float gap or overhang
+      (async () => {
+        try {
+          const gltf = await loader.loadAsync("/assets/models/scanned_crate.glb");
+          const lower = gltf.scene;
+          lower.traverse((o) => {
+            if (o instanceof THREE.Mesh) {
+              o.castShadow = true;
+              o.receiveShadow = true;
+            }
+          });
+          lower.scale.setScalar(0.96);
+          lower.rotation.y = 0.22;
+          lower.updateMatrixWorld(true);
+          const lowerBox = new THREE.Box3().setFromObject(lower);
+          const lowerH = lowerBox.max.y - lowerBox.min.y;
+          lower.position.set(-3.65, -lowerBox.min.y, -2.75);
+          this.group.add(lower);
+
+          const lowerShadow = makeContactShadow(0.56, 0.42, 0.55, 0.014);
+          lowerShadow.position.set(-3.65, 0.012, -2.75);
+          lowerShadow.rotation.y = 0.22;
+          this.group.add(lowerShadow);
+
+          const upper = gltf.scene.clone(true);
+          upper.traverse((o) => {
+            if (o instanceof THREE.Mesh) {
+              o.castShadow = true;
+              o.receiveShadow = true;
+            }
+          });
+          upper.scale.setScalar(0.84);
+          upper.rotation.y = 0.14;
+          upper.updateMatrixWorld(true);
+          const upperBox = new THREE.Box3().setFromObject(upper);
+          upper.position.set(-3.65, lowerH - upperBox.min.y - 0.004, -2.75);
+          this.group.add(upper);
+        } catch (err) {
+          console.warn("HQ stacked crates fallback:", err);
+        }
+      })(),
     ]);
   }
 
@@ -907,7 +1290,7 @@ export class FieldHqInterior {
           "Photo-recon pilots flew unarmed P-51 and Spitfire sorties with large-format cameras so HQ cartographers could print updated contour maps overnight!",
         unlockManualId: "hq-recon-map",
         localPos: new THREE.Vector3(0, 0.92, -0.3),
-        radius: 2.35,
+        radius: 1.65,
       },
       {
         id: "hq-radio",
@@ -920,7 +1303,7 @@ export class FieldHqInterior {
           "Because vacuum tubes needed a moment to warm up, operators flipped the standby switch a few seconds before speaking.",
         unlockManualId: "hq-field-radio",
         localPos: new THREE.Vector3(3.25, 0.98, -1.25),
-        radius: 2.2,
+        radius: 1.75,
       },
       {
         id: "hq-board",
@@ -933,7 +1316,7 @@ export class FieldHqInterior {
           "Allied engineers stamped every temporary bridge with a yellow weight-class circle so Sherman drivers knew immediately if a span could hold 32.3 tonnes.",
         unlockManualId: "hq-dispatch-board",
         localPos: new THREE.Vector3(-1.4, 1.4, -roomD * 0.5 + 0.35),
-        radius: 2.3,
+        radius: 1.75,
       },
       {
         id: "hq-exit",
@@ -951,14 +1334,18 @@ export class FieldHqInterior {
     for (const item of items) {
       this.interactables.push({ ...item, discovered: false });
       if (!item.isExit) {
-        const ring = new THREE.Mesh(
-          new THREE.RingGeometry(0.20, 0.27, 24),
-          new THREE.MeshBasicMaterial({ color: 0xf1c764, side: THREE.DoubleSide })
+        // Subtle, grounded small brass glint diamond (replaces thick floating yellow torus rings)
+        const glint = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.036, 0),
+          new THREE.MeshBasicMaterial({
+            color: 0xf4cf73,
+            transparent: true,
+            opacity: 0.58,
+          })
         );
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.copy(item.localPos).setY(item.localPos.y + 0.06);
-        this.group.add(ring);
-        this.markerRings.push(ring);
+        glint.position.copy(item.localPos).setY(item.localPos.y + 0.08);
+        this.group.add(glint);
+        this.markerRings.push(glint);
       }
     }
   }
@@ -993,10 +1380,15 @@ export class FieldHqInterior {
     this.lanternLight.intensity = 15.0 + Math.sin(elapsed * 7.2) * 0.45 + Math.cos(elapsed * 12.6) * 0.22;
     this.markerRings.forEach((r, idx) => {
       const item = this.interactables[idx];
+      const mat = r.material as THREE.MeshBasicMaterial;
       if (item?.discovered) {
-        (r.material as THREE.MeshBasicMaterial).color.setHex(0x6ad48b);
+        mat.color.setHex(0x6ad48b);
+        mat.opacity = 0.28;
+      } else {
+        mat.opacity = 0.42 + Math.sin(elapsed * 2.8 + idx * 1.4) * 0.18;
       }
-      r.scale.setScalar(1 + Math.sin(elapsed * 3.2 + idx) * 0.1);
+      r.rotation.y = elapsed * 1.1 + idx;
+      r.scale.setScalar(0.9 + Math.sin(elapsed * 2.8 + idx) * 0.14);
     });
   }
 }
