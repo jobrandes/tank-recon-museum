@@ -608,6 +608,7 @@ async function bootstrap(): Promise<void> {
   let currentPrompt: ContextPrompt | null = null;
   let binoActive = false;
   let binoYaw = 0.15;
+  let binoPitch = 0;
 
   // Cinematic swoop transition from Title orbit -> First-Person eye level
   let transitionActive = false;
@@ -954,6 +955,7 @@ async function bootstrap(): Promise<void> {
     binoFieldMode = !forceOp4 && distToOp4 > 28;
     binoActive = true;
     binoYaw = binoFieldMode ? foot.yaw : 0.18;
+    binoPitch = binoFieldMode ? THREE.MathUtils.clamp(-foot.pitch * 0.6, -0.35, 0.35) : -0.03;
     const opCount = binoTargets.filter((x) => !x.isStealth && binoSpotted.has(x.id)).length;
     binoSpottedCount.textContent = binoFieldMode
       ? `${stealth.taggedCount}/${stealth.targets.length} Intel`
@@ -1067,17 +1069,22 @@ async function bootstrap(): Promise<void> {
 
   let binoDragging = false;
   let binoLastX = 0;
+  let binoLastY = 0;
   canvas.addEventListener("pointerdown", (e) => {
     if (binoActive) {
       binoDragging = true;
       binoLastX = e.clientX;
+      binoLastY = e.clientY;
     }
   });
   window.addEventListener("pointermove", (e) => {
     if (binoActive && binoDragging) {
       const dx = e.clientX - binoLastX;
+      const dy = e.clientY - binoLastY;
       binoLastX = e.clientX;
+      binoLastY = e.clientY;
       binoYaw -= dx * 0.004;
+      binoPitch = THREE.MathUtils.clamp(binoPitch - dy * 0.0032, -0.42, 0.42);
     }
   });
   window.addEventListener("pointerup", () => {
@@ -1708,6 +1715,7 @@ async function bootstrap(): Promise<void> {
       if (mode !== "play" || isAnyModalOpen()) return;
       if (binoActive) {
         binoYaw -= dx * 0.004 * speedFactor;
+        binoPitch = THREE.MathUtils.clamp(binoPitch - dy * 0.0032 * speedFactor, -0.42, 0.42);
         return;
       }
       if (!fleet.activeId) {
@@ -1723,6 +1731,10 @@ async function bootstrap(): Promise<void> {
     const k = e.key.toLowerCase();
     keys.add(k);
 
+    if (k === "b" && mode === "play" && binoActive) {
+      exitBinoculars();
+      return;
+    }
     if (k === "escape") {
       if (binoActive) {
         exitBinoculars();
@@ -2018,17 +2030,29 @@ async function bootstrap(): Promise<void> {
 
       // OP-4 or Field Cover Binocular View
       if (binoActive) {
-        binoYaw -= thumbstick.x * 1.1 * dt;
+        const panYaw =
+          (keys.has("arrowleft") || keys.has("a") ? 1 : 0) -
+          (keys.has("arrowright") || keys.has("d") ? 1 : 0);
+        const panPitch =
+          (keys.has("arrowup") || keys.has("w") ? 1 : 0) -
+          (keys.has("arrowdown") || keys.has("s") ? 1 : 0);
+        binoYaw += (panYaw * 0.92 - thumbstick.x * 1.1) * dt;
+        binoPitch = THREE.MathUtils.clamp(
+          binoPitch + (panPitch * 0.68 + thumbstick.y * 0.72) * dt,
+          -0.42,
+          0.42
+        );
         const originX = binoFieldMode ? foot.pos.x : 16;
         const originZ = binoFieldMode ? foot.pos.z : -99;
         const eyeY = binoFieldMode
           ? foot.pos.y + (foot.crouching ? 1.06 : 1.66)
           : getTerrainHeight(16, -99) + 2.25;
         manager.camera.position.set(originX, eyeY, originZ);
+        const cosP = Math.cos(binoPitch);
         manager.camera.lookAt(
-          originX + Math.sin(binoYaw) * 60,
-          eyeY - (binoFieldMode ? 0.6 : 1.8),
-          originZ + Math.cos(binoYaw) * 60
+          originX + Math.sin(binoYaw) * cosP * 60,
+          eyeY + Math.sin(binoPitch) * 60,
+          originZ + Math.cos(binoYaw) * cosP * 60
         );
         const rect = canvas.getBoundingClientRect();
         for (const bt of binoTargets) {

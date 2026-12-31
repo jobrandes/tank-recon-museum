@@ -2809,3 +2809,19 @@ body.touch-ui-active .keybind-bar {
     display: none;
   }
 }
+
+.bino-hint {
+  position: absolute;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(14, 17, 13, 0.56);
+  color: rgba(243, 239, 230, 0.72);
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+  white-space: nowrap;
+}
