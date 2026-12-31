@@ -198,11 +198,11 @@ export const FIELD_MANUAL_ENTRIES: FieldManualEntry[] = [
   },
   {
     id: "hq-dispatch-board",
-    category: "LOGISTICS",
-    title: "Proving Ground Dispatch & Weather Board",
-    specLine: "Daily Soil Moisture • Bridge Tonnage Ratings",
+    category: "OPERATIONS",
+    title: "HQ Operations & Field Orders Board",
+    specLine: "August 1944 Normandy • Bridge Ratings & Recon Orders",
     summary:
-      "Tracked rainfall, mud depth, fuel deliveries, and bridge weight classifications so 33-tonne Shermans never crossed weak spans.",
+      "Typewritten field dispatches covering hedgerow terrain, the 40-tonne East Stream Bridge clearance, and convoy hold orders pending recon intel from OP-4.",
     funFact: "Every bridge received a yellow circular sign listing the maximum safe vehicle weight class.",
   },
   {

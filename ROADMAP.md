@@ -78,6 +78,14 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 ---
 
+## Sprint 18 — Farmhouse Field HQ Exterior & Authentic 1944 Interior
+
+- [x] Replaced shredded AI `farmhouse.glb` (19,340 tris / 4.0 MB) with a crisp, hand-modeled multi-material low-poly Normandy Stone Farmhouse HQ (`scripts/blender/build_farmhouse_hq.py`, 1,103 polys / 9 draw calls / 1.65 MB) with straight timber beams, recessed shuttered windows, oak double door + awning, stone chimney, and deep stone foundation plinth seated into the hill (`?v=18`)
+- [x] Rebuilt `fieldHqInterior.ts` for authentic August 1944 Normandy atmosphere: proper folding wooden radio table with `field_radio.glb` & EE-8 field telephone (replacing bare brown box), worn olive-drab & oak Field Command Table with spread Normandy contour map, brass corner weights & properly scaled `oil_lamp.glb` (fixing floating black rod), darker oak floorboards, timber knee braces, framed door trim, cool overcast window bounce, hanging tungsten shade, jerry cans & canvas bedroll
+- [x] Replaced modern white cards on the HQ board with an aged parchment/typewritten **HQ Operations & Field Orders Board** (`AUG 1944 — NORMANDY`, `OP CROSSROADS`, `"Read HQ Operations Board"`) and removed leftover `"Proving Ground"` / `"VVSS Track Test"` copy in `fieldHqInterior.ts` and `reconMissions.ts`
+
+---
+
 ## Paused Scenery Sprints (On Hold per PO Decision)
 
 - [ ] *(Paused)* Terrain Elevation & Road Network (hills, dirt piles, berms, shell craters, expanded roads)

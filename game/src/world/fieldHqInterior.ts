@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { makeContactShadow } from "./contactShadow";
 
 export interface InteriorInteractable {
   id: string;
@@ -16,9 +17,11 @@ export interface InteriorInteractable {
 }
 
 /**
- * Richly detailed 1944 Farmhouse Field HQ Interior built in an isolated room space
- * (centered at world Y = -45) so outdoor grass/trees never clip through the floor,
- * featuring real scanned Poly Haven table, vintage field radio, oil lantern, stools & crates.
+ * Authentic August 1944 Normandy Farmhouse Field HQ Interior built in an isolated room space
+ * (centered at world Y = -45) so outdoor grass/trees never clip through the floor.
+ * Features hand-crafted oak/olive-drab field command table, folding radio bench with vintage
+ * transceiver & EE-8 field phone, aged parchment HQ Operations Board, warm tungsten lantern
+ * lighting, timber rafters, oak floorboards, jerry cans, bedroll, and stacked supply crates.
  */
 export class FieldHqInterior {
   readonly group = new THREE.Group();
@@ -35,7 +38,7 @@ export class FieldHqInterior {
     this.group.visible = false;
 
     const texLoader = new THREE.TextureLoader();
-    const makePBR = (folder: string, rx: number, ry: number, rough = 0.9) => {
+    const makePBR = (folder: string, rx: number, ry: number, rough = 0.9, tint = 0xffffff) => {
       const load = (f: string, col: boolean) => {
         const t = texLoader.load(`/assets/textures/${folder}/${f}`);
         t.wrapS = THREE.RepeatWrapping;
@@ -45,6 +48,7 @@ export class FieldHqInterior {
         return t;
       };
       return new THREE.MeshStandardMaterial({
+        color: tint,
         map: load("diff.jpg", true),
         roughnessMap: load("rough.jpg", false),
         normalMap: load("nor_gl.jpg", false),
@@ -52,82 +56,333 @@ export class FieldHqInterior {
       });
     };
 
-    const plankMat = makePBR("planks", 4, 4, 0.86);
-    const stoneMat = makePBR("stone", 4, 2, 0.92);
-    const beamMat = new THREE.MeshStandardMaterial({ color: 0x3b2d20, roughness: 0.9 });
+    // Darker worn oak floorboards & aged fieldstone walls for authentic 1944 atmosphere
+    const plankMat = makePBR("planks", 4.5, 4.5, 0.84, 0x806a54);
+    const ceilingMat = makePBR("planks", 4, 4, 0.92, 0x614f3d);
+    const stoneMat = makePBR("stone", 4, 2, 0.93, 0x9c9588);
+    const beamMat = new THREE.MeshStandardMaterial({ color: 0x35271a, roughness: 0.92 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x453423, roughness: 0.88 });
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x222320, metalness: 0.72, roughness: 0.55 });
 
     const W = this.roomHalfW * 2 + 0.6;
     const D = this.roomHalfD * 2 + 0.6;
-    const H = 3.5;
+    const H = 3.55;
 
-    // Plank floor & ceiling
+    // Floor & ceiling
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), plankMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.group.add(floor);
 
-    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(W, D), plankMat);
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(W, D), ceilingMat);
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.y = H;
     this.group.add(ceiling);
 
-    // Timber ceiling rafters
+    // Timber ceiling rafters + wall knee braces
     for (let z = -3.0; z <= 3.0; z += 1.5) {
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(W, 0.22, 0.24), beamMat);
-      beam.position.set(0, H - 0.11, z);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(W, 0.24, 0.26), beamMat);
+      beam.position.set(0, H - 0.12, z);
+      beam.castShadow = true;
       this.group.add(beam);
+
+      for (const sx of [-1, 1]) {
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 0.16), beamMat);
+        brace.position.set(sx * (W * 0.5 - 0.28), H - 0.42, z);
+        brace.rotation.z = sx * Math.PI * 0.26;
+        this.group.add(brace);
+      }
     }
 
-    // 4 Stone masonry walls
+    // 4 Stone masonry walls + timber baseboards
     const makeWall = (w: number, h: number, x: number, y: number, z: number, ry: number) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), stoneMat);
       m.position.set(x, y, z);
       m.rotation.y = ry;
       m.receiveShadow = true;
       this.group.add(m);
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, 0.08), trimMat);
+      base.position.set(x, 0.07, z);
+      base.rotation.y = ry;
+      this.group.add(base);
     };
     makeWall(W, H, 0, H * 0.5, -D * 0.5, 0); // North wall
     makeWall(W, H, 0, H * 0.5, D * 0.5, Math.PI); // South exit wall
     makeWall(D, H, -W * 0.5, H * 0.5, 0, Math.PI / 2); // West wall
     makeWall(D, H, W * 0.5, H * 0.5, 0, -Math.PI / 2); // East wall
 
-    // Exit timber door on South wall (z = +D*0.5 - 0.06)
+    // Framed exit timber door on South wall (z = +D*0.5 - 0.05) with iron strap hinges
+    const doorZ = D * 0.5 - 0.06;
     const door = new THREE.Mesh(
-      new THREE.BoxGeometry(1.55, 2.35, 0.12),
-      new THREE.MeshStandardMaterial({ color: 0x4e3a27, roughness: 0.85 })
+      new THREE.BoxGeometry(1.48, 2.28, 0.10),
+      new THREE.MeshStandardMaterial({ color: 0x4b3623, roughness: 0.85 })
     );
-    door.position.set(0, 1.18, D * 0.5 - 0.06);
+    door.position.set(0, 1.14, doorZ);
     this.group.add(door);
 
-    // Warm indoor hurricane lantern lighting + soft daylight window bounce
-    this.lanternLight = new THREE.PointLight(0xffcb80, 14, 15, 1.4);
-    this.lanternLight.position.set(0.35, 2.1, -0.2);
+    for (const sx of [-0.79, 0.79]) {
+      const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.42, 0.18), trimMat);
+      jamb.position.set(sx, 1.21, doorZ);
+      this.group.add(jamb);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.20, 0.22), trimMat);
+    lintel.position.set(0, 2.38, doorZ);
+    this.group.add(lintel);
+
+    for (const hy of [0.55, 1.72]) {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.06, 0.03), ironMat);
+      strap.position.set(-0.44, hy, doorZ - 0.06);
+      this.group.add(strap);
+    }
+    const latch = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.06), ironMat);
+    latch.position.set(0.56, 1.06, doorZ - 0.06);
+    this.group.add(latch);
+
+    // Subtle shuttered window frame on West wall letting in cool August overcast daylight bounce
+    const winGroup = new THREE.Group();
+    winGroup.position.set(-W * 0.5 + 0.06, 1.88, 0.65);
+    winGroup.rotation.y = Math.PI / 2;
+    const glass = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.15, 1.28),
+      new THREE.MeshBasicMaterial({ color: 0x7e94a8 })
+    );
+    winGroup.add(glass);
+    for (const [bx, by, bw, bh] of [
+      [-0.60, 0, 0.10, 1.44],
+      [0.60, 0, 0.10, 1.44],
+      [0, 0.67, 1.32, 0.10],
+      [0, -0.67, 1.32, 0.10],
+      [0, 0, 0.05, 1.28],
+      [0, 0.08, 1.15, 0.05],
+    ] as Array<[number, number, number, number]>) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.08), trimMat);
+      bar.position.set(bx, by, 0.03);
+      winGroup.add(bar);
+    }
+    this.group.add(winGroup);
+
+    // Hanging overhead tungsten bulb fixture above the command table
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.05, 6), ironMat);
+    cord.position.set(0, H - 0.52, -0.3);
+    this.group.add(cord);
+    const shade = new THREE.Mesh(
+      new THREE.ConeGeometry(0.24, 0.14, 14, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0x2c342b, roughness: 0.6, metalness: 0.4, side: THREE.DoubleSide })
+    );
+    shade.position.set(0, H - 1.02, -0.3);
+    this.group.add(shade);
+    const bulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.055, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffe4b0 })
+    );
+    bulb.position.set(0, H - 1.10, -0.3);
+    this.group.add(bulb);
+
+    // Warm indoor lantern/tungsten lighting + soft cool overcast bounce from West window
+    this.lanternLight = new THREE.PointLight(0xffc97d, 15.5, 15.5, 1.35);
+    this.lanternLight.position.set(0.05, 2.28, -0.3);
     this.lanternLight.castShadow = true;
     this.group.add(this.lanternLight);
 
-    const fill = new THREE.PointLight(0xbdd3eb, 4.5, 14, 1.2);
-    fill.position.set(-3.2, 2.4, 1.5);
+    const fill = new THREE.PointLight(0xa4bed6, 4.2, 13, 1.25);
+    fill.position.set(-3.4, 2.1, 0.7);
     this.group.add(fill);
 
-    const ambient = new THREE.AmbientLight(0xffe9c8, 0.45);
+    const ambient = new THREE.AmbientLight(0xffdfb0, 0.42);
     this.group.add(ambient);
 
+    this.buildFurnitureAndProps(D);
     this.buildReconMapAndCorkboard(D);
     this.loadScannedProps();
     this.registerInteractables(D);
   }
 
+  /** Builds a clean planked timber field table with apron rails, tapered legs & stretcher (no bare boxes!). */
+  private makeFieldTable(
+    width: number,
+    height: number,
+    depth: number,
+    topColor: number,
+    frameColor: number,
+    withCornerPlates = false
+  ): THREE.Group {
+    const g = new THREE.Group();
+    const topMat = new THREE.MeshStandardMaterial({ color: topColor, roughness: 0.80 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: frameColor, roughness: 0.86 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0x9c8248, metalness: 0.65, roughness: 0.42 });
+
+    const topThick = 0.055;
+    const top = new THREE.Mesh(new THREE.BoxGeometry(width, topThick, depth), topMat);
+    top.position.y = height - topThick * 0.5;
+    top.castShadow = true;
+    top.receiveShadow = true;
+    g.add(top);
+
+    // Subtle tabletop plank seam lines
+    for (let i = -1; i <= 1; i++) {
+      const seam = new THREE.Mesh(
+        new THREE.BoxGeometry(width - 0.02, 0.008, 0.012),
+        new THREE.MeshStandardMaterial({ color: 0x2f2317, roughness: 0.95 })
+      );
+      seam.position.set(0, height - 0.002, i * (depth * 0.24));
+      g.add(seam);
+    }
+
+    // Apron rails
+    const apronH = 0.11;
+    const apronY = height - topThick - apronH * 0.5;
+    const insetX = width * 0.5 - 0.11;
+    const insetZ = depth * 0.5 - 0.11;
+    for (const sz of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(width - 0.20, apronH, 0.04), frameMat);
+      rail.position.set(0, apronY, sz * insetZ);
+      rail.castShadow = true;
+      g.add(rail);
+    }
+    for (const sx of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.04, apronH, depth - 0.20), frameMat);
+      rail.position.set(sx * insetX, apronY, 0);
+      rail.castShadow = true;
+      g.add(rail);
+    }
+
+    // 4 square timber legs
+    const legH = height - topThick;
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.075, legH, 0.075), frameMat);
+        leg.position.set(sx * insetX, legH * 0.5, sz * insetZ);
+        leg.castShadow = true;
+        leg.receiveShadow = true;
+        g.add(leg);
+
+        if (withCornerPlates) {
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.11), brassMat);
+          cap.position.set(sx * (width * 0.5 - 0.045), height - topThick * 0.5, sz * (depth * 0.5 - 0.045));
+          g.add(cap);
+        }
+      }
+    }
+
+    // Lower cross stretcher for structural realism
+    const stretchLong = new THREE.Mesh(new THREE.BoxGeometry(width - 0.22, 0.045, 0.055), frameMat);
+    stretchLong.position.set(0, 0.22, 0);
+    stretchLong.castShadow = true;
+    g.add(stretchLong);
+    for (const sx of [-1, 1]) {
+      const stretchSide = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.045, depth - 0.22), frameMat);
+      stretchSide.position.set(sx * insetX, 0.22, 0);
+      stretchSide.castShadow = true;
+      g.add(stretchSide);
+    }
+
+    return g;
+  }
+
+  private buildFurnitureAndProps(roomD: number): void {
+    // 1. Central 1944 olive-drab & dark oak Field Command Table (top exactly at y = 0.78, zero clipping rod!)
+    const commandTable = this.makeFieldTable(2.16, 0.78, 1.32, 0x5c4732, 0x414838, true);
+    commandTable.position.set(0, 0, -0.3);
+    commandTable.add(makeContactShadow(1.32, 0.90, 0.52, 0.015));
+    this.group.add(commandTable);
+
+    // 2. Folding wooden radio table along East wall (replaces bare brown box!)
+    const radioTable = this.makeFieldTable(1.48, 0.78, 0.76, 0x624c35, 0x463626, false);
+    radioTable.position.set(3.38, 0, -1.25);
+    radioTable.rotation.y = -Math.PI / 2;
+    radioTable.add(makeContactShadow(0.95, 0.58, 0.48, 0.015));
+    this.group.add(radioTable);
+
+    // 3. Compact EE-8 field telephone box next to the transceiver on the radio table
+    const phoneGroup = new THREE.Group();
+    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x3b2c1d, roughness: 0.78 });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0x262825, metalness: 0.65, roughness: 0.5 });
+    const phoneCase = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.14), leatherMat);
+    phoneCase.position.y = 0.11;
+    phoneCase.castShadow = true;
+    phoneGroup.add(phoneCase);
+    const handset = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 8), metalMat);
+    handset.rotation.z = Math.PI / 2;
+    handset.position.set(0, 0.235, 0.02);
+    phoneGroup.add(handset);
+    phoneGroup.position.set(3.36, 0.78, -0.76);
+    phoneGroup.rotation.y = -1.25;
+    this.group.add(phoneGroup);
+
+    // 4. Pair of grounded WWII olive-drab jerry cans near SE corner
+    const makeJerryCan = (x: number, z: number, ry: number, color: number) => {
+      const jc = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0.35 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.17), mat);
+      body.position.y = 0.22;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      jc.add(body);
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.04), mat);
+      handle.position.set(-0.04, 0.46, 0);
+      jc.add(handle);
+      const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.08, 8), mat);
+      spout.position.set(0.10, 0.46, 0);
+      spout.rotation.z = -0.35;
+      jc.add(spout);
+      jc.position.set(x, 0, z);
+      jc.rotation.y = ry;
+      jc.add(makeContactShadow(0.24, 0.16, 0.45, 0.014));
+      return jc;
+    };
+    this.group.add(makeJerryCan(3.65, 2.55, 0.42, 0x424a38));
+    this.group.add(makeJerryCan(3.98, 2.22, -0.25, 0x4b4739));
+
+    // 5. Rolled canvas field bedroll with leather straps in SW corner
+    const bedroll = new THREE.Group();
+    const canvasMat = new THREE.MeshStandardMaterial({ color: 0x6f684e, roughness: 0.92 });
+    const strapMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1b, roughness: 0.85 });
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.82, 12), canvasMat);
+    roll.rotation.z = Math.PI / 2;
+    roll.position.y = 0.16;
+    roll.castShadow = true;
+    roll.receiveShadow = true;
+    bedroll.add(roll);
+    for (const sx of [-0.24, 0.24]) {
+      const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.166, 0.166, 0.045, 12), strapMat);
+      strap.rotation.z = Math.PI / 2;
+      strap.position.set(sx, 0.16, 0);
+      bedroll.add(strap);
+    }
+    bedroll.position.set(-3.55, 0, 2.55);
+    bedroll.rotation.y = 0.35;
+    bedroll.add(makeContactShadow(0.50, 0.24, 0.42, 0.014));
+    this.group.add(bedroll);
+
+    // 6. Small wooden footlocker / ammo box beneath the HQ Operations Board
+    const locker = new THREE.Mesh(
+      new THREE.BoxGeometry(0.92, 0.40, 0.48),
+      new THREE.MeshStandardMaterial({ color: 0x484d3b, roughness: 0.84 })
+    );
+    locker.position.set(-1.4, 0.20, -roomD * 0.5 + 0.42);
+    locker.castShadow = true;
+    locker.receiveShadow = true;
+    this.group.add(locker);
+  }
+
   private buildReconMapAndCorkboard(roomD: number): void {
-    // 1. High-detail 1944 Aerial Recon Topographic Map sheet (placed atop command table at y = 0.785)
+    // 1. Aged 1944 Normandy Topographic Contour Map spread flat atop the command table (y = 0.786)
     const mc = document.createElement("canvas");
     mc.width = 512;
     mc.height = 384;
     const ctx = mc.getContext("2d")!;
-    ctx.fillStyle = "#dfd2b5";
+    ctx.fillStyle = "#d9c9a6";
     ctx.fillRect(0, 0, 512, 384);
 
+    // Subtle paper creases & wear
+    ctx.strokeStyle = "rgba(85,68,46,0.16)";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(256, 0); ctx.lineTo(256, 384); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 192); ctx.lineTo(512, 192); ctx.stroke();
+
     // Grid lines
-    ctx.strokeStyle = "rgba(70,62,48,0.25)";
+    ctx.strokeStyle = "rgba(65,56,42,0.28)";
     ctx.lineWidth = 1;
     for (let x = 0; x < 512; x += 32) {
       ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 384); ctx.stroke();
@@ -136,119 +391,156 @@ export class FieldHqInterior {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
     }
 
-    // Contour lines
-    ctx.strokeStyle = "rgba(110,88,56,0.45)";
+    // Contour rings
+    ctx.strokeStyle = "rgba(110,82,50,0.5)";
     ctx.lineWidth = 1.5;
-    for (const r of [35, 62, 90]) {
-      ctx.beginPath(); ctx.ellipse(135, 120, r * 1.2, r * 0.8, 0.3, 0, Math.PI * 2); ctx.stroke();
+    for (const r of [28, 52, 78, 104]) {
+      ctx.beginPath(); ctx.ellipse(135, 122, r * 1.2, r * 0.82, 0.3, 0, Math.PI * 2); ctx.stroke();
     }
 
-    // Stream + bridge + road loop matching our actual map!
-    ctx.strokeStyle = "#4b7b88";
+    // Stream + bridge + road loop matching Normandy sector
+    ctx.strokeStyle = "#48707c";
     ctx.lineWidth = 10;
     ctx.beginPath();
-    ctx.moveTo(390, 0);
-    ctx.bezierCurveTo(365, 120, 415, 240, 380, 384);
+    ctx.moveTo(392, 0);
+    ctx.bezierCurveTo(366, 120, 414, 240, 382, 384);
     ctx.stroke();
 
-    ctx.strokeStyle = "#8a6843";
+    ctx.strokeStyle = "#7d5d3a";
     ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.ellipse(256, 196, 142, 118, 0, 0, Math.PI * 2);
+    ctx.ellipse(256, 196, 142, 116, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Red/blue tactical landmark rings (non-violent survey pins)
+    // Tactical survey pins
     const pins: Array<[number, number, string]> = [
-      [235, 92, "HQ"],
-      [295, 55, "OP-4"],
-      [392, 210, "BRIDGE"],
-      [135, 115, "RIDGE"],
+      [232, 92, "HQ"],
+      [295, 56, "OP-4"],
+      [392, 210, "BRIDGE 40T"],
+      [130, 122, "VILLAGE"],
     ];
-    ctx.font = "bold 14px monospace";
+    ctx.font = "bold 13px monospace";
     for (const [px, py, lbl] of pins) {
-      ctx.fillStyle = "#a63e2e";
-      ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#242018";
-      ctx.fillText(lbl, px + 10, py + 4);
+      ctx.fillStyle = "#943225";
+      ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#221c14";
+      ctx.fillText(lbl, px + 9, py + 4);
     }
 
-    ctx.strokeStyle = "#3a3124";
+    ctx.strokeStyle = "#332a1d";
     ctx.lineWidth = 8;
     ctx.strokeRect(10, 10, 492, 364);
-    ctx.fillStyle = "#231e16";
-    ctx.font = "bold 18px monospace";
-    ctx.fillText("SECTOR A • 1944 AERIAL SURVEY • 1:25,000", 24, 355);
+    ctx.fillStyle = "#231d15";
+    ctx.font = "bold 16px monospace";
+    ctx.fillText("NORMANDY • AUG 1944 • 1:25,000", 24, 355);
 
     const mapTex = new THREE.CanvasTexture(mc);
     mapTex.colorSpace = THREE.SRGBColorSpace;
     const mapSheet = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.45, 1.05),
-      new THREE.MeshStandardMaterial({ map: mapTex, roughness: 0.78 })
+      new THREE.PlaneGeometry(1.48, 1.04),
+      new THREE.MeshStandardMaterial({ map: mapTex, roughness: 0.82 })
     );
     mapSheet.rotation.x = -Math.PI / 2;
-    mapSheet.position.set(0, 0.795, -0.3);
+    mapSheet.position.set(-0.08, 0.786, -0.3);
     this.group.add(mapSheet);
 
-    // 2. Wall Tactical Corkboard on North stone wall (z = -roomD*0.5 + 0.08)
+    // Brass map weights pinning the 4 corners
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xa6894a, metalness: 0.72, roughness: 0.38 });
+    for (const [mx, mz] of [
+      [-0.76, -0.76],
+      [0.60, -0.76],
+      [-0.76, 0.16],
+      [0.60, 0.16],
+    ] as Array<[number, number]>) {
+      const weight = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.025, 10), brassMat);
+      weight.position.set(mx, 0.798, mz);
+      this.group.add(weight);
+    }
+
+    // 2. Aged 1944 HQ Operations & Field Orders Corkboard on North stone wall
     const cc = document.createElement("canvas");
     cc.width = 512;
     cc.height = 320;
     const cctx = cc.getContext("2d")!;
-    cctx.fillStyle = "#8c6743";
+    cctx.fillStyle = "#6b4f32";
     cctx.fillRect(0, 0, 512, 320);
-    cctx.strokeStyle = "#3f2d1c";
-    cctx.lineWidth = 18;
-    cctx.strokeRect(9, 9, 494, 302);
+    // Subtle cork grain speckles
+    for (let i = 0; i < 420; i++) {
+      cctx.fillStyle = i % 2 === 0 ? "rgba(40,26,14,0.22)" : "rgba(155,120,76,0.14)";
+      cctx.fillRect((i * 73) % 512, (i * 41) % 320, 3, 2);
+    }
+    cctx.strokeStyle = "#342416";
+    cctx.lineWidth = 20;
+    cctx.strokeRect(10, 10, 492, 300);
 
-    // Pinned paper notices
-    const drawNote = (x: number, y: number, w: number, h: number, title: string, lines: string[]) => {
-      cctx.fillStyle = "#efe6cf";
-      cctx.fillRect(x, y, w, h);
-      cctx.fillStyle = "#b33c2e";
-      cctx.beginPath(); cctx.arc(x + w * 0.5, y + 10, 5, 0, Math.PI * 2); cctx.fill();
-      cctx.fillStyle = "#221e18";
-      cctx.font = "bold 15px monospace";
-      cctx.fillText(title, x + 10, y + 30);
-      cctx.font = "13px sans-serif";
-      lines.forEach((ln, idx) => cctx.fillText(ln, x + 10, y + 52 + idx * 20));
+    const drawAgedOrder = (
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      angle: number,
+      header: string,
+      lines: string[],
+      stamp?: string
+    ) => {
+      cctx.save();
+      cctx.translate(x + w * 0.5, y + h * 0.5);
+      cctx.rotate(angle);
+      cctx.fillStyle = "rgba(18,12,6,0.28)";
+      cctx.fillRect(-w * 0.5 + 4, -h * 0.5 + 4, w, h);
+      cctx.fillStyle = "#d9cba8";
+      cctx.fillRect(-w * 0.5, -h * 0.5, w, h);
+      cctx.strokeStyle = "#8a7856";
+      cctx.lineWidth = 1.5;
+      cctx.strokeRect(-w * 0.5, -h * 0.5, w, h);
+      // Rusted pushpin
+      cctx.fillStyle = "#8d2f22";
+      cctx.beginPath(); cctx.arc(0, -h * 0.5 + 10, 5, 0, Math.PI * 2); cctx.fill();
+      // Typewritten text
+      cctx.fillStyle = "#241e16";
+      cctx.font = "bold 13px monospace";
+      cctx.fillText(header, -w * 0.5 + 10, -h * 0.5 + 30);
+      cctx.strokeStyle = "rgba(36,30,22,0.45)";
+      cctx.beginPath(); cctx.moveTo(-w * 0.5 + 10, -h * 0.5 + 36); cctx.lineTo(w * 0.5 - 10, -h * 0.5 + 36); cctx.stroke();
+      cctx.font = "11.5px monospace";
+      lines.forEach((ln, idx) => cctx.fillText(ln, -w * 0.5 + 10, -h * 0.5 + 54 + idx * 19));
+      if (stamp) {
+        cctx.strokeStyle = "rgba(148, 42, 32, 0.72)";
+        cctx.fillStyle = "rgba(148, 42, 32, 0.72)";
+        cctx.lineWidth = 2;
+        cctx.rotate(-0.14);
+        cctx.strokeRect(w * 0.5 - 118, h * 0.5 - 32, 108, 22);
+        cctx.font = "bold 10px monospace";
+        cctx.fillText(stamp, w * 0.5 - 112, h * 0.5 - 17);
+      }
+      cctx.restore();
     };
 
-    drawNote(28, 30, 210, 125, "WEATHER & SOIL", [
+    drawAgedOrder(28, 30, 214, 126, -0.025, "WEATHER & TERRAIN", [
+      "AUG 1944 — NORMANDY",
       "Sky: Overcast 2,400 ft",
-      "Mud Pit: Soft / Damp",
-      "VVSS Track Test: GO",
+      "Hedgerow lanes: Damp",
+      "Visibility: Good",
     ]);
-    drawNote(262, 34, 220, 125, "BRIDGE RATING", [
+    drawAgedOrder(266, 32, 218, 126, 0.022, "ARMOR & BRIDGE CLASS", [
       "East Stream Span: 40T",
       "M4A3(76)W Weight: 32.3T",
-      "Status: CLEARED SAFE",
-    ]);
-    drawNote(45, 174, 420, 112, "DAILY RECON DISPATCH", [
-      "• P-51D Mustang weather patrol aloft at 150 ft",
-      "• Supply Truck #2 running depot road loop",
-      "• OP-4 reporting clear visibility to NW Ridge",
-    ]);
+      "Convoy: HOLD FOR INTEL",
+    ], "CLEARED 40T");
+    drawAgedOrder(48, 174, 416, 114, -0.008, "HQ FIELD ORDERS — OP CROSSROADS", [
+      "• Tag 3 opposing recon posts w/ 6x30 binoculars",
+      "• Avoid village-edge patrols (Alpha / Bravo)",
+      "• Debrief Lt. Arthur Miller for convoy clearance",
+    ], "AUG 1944 HQ");
 
     const corkTex = new THREE.CanvasTexture(cc);
     corkTex.colorSpace = THREE.SRGBColorSpace;
     const board = new THREE.Mesh(
-      new THREE.BoxGeometry(2.1, 1.32, 0.08),
-      new THREE.MeshStandardMaterial({ map: corkTex, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1 })
+      new THREE.BoxGeometry(2.14, 1.34, 0.08),
+      new THREE.MeshStandardMaterial({ map: corkTex, roughness: 0.88, polygonOffset: true, polygonOffsetFactor: -1 })
     );
-    // Lift and offset slightly off the stone wall so nothing clips through the dispatch text
     board.position.set(-1.4, 1.92, -roomD * 0.5 + 0.16);
     this.group.add(board);
-
-    // Side wooden radio bench along East wall
-    const bench = new THREE.Mesh(
-      new THREE.BoxGeometry(1.5, 0.78, 0.85),
-      new THREE.MeshStandardMaterial({ color: 0x5c452f, roughness: 0.88 })
-    );
-    bench.position.set(3.35, 0.39, -1.3);
-    bench.rotation.y = -Math.PI / 2;
-    bench.castShadow = true;
-    bench.receiveShadow = true;
-    this.group.add(bench);
   }
 
   private async loadScannedProps(): Promise<void> {
@@ -273,13 +565,16 @@ export class FieldHqInterior {
     };
 
     await Promise.all([
-      spawn("/assets/interior/command_table.glb", 0, 0, -0.3, 0, 1.0),
-      spawn("/assets/interior/oil_lamp.glb", 0.58, 0.79, -0.52, 0.4, 1.15),
-      spawn("/assets/interior/field_radio.glb", 3.32, 0.78, -1.3, -Math.PI / 2, 1.1),
-      spawn("/assets/interior/camp_stool.glb", -0.85, 0, 0.55, 0.4, 1.05),
-      spawn("/assets/interior/camp_stool.glb", 0.9, 0, 0.52, -0.3, 1.05),
-      spawn("/assets/models/scanned_crate.glb", -3.6, 0, -2.8, 0.25, 1.0),
-      spawn("/assets/models/scanned_crate.glb", -3.5, 0.56, -2.85, -0.15, 0.88),
+      // Properly scaled hurricane oil lamp (0.8m native -> 0.54 = ~43cm realistic tabletop lantern)
+      spawn("/assets/interior/oil_lamp.glb", 0.78, 0.78, -0.58, 0.4, 0.54),
+      // Vintage field radio seated squarely atop the folding wooden radio table
+      spawn("/assets/interior/field_radio.glb", 3.36, 0.78, -1.35, -Math.PI / 2, 1.0),
+      // Wooden camp stools flanking the command table
+      spawn("/assets/interior/camp_stool.glb", -0.82, 0, 0.56, 0.42, 1.0),
+      spawn("/assets/interior/camp_stool.glb", 0.86, 0, 0.52, -0.35, 1.0),
+      // Stacked supply crates in NW corner
+      spawn("/assets/models/scanned_crate.glb", -3.65, 0, -2.75, 0.22, 0.96),
+      spawn("/assets/models/scanned_crate.glb", -3.58, 0.54, -2.80, -0.18, 0.86),
     ]);
   }
 
@@ -287,41 +582,41 @@ export class FieldHqInterior {
     const items: Omit<InteriorInteractable, "discovered">[] = [
       {
         id: "hq-map",
-        promptLabel: "Inspect 1944 Aerial Recon Map",
+        promptLabel: "Inspect 1944 Normandy Recon Map",
         tag: "FIELD HQ • CARTOGRAPHY",
-        title: "1944 Aerial Reconnaissance Map",
+        title: "August 1944 Normandy Contour Map",
         summary:
-          "Spread across the central oak table is a 1:25,000 grid survey showing our dirt road loop, stream bridge, ridge contours, and OP-4 sightlines.",
+          "Spread across the olive-drab field table is a 1:25,000 grid survey showing the crossroads village, stream bridge, hedgerow approaches, and OP-4 sightlines.",
         funFact:
-          "Unarmed P-51 and Spitfire photo-recon planes carried giant cameras instead of equipment so cartographers could print fresh maps overnight!",
+          "Photo-recon pilots flew unarmed P-51 and Spitfire sorties with large-format cameras so HQ cartographers could print updated contour maps overnight!",
         unlockManualId: "hq-recon-map",
-        localPos: new THREE.Vector3(0, 0.95, -0.3),
+        localPos: new THREE.Vector3(0, 0.92, -0.3),
         radius: 2.35,
       },
       {
         id: "hq-radio",
-        promptLabel: "Inspect Vintage Field Radio",
+        promptLabel: "Inspect Field Radio & Telephone",
         tag: "FIELD HQ • SIGNALS",
         title: "WWII Vacuum-Tube Field Transceiver",
         summary:
-          "Tuned to OP-4 and our roving Sherman, this rugged portable radio let recon teams report bridge safety and road conditions across miles of hedgerows.",
+          "Tuned to OP-4 and our roving M4A3(76)W Sherman, paired with an EE-8 field telephone to relay bridge ratings and recon updates back to battalion HQ.",
         funFact:
           "Because vacuum tubes needed a moment to warm up, operators flipped the standby switch a few seconds before speaking.",
         unlockManualId: "hq-field-radio",
-        localPos: new THREE.Vector3(3.2, 1.0, -1.3),
+        localPos: new THREE.Vector3(3.25, 0.98, -1.25),
         radius: 2.2,
       },
       {
         id: "hq-board",
-        promptLabel: "Read Proving Ground Dispatch Board",
-        tag: "FIELD HQ • LOGISTICS",
-        title: "Daily Weather & Bridge Tonnage Board",
+        promptLabel: "Read HQ Operations Board",
+        tag: "FIELD HQ • OPERATIONS",
+        title: "HQ Operations & Field Orders Board",
         summary:
-          "Lists today’s mud-pit test schedule, P-51 weather patrol altitude, and confirmation that the East Timber Bridge is rated for 40 tonnes (safe for our 33.6-tonne Sherman!).",
+          "Typewritten August 1944 dispatches detailing hedgerow terrain conditions, the 40-tonne bridge rating, and orders to tag all 3 opposing recon posts before moving the convoy.",
         funFact:
-          "Army engineers stamped every temporary bridge with a bright yellow weight-class circle so tank drivers knew at a glance if it was safe.",
+          "Allied engineers stamped every temporary bridge with a yellow weight-class circle so Sherman drivers knew immediately if a span could hold 32.3 tonnes.",
         unlockManualId: "hq-dispatch-board",
-        localPos: new THREE.Vector3(-1.4, 1.4, -roomD * 0.5 + 0.3),
+        localPos: new THREE.Vector3(-1.4, 1.4, -roomD * 0.5 + 0.35),
         radius: 2.3,
       },
       {
@@ -341,7 +636,7 @@ export class FieldHqInterior {
       this.interactables.push({ ...item, discovered: false });
       if (!item.isExit) {
         const ring = new THREE.Mesh(
-          new THREE.RingGeometry(0.22, 0.29, 24),
+          new THREE.RingGeometry(0.20, 0.27, 24),
           new THREE.MeshBasicMaterial({ color: 0xf1c764, side: THREE.DoubleSide })
         );
         ring.rotation.x = -Math.PI / 2;
@@ -353,8 +648,8 @@ export class FieldHqInterior {
   }
 
   update(elapsed: number): void {
-    // Subtle warm lantern flicker
-    this.lanternLight.intensity = 13.6 + Math.sin(elapsed * 7.5) * 0.45 + Math.cos(elapsed * 13.0) * 0.25;
+    // Subtle warm tungsten/lantern flicker
+    this.lanternLight.intensity = 15.0 + Math.sin(elapsed * 7.2) * 0.45 + Math.cos(elapsed * 12.6) * 0.22;
     this.markerRings.forEach((r, idx) => {
       const item = this.interactables[idx];
       if (item?.discovered) {
