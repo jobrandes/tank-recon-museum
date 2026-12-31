@@ -193,6 +193,7 @@ async function bootstrap(): Promise<void> {
   const btnSpottedRetry = document.getElementById("btn-spotted-retry")!;
   const debriefModal = document.getElementById("debrief-modal")!;
   const closeDebriefBtn = document.getElementById("close-debrief")!;
+  const debriefSummary = document.getElementById("debrief-summary")!;
   const debriefTagCount = document.getElementById("debrief-tag-count")!;
   const debriefChoices = document.getElementById("debrief-choices")!;
   const debriefResult = document.getElementById("debrief-result")!;
@@ -1022,6 +1023,7 @@ async function bootstrap(): Promise<void> {
 
   const openDebriefModal = () => {
     debriefTagCount.textContent = `${stealth.taggedCount}/${stealth.targets.length}`;
+    debriefSummary.classList.remove("hidden");
     debriefChoices.classList.remove("hidden");
     debriefResult.classList.add("hidden");
     debriefModal.classList.remove("hidden");
@@ -1046,6 +1048,7 @@ async function bootstrap(): Promise<void> {
       const route = btn.dataset.route;
       const tagged = stealth.taggedCount;
       const goodIntel = tagged >= 2 && route === "east";
+      debriefSummary.classList.add("hidden");
       debriefChoices.classList.add("hidden");
       debriefResult.classList.remove("hidden", "good", "bad");
       if (goodIntel) {

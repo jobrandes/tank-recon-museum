@@ -2694,6 +2694,12 @@ body.touch-ui .prompt-pill {
   gap: 0.5rem;
 }
 
+.debrief-choices.hidden,
+.debrief-result.hidden,
+.stealth-modal-copy.hidden {
+  display: none;
+}
+
 .debrief-choice-btn {
   display: flex;
   flex-direction: column;
