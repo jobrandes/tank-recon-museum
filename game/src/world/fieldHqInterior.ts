@@ -1378,12 +1378,10 @@ export class FieldHqInterior {
     mapSheet.position.set(-0.08, 0.786, -0.3);
     this.group.add(mapSheet);
 
-    // Brass map weights pinning the 4 corners
+    // Brass map weights pinning the corners (NW corner uses the real Sketchfab brass compass!)
     const brassMat = new THREE.MeshStandardMaterial({ color: 0xa6894a, metalness: 0.72, roughness: 0.38 });
     for (const [mx, mz] of [
-      [-0.76, -0.76],
       [0.60, -0.76],
-      [-0.76, 0.16],
       [0.60, 0.16],
     ] as Array<[number, number]>) {
       const weight = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.025, 10), brassMat);
@@ -1540,9 +1538,81 @@ export class FieldHqInterior {
       spawn("/assets/models/ww2_footlocker.glb?v=20", -1.4, 0, -roomD * 0.5 + 0.42, 0.04, 1.0, [0.62, 0.36, 0.54, 0.014], () =>
         this.makeStenciledFootlocker()
       ),
-      // Sprint 20 Bonus authentic August 1944 Command Post storytelling props
-      spawn("/assets/models/ww2_m1_helmet.glb?v=20", -0.82, 0.78, 0.16, 0.58, 1.0, [0.18, 0.18, 0.44, 0.004]),
-      spawn("/assets/models/ww2_compass.glb?v=20", -0.74, 0.787, -0.74, 0.45, 1.0, [0.09, 0.09, 0.35, 0.003]),
+      // Sprint 20.1 Bonus authentic August 1944 Command Post storytelling props (explicit Box3 seating + IOR sanitize)
+      (async () => {
+        try {
+          const gltf = await loader.loadAsync("/assets/models/ww2_m1_helmet.glb?v=20.1");
+          const h = gltf.scene;
+          h.traverse((o) => {
+            if (o instanceof THREE.Mesh) {
+              o.castShadow = true;
+              o.receiveShadow = true;
+              o.frustumCulled = false;
+              const mats = Array.isArray(o.material) ? o.material : [o.material];
+              for (const mat of mats) {
+                if (mat instanceof THREE.MeshPhysicalMaterial) {
+                  // Sanitize Sketchfab `KHR_materials_ior: 1000` which causes broken Fresnel reflections
+                  mat.ior = 1.5;
+                  mat.roughness = Math.max(mat.roughness, 0.68);
+                } else if (mat instanceof THREE.MeshStandardMaterial) {
+                  mat.roughness = Math.max(mat.roughness, 0.68);
+                }
+              }
+            }
+          });
+          h.rotation.y = 0.58;
+          h.updateMatrixWorld(true);
+          const rawBox = new THREE.Box3().setFromObject(h);
+          const rawSize = rawBox.getSize(new THREE.Vector3());
+          const maxHoriz = Math.max(rawSize.x, rawSize.z) || 1;
+          const s = 0.28 / maxHoriz;
+          h.scale.setScalar(s);
+          h.updateMatrixWorld(true);
+          const fitBox = new THREE.Box3().setFromObject(h);
+          const center = fitBox.getCenter(new THREE.Vector3());
+          // Center squarely at SW corner of Command Table, bottom seated flush on tabletop (y = 0.782)
+          h.position.set(-0.84 - center.x, 0.782 - fitBox.min.y, 0.12 - center.z);
+          this.group.add(h);
+
+          const sh = makeContactShadow(0.18, 0.18, 0.46, 0.004);
+          sh.position.set(-0.84, 0.785, 0.12);
+          this.group.add(sh);
+        } catch (err) {
+          console.warn("HQ M1 helmet fallback:", err);
+        }
+      })(),
+      (async () => {
+        try {
+          const gltf = await loader.loadAsync("/assets/models/ww2_compass.glb?v=20.1");
+          const c = gltf.scene;
+          c.traverse((o) => {
+            if (o instanceof THREE.Mesh) {
+              o.castShadow = true;
+              o.receiveShadow = true;
+              o.frustumCulled = false;
+            }
+          });
+          c.rotation.y = 0.45;
+          c.updateMatrixWorld(true);
+          const rawBox = new THREE.Box3().setFromObject(c);
+          const rawSize = rawBox.getSize(new THREE.Vector3());
+          const maxHoriz = Math.max(rawSize.x, rawSize.z) || 1;
+          const s = 0.125 / maxHoriz;
+          // Slightly boost vertical thickness so the brass compass reads crisply above the map sheet
+          c.scale.set(s, s * 2.0, s);
+          c.updateMatrixWorld(true);
+          const fitBox = new THREE.Box3().setFromObject(c);
+          const center = fitBox.getCenter(new THREE.Vector3());
+          c.position.set(-0.70 - center.x, 0.789 - fitBox.min.y, -0.70 - center.z);
+          this.group.add(c);
+
+          const sh = makeContactShadow(0.09, 0.09, 0.38, 0.003);
+          sh.position.set(-0.70, 0.79, -0.70);
+          this.group.add(sh);
+        } catch (err) {
+          console.warn("HQ compass fallback:", err);
+        }
+      })(),
       spawn("/assets/models/ww2_wooden_barrel.glb?v=20", 3.88, 0, -2.95, 0.6, 1.0, [0.46, 0.46, 0.55, 0.014]),
       // Stacked supply crates in NW corner — compute exact Box3 bounds so zero float gap or overhang
       (async () => {
