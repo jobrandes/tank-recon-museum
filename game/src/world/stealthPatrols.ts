@@ -47,7 +47,7 @@ export interface StealthUpdateResult {
   inMissionZone: boolean;
 }
 
-const RIGGED_SOLDIER_GLB = "/assets/characters/player_soldier.glb";
+const RIGGED_SOLDIER_GLB = "/assets/characters/player_soldier.glb?v=15.2";
 
 /**
  * Sprint 14: Non-violent, non-graphic Stealth-Recon Mission Controller.

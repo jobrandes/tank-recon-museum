@@ -291,31 +291,64 @@ def bake_mixamorig_delta_action(
     for bn in TARGET_BONES:
         target_arm.pose.bones[bn].rotation_mode = "QUATERNION"
 
-    # Precompute rest world rotations on both armatures
+    # Precompute rest world rotations and bone directions on both armatures
+    arm_dir_bones = {
+        "LeftArm", "LeftForeArm", "LeftHand",
+        "RightArm", "RightForeArm", "RightHand",
+    }
+    arm_shoulder_bones = {"LeftShoulder", "RightShoulder"}
     src_rest_rot: dict[str, Matrix] = {}
     tgt_rest_rot: dict[str, Matrix] = {}
+    tgt_rest_dir: dict[str, Vector] = {}
     for bn in TARGET_BONES:
         src_bn = f"{prefix}{bn}"
         sr = (src_arm.matrix_world @ src_arm.data.bones[src_bn].matrix_local).to_3x3().normalized()
-        tr = (target_arm.matrix_world @ target_arm.data.bones[bn].matrix_local).to_3x3().normalized()
+        tb = target_arm.data.bones[bn]
+        tr = (target_arm.matrix_world @ tb.matrix_local).to_3x3().normalized()
         src_rest_rot[bn] = sr
         tgt_rest_rot[bn] = tr
+        th = target_arm.matrix_world @ tb.head_local
+        tt = target_arm.matrix_world @ tb.tail_local
+        tgt_rest_dir[bn] = (tt - th).normalized()
 
     src_hips_rest = (src_arm.matrix_world @ src_arm.data.bones[f"{prefix}Hips"].head_local).copy()
     tgt_hips_rest = (target_arm.matrix_world @ target_arm.data.bones["Hips"].head_local).copy()
     hips_scale = tgt_hips_rest.z / max(0.01, src_hips_rest.z)
 
     # Sample source frames in world space
+    is_walk_clip = "walk" in out_name.lower()
     samples = []
-    for fr in range(f0, f1 + 1):
+    n_total = max(1, f1 - f0)
+    for idx_fr, fr in enumerate(range(f0, f1 + 1)):
         bpy.context.scene.frame_set(fr)
         bpy.context.view_layer.update()
+        phase = (idx_fr / n_total) * 2.0 * math.pi
+        # Subtle breathing / stride arm swing while keeping both arms cleanly in front of the torso
+        swing = math.sin(phase) * (0.14 if is_walk_clip else 0.025)
         frame_rots: dict[str, Matrix] = {}
         for bn in TARGET_BONES:
             src_bn = f"{prefix}{bn}"
-            r_src = (src_arm.matrix_world @ src_arm.pose.bones[src_bn].matrix).to_3x3().normalized()
-            delta_r = (r_src @ src_rest_rot[bn].inverted()).normalized()
-            frame_rots[bn] = (delta_r @ tgt_rest_rot[bn]).normalized()
+            spb = src_arm.pose.bones[src_bn]
+            if bn in arm_shoulder_bones:
+                # Keep clavicles neutral so shoulders stay broad and natural on I-pose rig
+                frame_rots[bn] = tgt_rest_rot[bn].copy()
+            elif bn in arm_dir_bones:
+                # Raw Mixamo T-pose `mixamorig:*` crouch FBXs have twisted RightArm values behind
+                # the torso; place both arms symmetrically slightly out and forward for balance.
+                if bn == "LeftArm":
+                    u_src = Vector((0.28, -0.22 - swing * 0.7, -0.93)).normalized()
+                elif bn == "RightArm":
+                    u_src = Vector((-0.28, -0.22 + swing * 0.7, -0.93)).normalized()
+                elif bn in {"LeftForeArm", "LeftHand"}:
+                    u_src = Vector((-0.18, -0.68 - swing * 0.9, -0.71)).normalized()
+                else:  # RightForeArm, RightHand
+                    u_src = Vector((0.18, -0.68 + swing * 0.9, -0.71)).normalized()
+                q_swing = tgt_rest_dir[bn].rotation_difference(u_src)
+                frame_rots[bn] = (q_swing.to_matrix() @ tgt_rest_rot[bn]).normalized()
+            else:
+                r_src = (src_arm.matrix_world @ spb.matrix).to_3x3().normalized()
+                delta_r = (r_src @ src_rest_rot[bn].inverted()).normalized()
+                frame_rots[bn] = (delta_r @ tgt_rest_rot[bn]).normalized()
         hips_pos = (src_arm.matrix_world @ src_arm.pose.bones[f"{prefix}Hips"].head).copy()
         samples.append((hips_pos, frame_rots))
 
