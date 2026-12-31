@@ -93,6 +93,7 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 - [x] Upgraded HQ interior corner props in `game/src/world/fieldHqInterior.ts`: replaced plain olive box with stenciled, steel-bound `U.S. HQ • AUG 1944` footlocker (lid rim, corner brackets, draw latches, hasp, side handles) and replaced smooth bedroll cylinder with woven canvas texture, pinched fold wrinkles, spiral rolled end-caps, and leather cinch straps with brass buckles
 - [x] Added grounded Normandy **bocage hedgerow banks** (raised PBR dirt embankments topped with dense `scanned_shrub.glb` foliage) framing the approaches between Farmhouse HQ, the crossroads, and the village edge (`openWorld.ts`)
 - [x] Added subtle hand-painted wooden directional signposts (`HQ`, `MP`, `BRIDGE 40T`) grounded at key Normandy road forks (`openWorld.ts`)
+- [x] **Sprint 19.1 — Seamless Auto-Opening HQ Doors:** Split `farmhouse.glb` (`?v=19.1`) double oak doors into hinged `HQDoorLeft`/`HQDoorRight` objects with dark recessed alcove backing, added matching hinged double oak exit doors in `fieldHqInterior.ts` with overcast daylight backing, implemented proximity hinge swing (`<= 2.25 m` open to ~88°, `> 3.2 m` close) with hysteresis & 1.25 s debounce cooldown, replaced manual `[E]` door prompts with automatic walk-through threshold transitions, and added a subtle 150 ms cross-fade veil (`main.ts`)
 
 ---
 

@@ -393,22 +393,56 @@ def main() -> None:
     parts.append(add_box("DoorFrameL", (0.22, 0.28, 2.42), (-0.96, -hd - 0.06, 1.38), mat_plinth, 1.6))
     parts.append(add_box("DoorFrameR", (0.22, 0.28, 2.42), (0.96, -hd - 0.06, 1.38), mat_plinth, 1.6))
     parts.append(add_box("DoorLintel", (2.30, 0.32, 0.24), (0, -hd - 0.08, 2.66), mat_timber, 1.8))
-    parts.append(add_box("FrontDoor", (1.72, 0.12, 2.28), (0, -hd - 0.02, 1.38), mat_door, 1.5))
-    parts.append(add_box("DoorCenterSeam", (0.045, 0.145, 2.28), (0, -hd - 0.032, 1.38), mat_seam, 1.0))
-    # Visible vertical plank seams across left and right oak door leaves
-    for px in (-0.64, -0.42, -0.21, 0.21, 0.42, 0.64):
-        parts.append(add_box(f"DoorPlankSeam_{px:.2f}", (0.022, 0.132, 2.24), (px, -hd - 0.028, 1.38), mat_seam, 1.0))
-    # Subtle horizontal top & bottom ledger trim rails behind the ironwork
+    # Recessed dark interior alcove behind the double oak doors (visible when doors swing open!)
+    parts.append(add_box("DoorAlcoveBacking", (1.72, 0.04, 2.28), (0, -hd - 0.008, 1.38), mat_seam, 1.0))
+
+    # Build left & right oak door leaves as SEPARATE hinged objects for runtime proximity swing
+    def join_as_hinged_leaf(name: str, leaf_parts: list[bpy.types.Object], pivot: tuple[float, float, float]) -> bpy.types.Object:
+        bpy.ops.object.select_all(action="DESELECT")
+        for lp in leaf_parts:
+            lp.select_set(True)
+        bpy.context.view_layer.objects.active = leaf_parts[0]
+        bpy.ops.object.join()
+        leaf = bpy.context.active_object
+        leaf.name = name
+        leaf.data.name = name
+        # Move object origin to outer hinge edge while keeping vertices in place
+        bpy.context.scene.cursor.location = Vector(pivot)
+        bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+        bpy.context.scene.cursor.location = Vector((0.0, 0.0, 0.0))
+        return leaf
+
+    # Left door leaf (viewer's left in Three.js = -X, hinge at x = -0.85)
+    left_parts: list[bpy.types.Object] = [
+        add_box("DoorLeafL", (0.85, 0.10, 2.26), (-0.43, -hd - 0.055, 1.38), mat_door, 1.5),
+        add_box("DoorCenterSeamL", (0.025, 0.12, 2.26), (-0.012, -hd - 0.06, 1.38), mat_seam, 1.0),
+    ]
+    for px in (-0.64, -0.42, -0.21):
+        left_parts.append(add_box(f"DoorPlankL_{px:.2f}", (0.022, 0.112, 2.22), (px, -hd - 0.058, 1.38), mat_seam, 1.0))
     for hz in (0.48, 2.22):
-        parts.append(add_box(f"DoorRail_{hz:.2f}", (1.68, 0.135, 0.08), (0, -hd - 0.030, hz), mat_timber, 1.4))
-    # Dark wrought-iron strap hinges (2 per door leaf) with hinge knuckles
-    for side in (-1.0, 1.0):
-        for hz in (0.68, 2.02):
-            parts.append(add_box(f"DoorStrap_{side}_{hz:.2f}", (0.58, 0.035, 0.068), (side * 0.56, -hd - 0.095, hz), mat_iron, 1.0))
-            parts.append(add_box(f"DoorHingePin_{side}_{hz:.2f}", (0.055, 0.065, 0.115), (side * 0.84, -hd - 0.105, hz), mat_iron, 1.0))
-        # Dark iron backplate + vertical pull handle near center seam
-        parts.append(add_box(f"DoorEscutcheon_{side}", (0.085, 0.028, 0.30), (side * 0.145, -hd - 0.092, 1.24), mat_iron, 1.0))
-        parts.append(add_box(f"DoorHandleGrip_{side}", (0.032, 0.075, 0.18), (side * 0.145, -hd - 0.132, 1.24), mat_iron, 1.0))
+        left_parts.append(add_box(f"DoorRailL_{hz:.2f}", (0.83, 0.115, 0.08), (-0.43, -hd - 0.06, hz), mat_timber, 1.4))
+    for hz in (0.68, 2.02):
+        left_parts.append(add_box(f"DoorStrapL_{hz:.2f}", (0.58, 0.032, 0.068), (-0.56, -hd - 0.12, hz), mat_iron, 1.0))
+        left_parts.append(add_box(f"DoorHingePinL_{hz:.2f}", (0.055, 0.06, 0.115), (-0.84, -hd - 0.125, hz), mat_iron, 1.0))
+    left_parts.append(add_box("DoorEscutcheonL", (0.085, 0.028, 0.30), (-0.145, -hd - 0.115, 1.24), mat_iron, 1.0))
+    left_parts.append(add_box("DoorHandleGripL", (0.032, 0.075, 0.18), (-0.145, -hd - 0.155, 1.24), mat_iron, 1.0))
+    door_left = join_as_hinged_leaf("HQDoorLeft", left_parts, (-0.85, -hd - 0.055, 1.38))
+
+    # Right door leaf (viewer's right in Three.js = +X, hinge at x = +0.85)
+    right_parts: list[bpy.types.Object] = [
+        add_box("DoorLeafR", (0.85, 0.10, 2.26), (0.43, -hd - 0.055, 1.38), mat_door, 1.5),
+        add_box("DoorCenterSeamR", (0.025, 0.12, 2.26), (0.012, -hd - 0.06, 1.38), mat_seam, 1.0),
+    ]
+    for px in (0.21, 0.42, 0.64):
+        right_parts.append(add_box(f"DoorPlankR_{px:.2f}", (0.022, 0.112, 2.22), (px, -hd - 0.058, 1.38), mat_seam, 1.0))
+    for hz in (0.48, 2.22):
+        right_parts.append(add_box(f"DoorRailR_{hz:.2f}", (0.83, 0.115, 0.08), (0.43, -hd - 0.06, hz), mat_timber, 1.4))
+    for hz in (0.68, 2.02):
+        right_parts.append(add_box(f"DoorStrapR_{hz:.2f}", (0.58, 0.032, 0.068), (0.56, -hd - 0.12, hz), mat_iron, 1.0))
+        right_parts.append(add_box(f"DoorHingePinR_{hz:.2f}", (0.055, 0.06, 0.115), (0.84, -hd - 0.125, hz), mat_iron, 1.0))
+    right_parts.append(add_box("DoorEscutcheonR", (0.085, 0.028, 0.30), (0.145, -hd - 0.115, 1.24), mat_iron, 1.0))
+    right_parts.append(add_box("DoorHandleGripR", (0.032, 0.075, 0.18), (0.145, -hd - 0.155, 1.24), mat_iron, 1.0))
+    door_right = join_as_hinged_leaf("HQDoorRight", right_parts, (0.85, -hd - 0.055, 1.38))
     # Timber porch canopy over HQ entrance
     porch_ang = math.radians(22)
     parts.append(add_roof_slab("DoorAwning", 2.85, 1.25, 0.12, (0, -hd - 0.56, 2.98), porch_ang, mat_slate))
@@ -447,9 +481,13 @@ def main() -> None:
     total_verts = len(joined.data.vertices)
     print(f"[FARMHOUSE HQ] joined_mats={len(joined.material_slots)} verts={total_verts} polys={total_tris}")
 
+    # Parent hinged doors to FarmhouseHQ? Better: keep them siblings at root level inside GLTF scene
+    # so Three.js loads them with exact outer-edge hinge origins and clean `getObjectByName("HQDoorLeft" / "HQDoorRight")`.
+    export_objs = [joined, door_left, door_right]
     OUT_GLB.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT")
-    joined.select_set(True)
+    for eo in export_objs:
+        eo.select_set(True)
     bpy.context.view_layer.objects.active = joined
     bpy.ops.export_scene.gltf(
         filepath=str(OUT_GLB),

@@ -48,6 +48,7 @@ export async function loadScannedScenery(opts: {
   farmhousePos: { x: number; y: number; z: number; rotY: number };
   depotPos: { x: number; y: number; z: number };
   obsPos: { x: number; y: number; z: number };
+  onFarmhouseDoorsLoaded?: (left: THREE.Object3D | null, right: THREE.Object3D | null) => void;
 }): Promise<LodInstances[]> {
   const loader = new GLTFLoader();
   const dummy = new THREE.Object3D();
@@ -248,8 +249,14 @@ export async function loadScannedScenery(opts: {
     ),
     // 5. Concrete WWII Bunker ("OP-4")
     placeStaticGlb("/assets/models/bunker.glb", opts.bunkerPos, opts.bunkerPos.rotY, 1.0),
-    // 6. 1944 Normandy Stone Farmhouse Field HQ (Sprint 19 slate roof & oak door polish)
-    placeStaticGlb("/assets/models/farmhouse.glb?v=19", opts.farmhousePos, opts.farmhousePos.rotY, 1.04),
+    // 6. 1944 Normandy Stone Farmhouse Field HQ (Sprint 19.1 hinged double oak doors)
+    placeStaticGlb("/assets/models/farmhouse.glb?v=19.1", opts.farmhousePos, opts.farmhousePos.rotY, 1.04).then(
+      (model) => {
+        const left = model.getObjectByName("HQDoorLeft") ?? null;
+        const right = model.getObjectByName("HQDoorRight") ?? null;
+        opts.onFarmhouseDoorsLoaded?.(left, right);
+      }
+    ),
     // 7. Scanned military crates + sandbag barricades at Supply Depot & Observation Post
     (async () => {
       const crateGltf = await loader.loadAsync("/assets/models/scanned_crate.glb");

@@ -31,6 +31,11 @@ export class FieldHqInterior {
   readonly interactables: InteriorInteractable[] = [];
   private lanternLight: THREE.PointLight;
   private markerRings: THREE.Mesh[] = [];
+  private exitDoorLeftHinge = new THREE.Group();
+  private exitDoorRightHinge = new THREE.Group();
+  private exitDoorOpen = false;
+  private exitDoorBlend = 0;
+  readonly exitDoorLocalPos: THREE.Vector3;
 
   constructor() {
     this.group.name = "FarmhouseFieldHQInterior";
@@ -112,14 +117,62 @@ export class FieldHqInterior {
     makeWall(D, H, -W * 0.5, H * 0.5, 0, Math.PI / 2); // West wall
     makeWall(D, H, W * 0.5, H * 0.5, 0, -Math.PI / 2); // East wall
 
-    // Framed exit timber door on South wall (z = +D*0.5 - 0.05) with iron strap hinges
+    // Framed hinged double oak exit door on South wall (z = +D*0.5 - 0.06) with iron strap hinges
     const doorZ = D * 0.5 - 0.06;
-    const door = new THREE.Mesh(
-      new THREE.BoxGeometry(1.48, 2.28, 0.10),
-      new THREE.MeshStandardMaterial({ color: 0x4b3623, roughness: 0.85 })
+    this.exitDoorLocalPos = new THREE.Vector3(0, 0, doorZ);
+
+    // Subtle overcast daylight backing behind the double doors (visible as doors swing open!)
+    const daylightBacking = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.48, 2.28),
+      new THREE.MeshBasicMaterial({ color: 0x8ea2b2, side: THREE.DoubleSide })
     );
-    door.position.set(0, 1.14, doorZ);
-    this.group.add(door);
+    daylightBacking.position.set(0, 1.14, doorZ + 0.03);
+    this.group.add(daylightBacking);
+
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x4b3623, roughness: 0.85 });
+    const seamMat = new THREE.MeshStandardMaterial({ color: 0x261a10, roughness: 0.95 });
+
+    // Left leaf hinge pivoted at outer edge x = -0.74 (local +X points toward center seam)
+    this.exitDoorLeftHinge.position.set(-0.74, 0, doorZ);
+    const leftLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.73, 2.28, 0.09), leafMat);
+    leftLeaf.position.set(0.365, 1.14, 0);
+    leftLeaf.castShadow = true;
+    this.exitDoorLeftHinge.add(leftLeaf);
+    for (const px of [0.24, 0.48]) {
+      const seam = new THREE.Mesh(new THREE.BoxGeometry(0.018, 2.24, 0.102), seamMat);
+      seam.position.set(px, 1.14, 0);
+      this.exitDoorLeftHinge.add(seam);
+    }
+    for (const hy of [0.55, 1.72]) {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.055, 0.028), ironMat);
+      strap.position.set(0.22, hy, -0.052);
+      this.exitDoorLeftHinge.add(strap);
+    }
+    const leftHandle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.055), ironMat);
+    leftHandle.position.set(0.62, 1.06, -0.062);
+    this.exitDoorLeftHinge.add(leftHandle);
+    this.group.add(this.exitDoorLeftHinge);
+
+    // Right leaf hinge pivoted at outer edge x = +0.74 (local -X points toward center seam)
+    this.exitDoorRightHinge.position.set(0.74, 0, doorZ);
+    const rightLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.73, 2.28, 0.09), leafMat);
+    rightLeaf.position.set(-0.365, 1.14, 0);
+    rightLeaf.castShadow = true;
+    this.exitDoorRightHinge.add(rightLeaf);
+    for (const px of [-0.24, -0.48]) {
+      const seam = new THREE.Mesh(new THREE.BoxGeometry(0.018, 2.24, 0.102), seamMat);
+      seam.position.set(px, 1.14, 0);
+      this.exitDoorRightHinge.add(seam);
+    }
+    for (const hy of [0.55, 1.72]) {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.055, 0.028), ironMat);
+      strap.position.set(-0.22, hy, -0.052);
+      this.exitDoorRightHinge.add(strap);
+    }
+    const rightHandle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.055), ironMat);
+    rightHandle.position.set(-0.62, 1.06, -0.062);
+    this.exitDoorRightHinge.add(rightHandle);
+    this.group.add(this.exitDoorRightHinge);
 
     for (const sx of [-0.79, 0.79]) {
       const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.42, 0.18), trimMat);
@@ -129,15 +182,6 @@ export class FieldHqInterior {
     const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.20, 0.22), trimMat);
     lintel.position.set(0, 2.38, doorZ);
     this.group.add(lintel);
-
-    for (const hy of [0.55, 1.72]) {
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.06, 0.03), ironMat);
-      strap.position.set(-0.44, hy, doorZ - 0.06);
-      this.group.add(strap);
-    }
-    const latch = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.06), ironMat);
-    latch.position.set(0.56, 1.06, doorZ - 0.06);
-    this.group.add(latch);
 
     // Subtle shuttered window frame on West wall letting in cool August overcast daylight bounce
     const winGroup = new THREE.Group();
@@ -917,6 +961,31 @@ export class FieldHqInterior {
         this.markerRings.push(ring);
       }
     }
+  }
+
+  /** Smoothly swings the interior double exit doors open (<=2.2m) / shut (>3.2m) with hysteresis. */
+  updateDoorHinges(playerDistToDoor: number, dt: number): void {
+    if (playerDistToDoor <= 2.2) {
+      this.exitDoorOpen = true;
+    } else if (playerDistToDoor > 3.2) {
+      this.exitDoorOpen = false;
+    }
+    const target = this.exitDoorOpen ? 1 : 0;
+    this.exitDoorBlend = THREE.MathUtils.lerp(this.exitDoorBlend, target, 1 - Math.exp(-6.5 * dt));
+    if (Math.abs(this.exitDoorBlend - target) < 0.002) {
+      this.exitDoorBlend = target;
+    }
+    // Swing inward toward the room (-Z) so leaves stay clearly visible and never clip the South wall backing
+    const openRad = this.exitDoorBlend * 1.54; // ~88°
+    this.exitDoorLeftHinge.rotation.y = openRad;
+    this.exitDoorRightHinge.rotation.y = -openRad;
+  }
+
+  resetDoorHinges(): void {
+    this.exitDoorOpen = false;
+    this.exitDoorBlend = 0;
+    this.exitDoorLeftHinge.rotation.y = 0;
+    this.exitDoorRightHinge.rotation.y = 0;
   }
 
   update(elapsed: number): void {

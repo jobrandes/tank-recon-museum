@@ -282,6 +282,8 @@ export class OpenWorld {
   readonly group = new THREE.Group();
   readonly colliders: CircleCollider[] = [];
   readonly markers: DiscoveryMarker[] = [];
+  hqDoorLeft: THREE.Object3D | null = null;
+  hqDoorRight: THREE.Object3D | null = null;
 
   private waterMesh: THREE.Mesh;
   private waterUniforms = {
@@ -1459,6 +1461,10 @@ export class OpenWorld {
       farmhousePos: { x: -14, y: getTerrainHeight(-14, -76) - 0.15, z: -76, rotY: -0.32 },
       depotPos: { x: 48, y: getTerrainHeight(48, -32), z: -32 },
       obsPos: { x: 16, y: getTerrainHeight(16, -98), z: -98 },
+      onFarmhouseDoorsLoaded: (left, right) => {
+        this.hqDoorLeft = left;
+        this.hqDoorRight = right;
+      },
     }).then((sets) => {
       this.lodSets = sets;
     }).catch((err) => {

@@ -438,6 +438,37 @@ async function bootstrap(): Promise<void> {
   const avatarLoadPromise = foot.loadAvatar();
   const minimap = new Minimap(minimapCanvas, openWorld);
 
+  // Sprint 19.1: Subtle fade veil for seamless walk-through HQ doorway transitions
+  const doorFade = document.createElement("div");
+  doorFade.id = "door-fade-overlay";
+  doorFade.style.cssText =
+    "position:fixed;inset:0;background:rgba(12,11,8,0.86);opacity:0;pointer-events:none;transition:opacity 0.16s ease;z-index:45;";
+  document.body.appendChild(doorFade);
+  let doorTransitioning = false;
+  const triggerHqDoorTransition = (dir: "enter" | "exit") => {
+    if (doorTransitioning) return;
+    doorTransitioning = true;
+    hideInfoToast();
+    doorFade.style.opacity = "1";
+    window.setTimeout(() => {
+      if (dir === "enter") {
+        foot.enterFieldHq();
+        sound.setIndoorAmbience(true);
+        sound.setOutdoorNature(false);
+        openInfoToast("FARMHOUSE HQ", "Command Room");
+      } else {
+        foot.exitFieldHq();
+        sound.setIndoorAmbience(false);
+        sound.setOutdoorNature(true);
+      }
+      window.setTimeout(() => {
+        doorFade.style.opacity = "0";
+        doorTransitioning = false;
+      }, 60);
+    }, 150);
+  };
+  foot.onAutoDoorTransition = triggerHqDoorTransition;
+
   // Spawn player at Crossroads/Farmhouse facing the parked Willys Jeep, Sherman & Farmhouse HQ
   const SPAWN_X = -6.2;
   const SPAWN_Z = -56.5;

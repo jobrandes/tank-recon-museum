@@ -71,6 +71,12 @@ export class FootController {
   readonly farmhouseDoor = new THREE.Vector3(-12.8, 0, -70.6);
   readonly bunkerSlit = new THREE.Vector3(16.0, 0, -98.8);
 
+  // Sprint 19.1: Proximity auto-opening double oak door state & cooldown
+  private extDoorOpen = false;
+  private extDoorBlend = 0;
+  private doorCooldown = 0;
+  onAutoDoorTransition?: (dir: "enter" | "exit") => void;
+
   constructor(
     canvas: HTMLCanvasElement,
     private world: OpenWorld,
@@ -423,13 +429,30 @@ export class FootController {
   }
 
   enterFieldHq(): void {
-    this.outdoorReturnPos.copy(this.pos);
-    this.outdoorReturnYaw = this.yaw;
+    // Save an exit position safely outside the doorway threshold (at least 3.1m away)
+    const dx = this.pos.x - this.farmhouseDoor.x;
+    const dz = this.pos.z - this.farmhouseDoor.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const returnDist = Math.max(3.15, d);
+    this.outdoorReturnPos.set(
+      this.farmhouseDoor.x + (dx / d) * returnDist,
+      0,
+      this.farmhouseDoor.z + (dz / d) * returnDist
+    );
+    this.outdoorReturnYaw = Math.atan2(dx, dz); // face outward toward farmyard on exit
+
     this.insideHq = true;
+    this.doorCooldown = 1.25;
+    this.extDoorOpen = false;
+    this.extDoorBlend = 0;
+    if (this.world.hqDoorLeft) this.world.hqDoorLeft.rotation.y = 0;
+    if (this.world.hqDoorRight) this.world.hqDoorRight.rotation.y = 0;
+    this.hq.resetDoorHinges();
+
     this.world.group.visible = false;
     this.hq.group.visible = true;
-    // Start just inside the South timber door looking North toward the command table
-    this.pos.set(this.hq.origin.x, this.hq.origin.y, this.hq.origin.z + 2.9);
+    // Start comfortably inside the South timber door looking North toward the command table
+    this.pos.set(this.hq.origin.x, this.hq.origin.y, this.hq.origin.z + 2.25);
     this.yaw = Math.PI;
     this.avatarYaw = Math.PI;
     this.pitch = 0.14;
@@ -440,6 +463,8 @@ export class FootController {
 
   exitFieldHq(): void {
     this.insideHq = false;
+    this.doorCooldown = 1.25;
+    this.hq.resetDoorHinges();
     this.hq.group.visible = false;
     this.world.group.visible = true;
     this.pos.copy(this.outdoorReturnPos);
@@ -619,6 +644,42 @@ export class FootController {
       this.avatarMixer.update(Math.min(0.05, dt));
     }
 
+    // Sprint 19.1: Proximity hinge animation + seamless walk-through auto-trigger (with cooldown)
+    if (this.doorCooldown > 0) {
+      this.doorCooldown = Math.max(0, this.doorCooldown - dt);
+    }
+    if (this.insideHq) {
+      const doorWX = this.hq.origin.x + this.hq.exitDoorLocalPos.x;
+      const doorWZ = this.hq.origin.z + this.hq.exitDoorLocalPos.z;
+      const dist = Math.hypot(this.pos.x - doorWX, this.pos.z - doorWZ);
+      this.hq.updateDoorHinges(dist, dt);
+      if (this.doorCooldown <= 0 && dist <= 1.25 && this.pos.z - this.hq.origin.z >= this.hq.roomHalfD - 1.05) {
+        this.doorCooldown = 1.25;
+        this.onAutoDoorTransition?.("exit");
+      }
+    } else {
+      const dist = Math.hypot(this.pos.x - this.farmhouseDoor.x, this.pos.z - this.farmhouseDoor.z);
+      if (dist <= 2.25) {
+        this.extDoorOpen = true;
+      } else if (dist > 3.2) {
+        this.extDoorOpen = false;
+      }
+      const targetOpen = this.extDoorOpen ? 1 : 0;
+      this.extDoorBlend = THREE.MathUtils.lerp(this.extDoorBlend, targetOpen, 1 - Math.exp(-6.5 * dt));
+      if (Math.abs(this.extDoorBlend - targetOpen) < 0.002) {
+        this.extDoorBlend = targetOpen;
+      }
+      // Swing outward toward the steps (+Z in Three.js Y-up) on outer-edge hinges
+      const openRad = this.extDoorBlend * 1.54; // ~88°
+      if (this.world.hqDoorLeft) this.world.hqDoorLeft.rotation.y = -openRad;
+      if (this.world.hqDoorRight) this.world.hqDoorRight.rotation.y = openRad;
+
+      if (this.doorCooldown <= 0 && dist <= 1.35) {
+        this.doorCooldown = 1.25;
+        this.onAutoDoorTransition?.("enter");
+      }
+    }
+
     // Smoothly blend between 1st-person eye view and over-the-shoulder 3rd-person camera
     const targetBlend = this.cameraMode === "third" ? 1 : 0;
     this.camBlend = THREE.MathUtils.lerp(this.camBlend, targetBlend, 1 - Math.exp(-10 * dt));
@@ -724,6 +785,7 @@ export class FootController {
       let best: InteriorInteractable | null = null;
       let bestD = Infinity;
       for (const item of this.hq.interactables) {
+        if (item.isExit) continue; // Sprint 19.1: Seamless walk-through auto-exit
         const wx = this.hq.origin.x + item.localPos.x;
         const wz = this.hq.origin.z + item.localPos.z;
         const d = Math.hypot(this.pos.x - wx, this.pos.z - wz);
@@ -735,7 +797,7 @@ export class FootController {
       return best ? { kind: "interior-item", label: best.promptLabel, item: best } : null;
     }
 
-    // Offer whichever door, slit or soldier the player is nearest to and facing
+    // Offer whichever slit or soldier the player is nearest to and facing (HQ door opens automatically!)
     let best: FootPromptAction | null = null;
     let bestScore = Infinity;
     const consider = (x: number, z: number, reach: number, make: () => FootPromptAction) => {
@@ -747,10 +809,6 @@ export class FootController {
       }
     };
 
-    consider(this.farmhouseDoor.x, this.farmhouseDoor.z, 4.8, () => ({
-      kind: "enter-hq",
-      label: "Enter Farmhouse Field HQ",
-    }));
     consider(this.bunkerSlit.x, this.bunkerSlit.z, 4.5, () => ({
       kind: "bunker-slit",
       label: "Peer Inside OP-4 Observation Slit",
