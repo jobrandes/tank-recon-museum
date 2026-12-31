@@ -58,6 +58,7 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 - [x] Tuned `GMC CCKW 6×6` low-end torque curve, acceleration, mud traction, and hill-climb power so it feels heavy yet genuinely drivable (`vehicleManager.ts`)
 - [x] Binoculars (`B`) center-reticle target readout (target name + distance in meters + `TAGGED` check state) and confirmation pulse/toast (`INTEL 1/3`, `2/3`, `3/3`) (`main.ts`, `index.html`, `style.css`)
 - [x] Removed vertical mesh squash-and-stretch crouch visual; feet stay planted at `y = 0` with uniform scale, subtle torso/spine lean, and lowered camera height (`footController.ts`)
+- [x] Sprint 15.1: Retargeted real Mixamo `Crouch Idle.fbx` (`CrouchIdle`) and `Crouched Walking.fbx` (`CrouchWalk`) onto `player_soldier.glb` via world-space rest-pose delta retargeting (`build_player_soldier.py`), wired smooth crossfades in `footController.ts`, and removed the temporary spine-lean placeholder
 
 ---
 
@@ -72,7 +73,7 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 ## Backlog (Low Priority)
 
-- [ ] **Real Mixamo Crouch clip:** Replace temporary forward torso/spine lean crouch posture in `footController.ts` with a real Mixamo crouched Idle/Walk clip once downloaded into `assets/mixamo/`.
+- [x] **Real Mixamo Crouch clip:** *(Completed in Sprint 15.1.)* Replace temporary forward torso/spine lean crouch posture in `footController.ts` with a real Mixamo crouched Idle/Walk clip once downloaded into `assets/mixamo/`.
 - [x] **Vehicle braking & truck handling:** *(Completed in Sprint 15.)* Add responsive braking/stopping (instead of coasting too far) and tune the `GMC CCKW 6×6` acceleration, torque, and hill-climb speed so it doesn't feel sluggish or stuck.
 - [ ] **NPC visual & posture variety:** Right now the 10 cloned `player_soldier.glb` NPCs share the exact same face/face-paint, uniform, gear, and `Idle` posture. Later we'll diversify them (varied face/skin/uniform tinting, helmet vs. cap/officer variants, distinct idle animations/postures, and removing face paint on non-airborne/rear-echelon troops).
 - [ ] Player soldier stiff/open hands (20-bone rig limit — also tracked in [docs/backlog.md](docs/backlog.md))

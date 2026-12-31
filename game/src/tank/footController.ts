@@ -39,10 +39,11 @@ export class FootController {
 
   readonly avatarGroup = new THREE.Group();
   private avatarModel: THREE.Group | null = null;
-  private avatarSpineBone: THREE.Object3D | null = null;
   private avatarMixer: THREE.AnimationMixer | null = null;
-  private animActions: Partial<Record<"idle" | "walk" | "run", THREE.AnimationAction>> = {};
-  private activeAnim: "idle" | "walk" | "run" | null = null;
+  private animActions: Partial<
+    Record<"idle" | "walk" | "run" | "crouchIdle" | "crouchWalk", THREE.AnimationAction>
+  > = {};
+  private activeAnim: "idle" | "walk" | "run" | "crouchIdle" | "crouchWalk" | null = null;
   private avatarAllowed = true;
   private animPaused = false;
   private avatarLoadPromise: Promise<void> | null = null;
@@ -135,10 +136,6 @@ export class FootController {
           }
         });
         this.avatarModel = model;
-        this.avatarSpineBone =
-          model.getObjectByName("Spine1") ||
-          model.getObjectByName("Spine") ||
-          null;
         this.avatarGroup.clear();
         this.avatarGroup.add(model);
         this.avatarGroup.add(makeContactShadow(0.54, 0.54, 0.52, 0.045));
@@ -151,12 +148,16 @@ export class FootController {
             action.clampWhenFinished = false;
             const exact = clip.name;
             const key = clip.name.toLowerCase();
-            if (exact === "Idle" || (!this.animActions.idle && key.includes("idle"))) {
+            if (exact === "Idle" || (!this.animActions.idle && key.includes("idle") && !key.includes("crouch"))) {
               this.animActions.idle = action;
-            } else if (exact === "Walk" || (!this.animActions.walk && key.includes("walk"))) {
+            } else if (exact === "Walk" || (!this.animActions.walk && key.includes("walk") && !key.includes("crouch"))) {
               this.animActions.walk = action;
             } else if (exact === "Run" || (!this.animActions.run && (key.includes("run") || key.includes("jog")))) {
               this.animActions.run = action;
+            } else if (exact === "CrouchIdle" || (!this.animActions.crouchIdle && key.includes("crouch") && key.includes("idle"))) {
+              this.animActions.crouchIdle = action;
+            } else if (exact === "CrouchWalk" || (!this.animActions.crouchWalk && key.includes("crouch") && key.includes("walk"))) {
+              this.animActions.crouchWalk = action;
             }
           }
           this.resetAnimation();
@@ -219,7 +220,10 @@ export class FootController {
     return this.avatarLoadPromise;
   }
 
-  private setAvatarAnimState(next: "idle" | "walk" | "run", fadeSec = 0.22): void {
+  private setAvatarAnimState(
+    next: "idle" | "walk" | "run" | "crouchIdle" | "crouchWalk",
+    fadeSec = 0.22
+  ): void {
     if (this.activeAnim === next) return;
     const nextAction = this.animActions[next];
     if (!nextAction) return;
@@ -658,10 +662,29 @@ export class FootController {
     this.avatarGroup.position.set(this.pos.x, this.pos.y - 0.02, this.pos.z);
     this.avatarGroup.rotation.y = this.avatarYaw;
 
-    // Drive real Mixamo skeletal Idle / Walk / Run clips via AnimationMixer
-    if (this.avatarMixer && (this.animActions.idle || this.animActions.walk || this.animActions.run)) {
+    // Drive real Mixamo skeletal Idle / Walk / Run / CrouchIdle / CrouchWalk clips via AnimationMixer
+    if (
+      this.avatarMixer &&
+      (this.animActions.idle ||
+        this.animActions.walk ||
+        this.animActions.run ||
+        this.animActions.crouchIdle ||
+        this.animActions.crouchWalk)
+    ) {
       if (show && !this.animPaused) {
-        if (this.speed > 4.9 && this.animActions.run) {
+        if (this.crouching) {
+          if (this.speed > 0.35 && this.animActions.crouchWalk) {
+            this.setAvatarAnimState("crouchWalk", 0.22);
+            this.animActions.crouchWalk.setEffectiveTimeScale(
+              THREE.MathUtils.clamp(this.speed / 2.15, 0.72, 1.32)
+            );
+          } else if (this.animActions.crouchIdle) {
+            this.setAvatarAnimState("crouchIdle", 0.24);
+            this.animActions.crouchIdle.setEffectiveTimeScale(1.0);
+          } else {
+            this.setAvatarAnimState("idle", 0.24);
+          }
+        } else if (this.speed > 4.9 && this.animActions.run) {
           this.setAvatarAnimState("run", 0.2);
           this.animActions.run.setEffectiveTimeScale(THREE.MathUtils.clamp(this.speed / 6.6, 0.85, 1.38));
         } else if (this.speed > 0.35 && this.animActions.walk) {
@@ -672,14 +695,10 @@ export class FootController {
           this.animActions.idle?.setEffectiveTimeScale(1.0);
         }
       }
-      // Keep feet firmly planted at y = 0 with uniform scale (no vertical squash/stretch).
-      // Rely on subtle forward torso/spine lean and lowered camera height until a real Mixamo Crouch clip is added.
+      // Feet are planted at y = 0 with uniform scale; real Mixamo CrouchIdle / CrouchWalk drive posture.
       this.avatarModel.position.set(0, 0, 0);
-      this.avatarModel.rotation.set(this.crouchBlend * 0.12, 0, 0);
+      this.avatarModel.rotation.set(0, 0, 0);
       this.avatarModel.scale.set(1, 1, 1);
-      if (this.avatarSpineBone) {
-        this.avatarSpineBone.rotation.x += this.crouchBlend * 0.22;
-      }
     }
   }
 

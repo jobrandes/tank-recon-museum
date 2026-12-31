@@ -2,9 +2,11 @@
 Builds normalized `player_soldier.glb` from `ww2_player_animated.glb` (clean single
 PlayerSoldierMesh + PBR metallicRoughness textures + SoldierRig) and Mixamo FBX
 movement clips:
-  - Idle.fbx    -> Action "Idle" (in-place, 30 fps)
-  - Walking.fbx -> Action "Walk" (in-place, 30 fps)
-  - Running.fbx -> Action "Run"  (in-place, 30 fps, exact calibrated retarget)
+  - Idle.fbx             -> Action "Idle"       (in-place, 30 fps)
+  - Walking.fbx          -> Action "Walk"       (in-place, 30 fps)
+  - Running.fbx          -> Action "Run"        (in-place, 30 fps, exact calibrated retarget)
+  - Crouch Idle.fbx      -> Action "CrouchIdle" (in-place, 30 fps, exact calibrated retarget)
+  - Crouched Walking.fbx -> Action "CrouchWalk" (in-place, 30 fps, exact calibrated retarget)
 
 Verified against Walking-2.fbx (same "without skin" export format as Running.fbx)
 to eliminate any rest-pose/roll mismatch or broken bone twists.
@@ -259,6 +261,166 @@ def bake_retargeted_action(
         "hips_z_range": [round(min(hips_zs), 4), round(max(hips_zs), 4)],
         "min_foot_bone_z": round(min_foot_z, 4),
         "sample_mesh_min_z": mesh_min_zs,
+    }
+    print(f"[BAKED] {json.dumps(stats)}")
+    return new_act, stats
+
+
+def bake_mixamorig_delta_action(
+    target_arm: bpy.types.Object,
+    src_arm: bpy.types.Object,
+    src_act: bpy.types.Action,
+    out_name: str,
+    prefix: str = "mixamorig:",
+) -> tuple[bpy.types.Action, dict]:
+    """
+    World-space rest-pose delta retarget from standard Mixamo 65-bone `mixamorig:*`
+    armature onto `SoldierRig` (20 bones, matching `-Y` forward / `+X` left frame):
+        R_tgt(t) = (R_src(t) @ R_src_rest^-1) @ R_tgt_rest
+    Preserves exact bone lengths, removes net XY drift (strictly in-place), enforces
+    quaternion hemisphere continuity, and grounds soles cleanly around z = 0.
+    """
+    set_action(src_arm, src_act)
+    f0 = int(round(src_act.frame_range[0]))
+    f1 = int(round(src_act.frame_range[1]))
+
+    new_act = bpy.data.actions.new(name=out_name)
+    new_act.use_fake_user = True
+    set_action(target_arm, new_act)
+
+    for bn in TARGET_BONES:
+        target_arm.pose.bones[bn].rotation_mode = "QUATERNION"
+
+    # Precompute rest world rotations on both armatures
+    src_rest_rot: dict[str, Matrix] = {}
+    tgt_rest_rot: dict[str, Matrix] = {}
+    for bn in TARGET_BONES:
+        src_bn = f"{prefix}{bn}"
+        sr = (src_arm.matrix_world @ src_arm.data.bones[src_bn].matrix_local).to_3x3().normalized()
+        tr = (target_arm.matrix_world @ target_arm.data.bones[bn].matrix_local).to_3x3().normalized()
+        src_rest_rot[bn] = sr
+        tgt_rest_rot[bn] = tr
+
+    src_hips_rest = (src_arm.matrix_world @ src_arm.data.bones[f"{prefix}Hips"].head_local).copy()
+    tgt_hips_rest = (target_arm.matrix_world @ target_arm.data.bones["Hips"].head_local).copy()
+    hips_scale = tgt_hips_rest.z / max(0.01, src_hips_rest.z)
+
+    # Sample source frames in world space
+    samples = []
+    for fr in range(f0, f1 + 1):
+        bpy.context.scene.frame_set(fr)
+        bpy.context.view_layer.update()
+        frame_rots: dict[str, Matrix] = {}
+        for bn in TARGET_BONES:
+            src_bn = f"{prefix}{bn}"
+            r_src = (src_arm.matrix_world @ src_arm.pose.bones[src_bn].matrix).to_3x3().normalized()
+            delta_r = (r_src @ src_rest_rot[bn].inverted()).normalized()
+            frame_rots[bn] = (delta_r @ tgt_rest_rot[bn]).normalized()
+        hips_pos = (src_arm.matrix_world @ src_arm.pose.bones[f"{prefix}Hips"].head).copy()
+        samples.append((hips_pos, frame_rots))
+
+    # Remove net horizontal (X, Y) drift so clip is strictly in-place
+    p0 = samples[0][0]
+    p1 = samples[-1][0]
+    net_xy = Vector((p1.x - p0.x, p1.y - p0.y, 0.0))
+    n_steps = max(1, len(samples) - 1)
+
+    prev_q: dict[str, Quaternion] = {}
+    hips_zs = []
+    min_foot_z = 999.0
+    for idx, (src_hp, frame_rots) in enumerate(samples):
+        t_frac = idx / n_steps
+        # Scale displacement relative to origin so X/Y stay centered and Z drops proportionally
+        hp_rel = src_hp - net_xy * t_frac
+        desired_hp = Vector((
+            hp_rel.x * hips_scale,
+            hp_rel.y * hips_scale,
+            hp_rel.z * hips_scale,
+        ))
+        hips_zs.append(desired_hp.z)
+
+        for bn in TARGET_BONES:
+            pb = target_arm.pose.bones[bn]
+            if bn == "Hips":
+                desired = frame_rots[bn].to_4x4()
+                desired.translation = desired_hp
+                pb.matrix = target_arm.matrix_world.inverted() @ desired
+                pb.keyframe_insert(data_path="location", frame=idx)
+            else:
+                cur_m = target_arm.matrix_world @ pb.matrix
+                rot_m = frame_rots[bn].to_4x4()
+                rot_m.translation = cur_m.translation
+                pb.matrix = target_arm.matrix_world.inverted() @ rot_m
+
+            q = pb.rotation_quaternion.copy().normalized()
+            if bn in prev_q and prev_q[bn].dot(q) < 0.0:
+                q.negate()
+            pb.rotation_quaternion = q
+            prev_q[bn] = q
+            pb.keyframe_insert(data_path="rotation_quaternion", frame=idx)
+            bpy.context.view_layer.update()
+
+        lz = (target_arm.matrix_world @ target_arm.pose.bones["LeftFoot"].head).z
+        rz = (target_arm.matrix_world @ target_arm.pose.bones["RightFoot"].head).z
+        min_foot_z = min(min_foot_z, lz, rz)
+
+    # Measure evaluated mesh soles across sampled frames & shift Hips location vertically
+    # so the lowest sole contact sits cleanly at z = -0.015 (matching Idle/Walk grounding)
+    deps = bpy.context.evaluated_depsgraph_get()
+    mesh_obj = bpy.data.objects["PlayerSoldierMesh"]
+    sample_indices = sorted({0, len(samples) // 4, len(samples) // 2, (3 * len(samples)) // 4, len(samples) - 1})
+
+    def measure_mesh_mins() -> list[float]:
+        out = []
+        for idx in sample_indices:
+            bpy.context.scene.frame_set(idx)
+            bpy.context.view_layer.update()
+            eval_obj = mesh_obj.evaluated_get(deps)
+            eval_mesh = eval_obj.to_mesh()
+            if eval_mesh.vertices:
+                mw = eval_obj.matrix_world
+                out.append(round(min((mw @ v.co).z for v in eval_mesh.vertices), 4))
+            eval_obj.to_mesh_clear()
+        return out
+
+    raw_mins = measure_mesh_mins()
+    # Target lowest median sole height at -0.012m (planted firmly, no floating/sinking)
+    sorted_mins = sorted(raw_mins)
+    ref_min = sorted_mins[0]
+    z_shift = -0.012 - ref_min
+    if abs(z_shift) > 0.003:
+        # Apply vertical shift in world space so Hips bone roll never skews the offset
+        for idx in range(len(samples)):
+            bpy.context.scene.frame_set(idx)
+            bpy.context.view_layer.update()
+            pb = target_arm.pose.bones["Hips"]
+            wm = target_arm.matrix_world @ pb.matrix
+            wm.translation.z += z_shift
+            pb.matrix = target_arm.matrix_world.inverted() @ wm
+            pb.keyframe_insert(data_path="location", frame=idx)
+        hips_zs = [z + z_shift for z in hips_zs]
+        min_foot_z += z_shift
+
+    final_mins = measure_mesh_mins()
+
+    for bn in TARGET_BONES:
+        pb = target_arm.pose.bones[bn]
+        pb.location = (0.0, 0.0, 0.0)
+        pb.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
+        pb.scale = (1.0, 1.0, 1.0)
+    bpy.context.view_layer.update()
+
+    stats = {
+        "action": out_name,
+        "frames": [0, len(samples) - 1],
+        "duration_s": round((len(samples) - 1) / 30.0, 3),
+        "net_xy_drift_removed_m": round(net_xy.length, 4),
+        "hips_scale": round(hips_scale, 4),
+        "ground_z_shift_m": round(z_shift, 4),
+        "hips_z_range": [round(min(hips_zs), 4), round(max(hips_zs), 4)],
+        "min_foot_bone_z": round(min_foot_z, 4),
+        "raw_mesh_min_z": raw_mins,
+        "sample_mesh_min_z": final_mins,
     }
     print(f"[BAKED] {json.dumps(stats)}")
     return new_act, stats
@@ -626,29 +788,37 @@ def main() -> None:
     arm_walk, act_walk = import_fbx_armature_only(MIXAMO_DIR / "Walking.fbx", "Walk")
     arm_walk2, act_walk2 = import_fbx_armature_only(MIXAMO_DIR / "Walking-2.fbx", "Walk2")
     arm_run, act_run = import_fbx_armature_only(MIXAMO_DIR / "Running.fbx", "Run")
+    arm_crouch_idle, act_crouch_idle = import_fbx_armature_only(MIXAMO_DIR / "Crouch Idle.fbx", "CrouchIdle")
+    arm_crouch_walk, act_crouch_walk = import_fbx_armature_only(MIXAMO_DIR / "Crouched Walking.fbx", "CrouchWalk")
 
     # 3. Compute & verify exact calibration from Walking.fbx <-> Walking-2.fbx
     calib = compute_calibration(arm_walk, act_walk, arm_walk2, act_walk2)
 
-    # 4. Bake normalized Idle, Walk, Run actions onto SoldierRig (starting frame 0, 30fps)
+    # 4. Bake normalized Idle, Walk, Run, CrouchIdle, CrouchWalk actions onto SoldierRig (starting frame 0, 30fps)
     baked_idle, stats_idle = bake_retargeted_action(target_arm, arm_idle, act_idle, "Idle", calib=None)
     baked_walk, stats_walk = bake_retargeted_action(target_arm, arm_walk, act_walk, "Walk", calib=None)
     baked_run, stats_run = bake_retargeted_action(target_arm, arm_run, act_run, "Run", calib=calib)
+    baked_crouch_idle, stats_crouch_idle = bake_mixamorig_delta_action(
+        target_arm, arm_crouch_idle, act_crouch_idle, "CrouchIdle"
+    )
+    baked_crouch_walk, stats_crouch_walk = bake_mixamorig_delta_action(
+        target_arm, arm_crouch_walk, act_crouch_walk, "CrouchWalk"
+    )
 
     # 5. Remove temporary armatures & source Mixamo actions
-    keep_actions = {baked_idle, baked_walk, baked_run}
-    for o in (arm_idle, arm_walk, arm_walk2, arm_run):
+    keep_actions = {baked_idle, baked_walk, baked_run, baked_crouch_idle, baked_crouch_walk}
+    for o in (arm_idle, arm_walk, arm_walk2, arm_run, arm_crouch_idle, arm_crouch_walk):
         bpy.data.objects.remove(o, do_unlink=True)
     for a in list(bpy.data.actions):
         if a not in keep_actions:
             bpy.data.actions.remove(a)
 
-    # 6. Push each action to its own NLA track so glTF exports ALL 3 cleanly named clips
+    # 6. Push each action to its own NLA track so glTF exports ALL 5 cleanly named clips
     target_arm.animation_data.action = None
     for tr in list(target_arm.animation_data.nla_tracks):
         target_arm.animation_data.nla_tracks.remove(tr)
 
-    for act in (baked_idle, baked_walk, baked_run):
+    for act in (baked_idle, baked_walk, baked_run, baked_crouch_idle, baked_crouch_walk):
         tr = target_arm.animation_data.nla_tracks.new()
         tr.name = act.name
         strip = tr.strips.new(act.name, int(round(act.frame_range[0])), act)
@@ -695,7 +865,7 @@ def main() -> None:
     print("[SUMMARY]", json.dumps({
         "meshes": [o.name for o in bpy.data.objects if o.type == "MESH"],
         "actions": [a.name for a in bpy.data.actions],
-        "stats": [stats_idle, stats_walk, stats_run],
+        "stats": [stats_idle, stats_walk, stats_run, stats_crouch_idle, stats_crouch_walk],
     }))
 
 
