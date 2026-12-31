@@ -179,21 +179,36 @@ async function bootstrap(): Promise<void> {
     if (window.innerHeight <= window.innerWidth) return false;
     const isTouchCapable =
       settings.touchUi ||
+      document.body.classList.contains("touch-ui") ||
       window.matchMedia("(pointer: coarse)").matches ||
       navigator.maxTouchPoints > 0;
-    return window.innerWidth <= 640 || (window.innerWidth <= 1024 && isTouchCapable);
+    return isTouchCapable || window.innerWidth <= 640;
   };
 
+  let lastBlockedState = false;
   const syncPortraitGuard = () => {
     const blocked = isMobilePortrait();
+    document.body.classList.toggle("portrait-blocked", blocked);
     portraitGuard.setAttribute("aria-hidden", String(!blocked));
     if (blocked) {
       thumbstick.reset();
+    }
+    if (blocked !== lastBlockedState) {
+      lastBlockedState = blocked;
+      const showTouch =
+        settings.touchUi &&
+        mode === "play" &&
+        !binoActive &&
+        !isAnyModalOpen() &&
+        !blocked;
+      touchLayer.classList.toggle("hidden", !showTouch);
     }
   };
 
   window.addEventListener("resize", syncPortraitGuard);
   window.addEventListener("orientationchange", syncPortraitGuard);
+  window.matchMedia?.("(orientation: portrait)").addEventListener?.("change", syncPortraitGuard);
+  screen.orientation?.addEventListener?.("change", syncPortraitGuard);
 
   function getCompactInteractInfo(p: ContextPrompt): { icon: string; label: string } {
     if (p.kind === "vehicle") {
@@ -575,8 +590,9 @@ async function bootstrap(): Promise<void> {
       !isAnyModalOpen() &&
       !isMobilePortrait();
     touchLayer.classList.toggle("hidden", !showTouch);
-    touchExitBtn.classList.toggle("hidden", !settings.touchUi || !fleet.activeId);
-    btnVehExit.classList.toggle("hidden", settings.touchUi);
+    // Single Exit button lives inside the speedometer card next to Cam; never show duplicate floating Exit pill
+    touchExitBtn.classList.add("hidden");
+    btnVehExit.classList.remove("hidden");
     if (settings.touchUi) {
       promptStack.classList.add("hidden");
       btnContextPrompt.classList.add("hidden");
@@ -1568,6 +1584,11 @@ async function bootstrap(): Promise<void> {
     const elapsed = (now - startTime) / 1000;
     lastTime = now;
 
+    // Continuously guard against iOS Safari delayed orientationchange events
+    if (isMobilePortrait() !== lastBlockedState) {
+      syncPortraitGuard();
+    }
+
     // 1. Live Cinematic Title Screen (slow Golden Hour orbit over Normandy Crossroads & Farmhouse)
     if (mode === "title") {
       openWorld.update(dt, elapsed);
@@ -1689,7 +1710,7 @@ async function bootstrap(): Promise<void> {
           });
         }
       }
-      const barWidth = compassTrack.clientWidth || 360;
+      const barWidth = compassTrack.clientWidth || 320;
       const visible = items
         .map((it) => {
           const diff = normDelta(it.angle);
@@ -1701,8 +1722,9 @@ async function bootstrap(): Promise<void> {
             pct,
             px,
             centerDistPx: Math.abs(px - barWidth * 0.5),
-            estWidthPx: it.label ? Math.max(44, it.label.length * 6.4 + 20) : 14,
+            estWidthPx: it.label ? Math.max(48, it.label.length * 7.2 + 28) : 16,
             showLabel: false,
+            hiddenByLabel: false,
           };
         })
         .filter((it) => Math.abs(it.diff) <= 1.25);
@@ -1716,18 +1738,28 @@ async function bootstrap(): Promise<void> {
           if (Math.abs(a.centerDistPx - b.centerDistPx) > 10) return a.centerDistPx - b.centerDistPx;
           return b.priority - a.priority;
         });
-      const acceptedLabels: Array<{ px: number; halfW: number }> = [];
+      const acceptedLabels: Array<{ px: number; halfW: number; cls: string }> = [];
       for (const it of labelCandidates) {
         const halfW = it.estWidthPx * 0.5;
-        const collides = acceptedLabels.some((acc) => Math.abs(it.px - acc.px) < Math.max(44, halfW + acc.halfW + 6));
+        const collides = acceptedLabels.some((acc) => Math.abs(it.px - acc.px) < Math.max(48, halfW + acc.halfW + 10));
         if (!collides) {
           it.showLabel = true;
-          acceptedLabels.push({ px: it.px, halfW });
+          acceptedLabels.push({ px: it.px, halfW, cls: it.cls });
+        }
+      }
+
+      // Suppress yellow landmark dots and any secondary icons that would overlap an accepted label (e.g. ★ LT. MILLER)
+      for (const it of visible) {
+        if (it.showLabel) continue;
+        const overlapsLabel = acceptedLabels.some((acc) => Math.abs(it.px - acc.px) < acc.halfW + 14);
+        if (overlapsLabel) {
+          it.hiddenByLabel = true;
         }
       }
 
       let html = "";
       for (const it of visible) {
+        if (it.hiddenByLabel) continue;
         const labelHtml = it.showLabel ? `<span class="compass-label">${it.label}</span>` : "";
         html += `<span class="compass-item ${it.cls}" style="left:${it.pct.toFixed(1)}%"><span class="compass-icon">${it.icon}</span>${labelHtml}</span>`;
       }
@@ -1812,9 +1844,10 @@ async function bootstrap(): Promise<void> {
         promptStack.classList.add("hidden");
         btnContextPrompt.classList.add("hidden");
         touchInteractBtn.classList.add("hidden");
-        touchBinoBtn.classList.toggle("hidden", actionsSuppressed);
-        touchExitBtn.classList.toggle("hidden", !settings.touchUi || modalOpen);
-        btnVehExit.classList.toggle("hidden", settings.touchUi);
+        // Hide Binoculars & duplicate floating Exit pill while driving; Exit lives inside the speedometer card next to Cam
+        touchBinoBtn.classList.add("hidden");
+        touchExitBtn.classList.add("hidden");
+        btnVehExit.classList.remove("hidden");
 
         minimap.render(fleet.all, activeVehicle.profile.id);
 

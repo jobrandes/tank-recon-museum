@@ -77,6 +77,7 @@ export class VirtualThumbstick {
   active = false;
 
   private activePointerId: number | null = null;
+  private activeTouchId: number | null = null;
   private originX = 0;
   private originY = 0;
   private readonly maxRadius = 52;
@@ -96,7 +97,7 @@ export class VirtualThumbstick {
       try {
         zone.setPointerCapture(e.pointerId);
       } catch {
-        // Ignore if capture is unsupported
+        // Ignore if capture is unsupported (iOS Safari edge cases)
       }
 
       const rect = zone.getBoundingClientRect();
@@ -107,29 +108,62 @@ export class VirtualThumbstick {
       this.base.style.bottom = "auto";
       this.base.style.transform = "translate(-50%, -50%)";
       this.base.classList.add("is-active");
-      this.updateFromEvent(e);
+      this.updateFromClientPos(e.clientX, e.clientY);
     });
 
-    zone.addEventListener("pointermove", (e) => {
-      if (e.pointerId !== this.activePointerId) return;
-      e.preventDefault();
-      e.stopPropagation();
-      this.updateFromEvent(e);
-    });
-
-    const release = (e: PointerEvent) => {
-      if (e.pointerId !== this.activePointerId) return;
-      try {
-        if (zone.hasPointerCapture?.(e.pointerId)) {
-          zone.releasePointerCapture(e.pointerId);
+    // Track touch identifier for bulletproof iOS gesture cancellation cleanup
+    zone.addEventListener(
+      "touchstart",
+      (e: TouchEvent) => {
+        if (this.activeTouchId === null && e.changedTouches.length > 0) {
+          this.activeTouchId = e.changedTouches[0].identifier;
         }
-      } catch {
-        // Ignore
-      }
+      },
+      { passive: true }
+    );
+
+    // Listen on window so dragging outside the thumbstick ring keeps updating & releasing cleanly
+    const onPointerMove = (e: PointerEvent) => {
+      if (this.activePointerId === null || e.pointerId !== this.activePointerId) return;
+      e.preventDefault();
+      this.updateFromClientPos(e.clientX, e.clientY);
+    };
+
+    const onPointerEnd = (e: PointerEvent) => {
+      if (this.activePointerId === null || e.pointerId !== this.activePointerId) return;
       this.reset();
     };
-    zone.addEventListener("pointerup", release);
-    zone.addEventListener("pointercancel", release);
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (!this.active && this.activePointerId === null && this.activeTouchId === null) return;
+      if (e.touches.length === 0) {
+        this.reset();
+        return;
+      }
+      if (this.activeTouchId !== null) {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === this.activeTouchId) {
+            this.reset();
+            return;
+          }
+        }
+      }
+    };
+
+    window.addEventListener("pointermove", onPointerMove, { passive: false });
+    window.addEventListener("pointerup", onPointerEnd);
+    window.addEventListener("pointercancel", onPointerEnd);
+    zone.addEventListener("lostpointercapture", onPointerEnd);
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    window.addEventListener("blur", () => this.reset());
+    window.addEventListener("pagehide", () => this.reset());
+    window.addEventListener("resize", () => this.reset());
+    window.addEventListener("orientationchange", () => this.reset());
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) this.reset();
+    });
+
     zone.addEventListener(
       "touchmove",
       (e) => {
@@ -141,9 +175,9 @@ export class VirtualThumbstick {
     );
   }
 
-  private updateFromEvent(e: PointerEvent): void {
-    let dx = e.clientX - this.originX;
-    let dy = e.clientY - this.originY;
+  private updateFromClientPos(clientX: number, clientY: number): void {
+    let dx = clientX - this.originX;
+    let dy = clientY - this.originY;
     const dist = Math.hypot(dx, dy);
 
     let nx = 0;
@@ -177,7 +211,9 @@ export class VirtualThumbstick {
   }
 
   reset(): void {
+    const pid = this.activePointerId;
     this.activePointerId = null;
+    this.activeTouchId = null;
     this.active = false;
     this.x = 0;
     this.y = 0;
@@ -189,6 +225,15 @@ export class VirtualThumbstick {
     this.base.style.top = "";
     this.base.style.bottom = "";
     this.base.style.transform = "";
+    if (pid !== null) {
+      try {
+        if (this.zone.hasPointerCapture?.(pid)) {
+          this.zone.releasePointerCapture(pid);
+        }
+      } catch {
+        // Ignore
+      }
+    }
   }
 }
 
@@ -227,10 +272,9 @@ export class VirtualLookPad {
       }
     });
 
-    pad.addEventListener("pointermove", (e) => {
-      if (e.pointerId !== this.activePointerId) return;
+    const onPointerMove = (e: PointerEvent) => {
+      if (this.activePointerId === null || e.pointerId !== this.activePointerId) return;
       e.preventDefault();
-      e.stopPropagation();
       const now = performance.now();
       const dtMs = Math.max(4, now - this.lastTime);
       const dx = e.clientX - this.lastX;
@@ -244,27 +288,53 @@ export class VirtualLookPad {
       const pxPerMs = Math.hypot(dx, dy) / dtMs;
       const speedFactor = 1 + Math.min(pxPerMs * 0.85, 1.15);
       this.onLookDelta(dx, dy, speedFactor);
-    });
+    };
 
     const release = (e: PointerEvent) => {
-      if (e.pointerId !== this.activePointerId) return;
-      try {
-        if (pad.hasPointerCapture?.(e.pointerId)) {
-          pad.releasePointerCapture(e.pointerId);
-        }
-      } catch {
-        // Ignore
-      }
+      if (this.activePointerId === null || e.pointerId !== this.activePointerId) return;
+      const pid = this.activePointerId;
       const wasTap = this.movedDist <= 10 && Math.hypot(e.clientX - this.startX, e.clientY - this.startY) <= 10;
       const cx = e.clientX;
       const cy = e.clientY;
       this.activePointerId = null;
+      try {
+        if (pad.hasPointerCapture?.(pid)) {
+          pad.releasePointerCapture(pid);
+        }
+      } catch {
+        // Ignore
+      }
       if (wasTap && this.onTap) {
         this.onTap(cx, cy);
       }
     };
-    pad.addEventListener("pointerup", release);
-    pad.addEventListener("pointercancel", release);
+
+    const clearStale = () => {
+      const pid = this.activePointerId;
+      this.activePointerId = null;
+      if (pid !== null) {
+        try {
+          if (pad.hasPointerCapture?.(pid)) {
+            pad.releasePointerCapture(pid);
+          }
+        } catch {
+          // Ignore
+        }
+      }
+    };
+
+    window.addEventListener("pointermove", onPointerMove, { passive: false });
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    pad.addEventListener("lostpointercapture", release);
+    window.addEventListener("touchend", (e) => {
+      if (e.touches.length === 0) clearStale();
+    }, { passive: true });
+    window.addEventListener("touchcancel", clearStale, { passive: true });
+    window.addEventListener("blur", clearStale);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) clearStale();
+    });
     pad.addEventListener(
       "touchmove",
       (e) => {
