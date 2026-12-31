@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   OpenWorld,
   WORLD_HALF,
@@ -8,9 +9,10 @@ import {
 } from "../world/openWorld";
 import { FieldHqInterior, type InteriorInteractable } from "../world/fieldHqInterior";
 import { WW2PeopleManager, type SpawnedNpc } from "../world/ww2People";
+import { makeContactShadow } from "../world/contactShadow";
 import { SoundEngine } from "../audio/soundEngine";
 
-export type FootCameraMode = "first";
+export type FootCameraMode = "first" | "third";
 
 export type FootPromptAction =
   | { kind: "npc"; label: string; npc: SpawnedNpc }
@@ -32,6 +34,13 @@ export class FootController {
   speed = 0;
   cameraMode: FootCameraMode = "first";
   insideHq = false;
+
+  readonly avatarGroup = new THREE.Group();
+  private avatarModel: THREE.Group | null = null;
+  private avatarAllowed = true;
+  private avatarLoadPromise: Promise<void> | null = null;
+  private camBlend = 0; // 0 = 1st-person, 1 = 3rd-person over-the-shoulder
+  private idleTime = 0;
 
   private stepAccum = 0;
   private bobTime = 0;
@@ -55,6 +64,8 @@ export class FootController {
     private hq: FieldHqInterior,
     private sound: SoundEngine
   ) {
+    this.avatarGroup.name = "PlayerSoldierAvatar";
+    this.avatarGroup.visible = false;
     canvas.addEventListener("pointerdown", (e) => {
       if (this.lookPointerId !== null) return;
       this.isDragging = true;
@@ -93,6 +104,31 @@ export class FootController {
     this.syncAvatar();
   }
 
+  loadAvatar(): Promise<void> {
+    if (this.avatarLoadPromise) return this.avatarLoadPromise;
+    const loader = new GLTFLoader();
+    this.avatarLoadPromise = loader
+      .loadAsync("/assets/characters/ww2_soldier_helmet.glb")
+      .then((gltf) => {
+        const model = gltf.scene;
+        model.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+          }
+        });
+        this.avatarModel = model;
+        this.avatarGroup.clear();
+        this.avatarGroup.add(model);
+        this.avatarGroup.add(makeContactShadow(0.54, 0.54, 0.52, 0.045));
+        this.syncAvatar();
+      })
+      .catch((err) => {
+        console.warn("Failed to load player soldier avatar:", err);
+      });
+    return this.avatarLoadPromise;
+  }
+
   getEyeCameraPose(): { pos: THREE.Vector3; look: THREE.Vector3 } {
     const fx = Math.sin(this.yaw);
     const fz = Math.cos(this.yaw);
@@ -103,6 +139,90 @@ export class FootController {
       this.pos.z + fz * 6
     );
     return { pos: eye, look };
+  }
+
+  private computeThirdPersonPose(bob = 0): { pos: THREE.Vector3; look: THREE.Vector3 } {
+    const fx = Math.sin(this.yaw);
+    const fz = Math.cos(this.yaw);
+    const rx = -Math.cos(this.yaw);
+    const rz = Math.sin(this.yaw);
+
+    const shoulderOffset = this.insideHq ? 0.42 : 0.58;
+    const baseDist = this.insideHq ? 2.15 : 3.35;
+    const pivotY = this.pos.y + (this.insideHq ? 1.54 : 1.62) + bob * 0.25;
+    const pivot = new THREE.Vector3(
+      this.pos.x + rx * shoulderOffset,
+      pivotY,
+      this.pos.z + rz * shoulderOffset
+    );
+
+    const horizDist = Math.max(1.1, baseDist * Math.cos(this.pitch * 0.65));
+    const vertOffset = baseDist * Math.sin(this.pitch * 0.8) + 0.34;
+    const desired = new THREE.Vector3(
+      pivot.x - fx * horizDist,
+      pivot.y + vertOffset,
+      pivot.z - fz * horizDist
+    );
+
+    // Wall / collider clearance check
+    if (this.insideHq) {
+      desired.x = THREE.MathUtils.clamp(
+        desired.x,
+        this.hq.origin.x - this.hq.roomHalfW + 0.32,
+        this.hq.origin.x + this.hq.roomHalfW - 0.32
+      );
+      desired.z = THREE.MathUtils.clamp(
+        desired.z,
+        this.hq.origin.z - this.hq.roomHalfD + 0.32,
+        this.hq.origin.z + this.hq.roomHalfD - 0.32
+      );
+      desired.y = THREE.MathUtils.clamp(desired.y, this.hq.origin.y + 0.65, this.hq.origin.y + 2.95);
+    } else {
+      // Sample along pivot -> desired to pull forward if a tree, boulder, or building blocks the camera
+      const steps = 6;
+      const sample = new THREE.Vector3();
+      let safeT = 1;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        sample.lerpVectors(pivot, desired, t);
+        let hit = false;
+        for (const c of this.world.colliders) {
+          if (c.radius < 0.72) continue;
+          const dx = sample.x - c.x;
+          const dz = sample.z - c.z;
+          const padR = c.radius + 0.28;
+          if (dx * dx + dz * dz < padR * padR) {
+            hit = true;
+            break;
+          }
+        }
+        if (hit) {
+          safeT = Math.max(0.28, (i - 1) / steps);
+          break;
+        }
+      }
+      if (safeT < 1) {
+        desired.lerpVectors(pivot, desired, safeT);
+      }
+      const groundY = getTerrainHeight(desired.x, desired.z);
+      if (desired.y < groundY + 0.56) {
+        desired.y = groundY + 0.56;
+      }
+    }
+
+    const look = new THREE.Vector3(
+      pivot.x + fx * 6.5,
+      pivot.y - 0.08 - Math.sin(this.pitch) * 4.5,
+      pivot.z + fz * 6.5
+    );
+    return { pos: desired, look };
+  }
+
+  getCameraPose(): { pos: THREE.Vector3; look: THREE.Vector3 } {
+    if (this.cameraMode === "third") {
+      return this.computeThirdPersonPose(0);
+    }
+    return this.getEyeCameraPose();
   }
 
   applyTouchLook(dx: number, dy: number, speedFactor = 1): void {
@@ -159,13 +279,14 @@ export class FootController {
   }
 
   toggleCameraMode(): FootCameraMode {
-    // Locked to pure atmospheric First-Person until a real scanned WWII character GLB is added.
-    this.cameraMode = "first";
-    return "first";
+    this.cameraMode = this.cameraMode === "first" ? "third" : "first";
+    this.syncAvatar();
+    return this.cameraMode;
   }
 
-  setAvatarVisible(_v: boolean): void {
-    // No third-person placeholder mannequin.
+  setAvatarVisible(v: boolean): void {
+    this.avatarAllowed = v;
+    this.syncAvatar();
   }
 
   update(
@@ -301,25 +422,71 @@ export class FootController {
       this.pos.y = getTerrainHeight(this.pos.x, this.pos.z);
     }
 
+    this.idleTime += dt;
     this.syncAvatar();
 
-    // Pure First-Person Eye-Level Camera with subtle grounded head-bob
+    // Smoothly blend between 1st-person eye view and over-the-shoulder 3rd-person camera
+    const targetBlend = this.cameraMode === "third" ? 1 : 0;
+    this.camBlend = THREE.MathUtils.lerp(this.camBlend, targetBlend, 1 - Math.exp(-10 * dt));
+    if (Math.abs(this.camBlend - targetBlend) < 0.002) {
+      this.camBlend = targetBlend;
+    }
+
+    // First-person pose with subtle grounded head-bob
     const bob = this.speed > 0.35 ? Math.sin(this.bobTime) * 0.036 : 0;
     const sway = this.speed > 0.35 ? Math.cos(this.bobTime * 0.5) * 0.015 : 0;
-    camera.position.set(
+    const fpPos = new THREE.Vector3(
       this.pos.x + Math.cos(this.yaw) * sway,
       this.pos.y + 1.68 + bob,
       this.pos.z - Math.sin(this.yaw) * sway
     );
-    camera.lookAt(
+    const fpLook = new THREE.Vector3(
       this.pos.x + fx * 6,
       this.pos.y + 1.64 - Math.sin(this.pitch) * 4.5 + bob * 0.5,
       this.pos.z + fz * 6
     );
+
+    if (this.camBlend <= 0.001) {
+      camera.position.copy(fpPos);
+      camera.lookAt(fpLook);
+    } else {
+      const tp = this.computeThirdPersonPose(bob);
+      const t = this.camBlend * this.camBlend * (3 - 2 * this.camBlend);
+      camera.position.lerpVectors(fpPos, tp.pos, t);
+      const look = fpLook.lerp(tp.look, t);
+      camera.lookAt(look);
+    }
   }
 
   private syncAvatar(): void {
-    // No placeholder mannequin in First-Person mode.
+    const show = this.avatarAllowed && this.camBlend > 0.18 && this.avatarModel !== null;
+    this.avatarGroup.visible = show;
+    if (!this.avatarModel) return;
+
+    this.avatarGroup.position.set(this.pos.x, this.pos.y - 0.02, this.pos.z);
+    this.avatarGroup.rotation.y = this.avatarYaw;
+
+    // Grounded idle breathing / walk / jog body motion
+    const moveFactor = THREE.MathUtils.clamp(this.speed / 4.2, 0, 1.5);
+    if (this.speed > 0.28) {
+      const isJog = this.speed > 5.0;
+      const bounce = Math.abs(Math.sin(this.bobTime)) * (isJog ? 0.065 : 0.036);
+      const leanX = (isJog ? 0.13 : 0.065) * Math.min(1.2, moveFactor);
+      const hipRollZ = Math.sin(this.bobTime * 0.5) * (isJog ? 0.048 : 0.03);
+      const hipTwistY = Math.cos(this.bobTime * 0.5) * (isJog ? 0.065 : 0.038);
+      this.avatarModel.position.set(0, bounce, 0);
+      this.avatarModel.rotation.set(leanX, hipTwistY, hipRollZ);
+      this.avatarModel.scale.set(1, 1, 1);
+    } else {
+      const breath = Math.sin(this.idleTime * 1.9) * 0.009;
+      this.avatarModel.position.set(0, 0, 0);
+      this.avatarModel.rotation.set(
+        Math.cos(this.idleTime * 0.55) * 0.01,
+        0,
+        Math.sin(this.idleTime * 0.48) * 0.014
+      );
+      this.avatarModel.scale.set(1 + breath * 0.4, 1 + breath, 1 + breath * 0.4);
+    }
   }
 
   canMountTank(parkedTankPos: THREE.Vector3): boolean {

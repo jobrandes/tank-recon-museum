@@ -174,6 +174,8 @@ async function bootstrap(): Promise<void> {
   const thumbZone = document.getElementById("thumbstick-zone")!;
   const thumbBase = document.getElementById("thumbstick-base")!;
   const thumbKnob = document.getElementById("thumbstick-knob")!;
+  const touchCamBtn = document.getElementById("touch-cam-btn")!;
+  const touchCamSub = document.getElementById("touch-cam-sub")!;
   const touchBinoBtn = document.getElementById("touch-bino-btn")!;
   const touchInteractBtn = document.getElementById("touch-interact-btn")!;
   const touchInteractIcon = document.getElementById("touch-interact-icon")!;
@@ -387,6 +389,8 @@ async function bootstrap(): Promise<void> {
   const fleetLoadPromise = fleet.loadModels();
 
   const foot = new FootController(canvas, openWorld, people, fieldHq, sound);
+  manager.scene.add(foot.avatarGroup);
+  const avatarLoadPromise = foot.loadAvatar();
   const minimap = new Minimap(minimapCanvas, openWorld);
 
   // Spawn player at Crossroads/Farmhouse facing the parked Willys Jeep, Sherman & Farmhouse HQ
@@ -423,7 +427,7 @@ async function bootstrap(): Promise<void> {
     "/assets/tanks/m4_sherman.glb",
     "/assets/tanks/m4_sherman.meta.json"
   );
-  await Promise.all([hdriPromise, fleetLoadPromise]);
+  await Promise.all([hdriPromise, fleetLoadPromise, avatarLoadPromise]);
   manager.applyPreset(settings.lighting);
   fleet.ensureShermanInWorld();
 
@@ -718,10 +722,21 @@ async function bootstrap(): Promise<void> {
         !toastFactWrap.classList.contains("toast-empty"))
     );
   }
+  function syncFootCamButton(): void {
+    const isThird = foot.cameraMode === "third";
+    touchCamSub.textContent = isThird ? "3P" : "Cam";
+    touchCamBtn.classList.toggle("active", isThird);
+  }
+  function toggleFootCamera(): void {
+    sound.click();
+    foot.toggleCameraMode();
+    syncFootCamButton();
+  }
   function syncDialogueOverlayState(): void {
     const dialogueOpen = isDialogueCardOpen();
     document.body.classList.toggle("dialogue-open", dialogueOpen);
     touchBinoBtn.classList.toggle("hidden", dialogueOpen);
+    touchCamBtn.classList.toggle("hidden", dialogueOpen || Boolean(fleet.activeId));
     if (dialogueOpen) {
       touchInteractBtn.classList.add("hidden");
       btnContextPrompt.classList.add("hidden");
@@ -856,6 +871,7 @@ async function bootstrap(): Promise<void> {
   function enterBinoculars(): void {
     binoActive = true;
     binoYaw = 0.18;
+    foot.setAvatarVisible(false);
     binoOverlay.classList.remove("hidden");
     hideInfoToast();
     manager.camera.fov = 22;
@@ -865,6 +881,7 @@ async function bootstrap(): Promise<void> {
   }
   function exitBinoculars(): void {
     binoActive = false;
+    foot.setAvatarVisible(!fleet.activeId);
     binoOverlay.classList.add("hidden");
     manager.camera.fov = 42;
     manager.camera.updateProjectionMatrix();
@@ -872,6 +889,14 @@ async function bootstrap(): Promise<void> {
     applyTouchUi();
   }
   binoExitBtn.addEventListener("click", exitBinoculars);
+  touchCamBtn.addEventListener("click", () => {
+    if (fleet.activeId) {
+      sound.click();
+      fleet.cycleCameraMode();
+    } else if (!binoActive) {
+      toggleFootCamera();
+    }
+  });
   touchBinoBtn.addEventListener("click", () => {
     if (binoActive) exitBinoculars();
     else enterBinoculars();
@@ -960,6 +985,7 @@ async function bootstrap(): Promise<void> {
     openWorld.group.visible = true;
     openWorld.setMarkersVisible(false);
     people.setPinsVisible(false);
+    foot.setAvatarVisible(false);
     dust.group.visible = true;
     trackMarks.group.visible = true;
     fieldHq.group.visible = false;
@@ -993,7 +1019,9 @@ async function bootstrap(): Promise<void> {
 
     // Ensure player starts cleanly at Crossroads/Farmhouse on foot
     foot.spawnAt(SPAWN_X, SPAWN_Z, SPAWN_YAW, 0.08);
-    const eyePose = foot.getEyeCameraPose();
+    foot.setAvatarVisible(true);
+    syncFootCamButton();
+    const eyePose = foot.getCameraPose();
 
     transitionStartPos.copy(manager.camera.position);
     transitionStartLook.copy(currentLookVec);
@@ -1024,7 +1052,8 @@ async function bootstrap(): Promise<void> {
     sound.click();
     sound.setEngineProfile(v.profile.id);
     sound.setEngine(true);
-    const target = foot.getEyeCameraPose().look;
+    foot.setAvatarVisible(false);
+    const target = foot.getCameraPose().look;
     fleet.enter(v.profile.id, manager.camera.position, target);
     speedoVehicleName.textContent = v.profile.displayName;
     vehicleSpeedo.classList.remove("hidden");
@@ -1044,6 +1073,8 @@ async function bootstrap(): Promise<void> {
     if (result) {
       foot.spawnAt(result.exitPos.x, result.exitPos.z, result.exitYaw, 0.08);
     }
+    foot.setAvatarVisible(true);
+    syncFootCamButton();
     exitGlideT = 0;
     vehicleSpeedo.classList.add("hidden");
     manager.controls.enabled = false;
@@ -1165,6 +1196,7 @@ async function bootstrap(): Promise<void> {
 
     manager.museumGroup.visible = true;
     openWorld.group.visible = false;
+    foot.setAvatarVisible(false);
     dust.group.visible = false;
     trackMarks.group.visible = false;
     hotspotLayer.style.display = "block";
@@ -1203,6 +1235,8 @@ async function bootstrap(): Promise<void> {
     openWorld.group.visible = true;
     openWorld.setMarkersVisible(true);
     people.setPinsVisible(true);
+    foot.setAvatarVisible(true);
+    syncFootCamButton();
     dust.group.visible = true;
     trackMarks.group.visible = true;
     hudCorner.classList.remove("hidden");
@@ -1556,6 +1590,8 @@ async function bootstrap(): Promise<void> {
       } else {
         if ((k === "f" || k === "e") && currentPrompt && !isDialogueCardOpen()) {
           executeContextPrompt(currentPrompt);
+        } else if (k === "c") {
+          toggleFootCamera();
         } else if (k === "r") {
           if (foot.insideHq) foot.exitFieldHq();
           foot.spawnAt(SPAWN_X, SPAWN_Z, SPAWN_YAW, 0.08);
@@ -1852,8 +1888,9 @@ async function bootstrap(): Promise<void> {
         promptStack.classList.add("hidden");
         btnContextPrompt.classList.add("hidden");
         touchInteractBtn.classList.add("hidden");
-        // Hide Binoculars & duplicate floating Exit pill while driving; Exit lives inside the speedometer card next to Cam
+        // Hide Binoculars, Cam & duplicate floating Exit pill while driving; Exit/Cam live inside the speedometer card
         touchBinoBtn.classList.add("hidden");
+        touchCamBtn.classList.add("hidden");
         touchExitBtn.classList.add("hidden");
         btnVehExit.classList.remove("hidden");
 
@@ -1887,7 +1924,7 @@ async function bootstrap(): Promise<void> {
         if (exitGlideT < 1) {
           exitGlideT = Math.min(1, exitGlideT + dt * 3.1);
           const e = 1 - Math.pow(1 - exitGlideT, 3);
-          const targetEye = foot.getEyeCameraPose();
+          const targetEye = foot.getCameraPose();
           manager.camera.position.lerpVectors(exitGlideFromPos, targetEye.pos, e);
           const look = new THREE.Vector3().lerpVectors(exitGlideFromLook, targetEye.look, e);
           manager.camera.lookAt(look);
@@ -1929,8 +1966,9 @@ async function bootstrap(): Promise<void> {
         }
 
         // Enforce strictly ONE context action button at a time (touch right-side OR desktop bottom-center)
-        // and hide Binoculars + context action buttons while dialogue / FIELD NOTE cards are open
+        // and hide Binoculars, Cam & context action buttons while dialogue / FIELD NOTE cards are open
         touchBinoBtn.classList.toggle("hidden", actionsSuppressed);
+        touchCamBtn.classList.toggle("hidden", actionsSuppressed);
         if (currentPrompt && !actionsSuppressed) {
           if (settings.touchUi) {
             btnContextPrompt.classList.add("hidden");

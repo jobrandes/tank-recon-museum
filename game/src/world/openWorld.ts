@@ -283,6 +283,8 @@ export class OpenWorld {
   readonly markers: DiscoveryMarker[] = [];
 
   private waterMesh: THREE.Mesh;
+  private waterNormalTex: THREE.CanvasTexture | null = null;
+  private waterColorTex: THREE.CanvasTexture | null = null;
   private windUniform: WindUniformRef = { uTime: { value: 0 } };
   private fallbackSceneryGroup = new THREE.Group();
   private scannedSceneryGroup = new THREE.Group();
@@ -419,36 +421,164 @@ export class OpenWorld {
     this.group.add(mesh);
   }
 
+  private createStreamNormalTexture(): THREE.CanvasTexture {
+    const size = 256;
+    const heights = new Float32Array(size * size);
+    const twoPi = Math.PI * 2;
+    for (let y = 0; y < size; y++) {
+      const v = (y / size) * twoPi;
+      for (let x = 0; x < size; x++) {
+        const u = (x / size) * twoPi;
+        heights[y * size + x] =
+          Math.sin(u * 2 + v * 3) * 0.28 +
+          Math.cos(u * 4 - v * 2) * 0.2 +
+          Math.sin(u * 3 + Math.sin(v * 2) * 1.4) * 0.18 +
+          Math.cos(u * 6 + v * 5) * 0.1 +
+          Math.sin(u * 8 - v * 7) * 0.06;
+      }
+    }
+    const c = document.createElement("canvas");
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext("2d")!;
+    const img = ctx.createImageData(size, size);
+    const strength = 2.6;
+    for (let y = 0; y < size; y++) {
+      const ym = (y - 1 + size) % size;
+      const yp = (y + 1) % size;
+      for (let x = 0; x < size; x++) {
+        const xm = (x - 1 + size) % size;
+        const xp = (x + 1) % size;
+        const dx = (heights[y * size + xp] - heights[y * size + xm]) * strength;
+        const dy = (heights[yp * size + x] - heights[ym * size + x]) * strength;
+        const dz = 1.0;
+        const inv = 1 / Math.hypot(dx, dy, dz);
+        const idx = (y * size + x) * 4;
+        img.data[idx] = Math.round((-dx * inv * 0.5 + 0.5) * 255);
+        img.data[idx + 1] = Math.round((-dy * inv * 0.5 + 0.5) * 255);
+        img.data[idx + 2] = Math.round((dz * inv * 0.5 + 0.5) * 255);
+        img.data[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1.6, 26);
+    return tex;
+  }
+
+  private createStreamColorTexture(): THREE.CanvasTexture {
+    const size = 256;
+    const c = document.createElement("canvas");
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext("2d")!;
+    const grad = ctx.createLinearGradient(0, 0, size, 0);
+    grad.addColorStop(0.0, "#3d3d2f");
+    grad.addColorStop(0.22, "#243934");
+    grad.addColorStop(0.5, "#1a3033");
+    grad.addColorStop(0.78, "#243934");
+    grad.addColorStop(1.0, "#3d3d2f");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Subtle organic flow streaks & murky olive silt variation
+    const twoPi = Math.PI * 2;
+    const img = ctx.getImageData(0, 0, size, size);
+    for (let y = 0; y < size; y++) {
+      const v = (y / size) * twoPi;
+      for (let x = 0; x < size; x++) {
+        const u = (x / size) * twoPi;
+        const streak =
+          0.5 +
+          0.32 * Math.sin(u * 3 + Math.sin(v * 2) * 1.1) +
+          0.18 * Math.cos(u * 5 - v * 4);
+        const mod = 0.88 + streak * 0.24;
+        const idx = (y * size + x) * 4;
+        img.data[idx] = Math.min(255, Math.round(img.data[idx] * mod));
+        img.data[idx + 1] = Math.min(255, Math.round(img.data[idx + 1] * mod));
+        img.data[idx + 2] = Math.min(255, Math.round(img.data[idx + 2] * mod));
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(1, 18);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  private createStreamAlphaTexture(): THREE.CanvasTexture {
+    const w = 128;
+    const h = 4;
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d")!;
+    const grad = ctx.createLinearGradient(0, 0, w, 0);
+    grad.addColorStop(0.0, "#000000");
+    grad.addColorStop(0.14, "#5a5a5a");
+    grad.addColorStop(0.28, "#cfcfcf");
+    grad.addColorStop(0.5, "#f0f0f0");
+    grad.addColorStop(0.72, "#cfcfcf");
+    grad.addColorStop(0.86, "#5a5a5a");
+    grad.addColorStop(1.0, "#000000");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
   private buildStreamWater(): THREE.Mesh {
-    // Narrow creek ribbon that hugs the carved stream bed elevation instead of cutting flat through hills
-    const geo = new THREE.PlaneGeometry(15, WORLD_SIZE, 1, 140);
+    // Multi-segment Normandy creek ribbon seated deep inside the carved bed with feathered banks
+    const ribbonW = 14.5;
+    const geo = new THREE.PlaneGeometry(ribbonW, WORLD_SIZE, 8, 180);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
+      const localX = pos.getX(i);
       const z = pos.getZ(i);
       const sx = getStreamCenterX(z);
       const bedH = getRawTerrainHeight(sx, z);
-      const bankH = Math.min(getRawTerrainHeight(sx - 9, z), getRawTerrainHeight(sx + 9, z));
-      let waterY = Math.min(bedH + 0.28, bankH - 0.18);
-      if (z > 12 && z < 30) {
+      const leftBank = getRawTerrainHeight(sx - 7.5, z);
+      const rightBank = getRawTerrainHeight(sx + 7.5, z);
+      const lowerBank = Math.min(leftBank, rightBank);
+      let waterY = Math.min(bedH + 0.34, lowerBank - 0.16);
+      if (z > 10 && z < 32) {
         // Keep creek surface cleanly underneath the 1.15m timber bridge deck
-        waterY = Math.min(waterY, 0.42);
+        waterY = Math.min(waterY, 0.34);
       }
-      pos.setX(i, pos.getX(i) + sx);
+      // Gently tuck outer edges into the muddy bank so no floating seam ever appears on slopes
+      const edgeT = Math.min(1, Math.abs(localX) / (ribbonW * 0.5));
+      waterY -= edgeT * edgeT * 0.14;
+      pos.setX(i, localX + sx);
       pos.setY(i, waterY);
     }
     geo.computeVertexNormals();
 
+    this.waterNormalTex = this.createStreamNormalTexture();
+    this.waterColorTex = this.createStreamColorTexture();
+    const alphaTex = this.createStreamAlphaTexture();
+
     const mat = new THREE.MeshStandardMaterial({
-      color: 0x26464c,
-      roughness: 0.24,
-      metalness: 0.26,
+      color: 0xffffff,
+      map: this.waterColorTex,
+      normalMap: this.waterNormalTex,
+      normalScale: new THREE.Vector2(0.48, 0.48),
+      alphaMap: alphaTex,
+      roughness: 0.2,
+      metalness: 0.32,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.86,
       depthWrite: false,
     });
     const water = new THREE.Mesh(geo, mat);
     water.receiveShadow = true;
+    water.renderOrder = 2;
     this.group.add(water);
     return water;
   }
@@ -1090,12 +1220,19 @@ export class OpenWorld {
     m.beaconGroup.visible = false;
   }
 
-  update(_dt: number, time: number): void {
+  update(dt: number, time: number): void {
     // Update GPU ambient wind sway shader uniform
     this.windUniform.uTime.value = time;
 
-    // Gentle stream shimmer
-    this.waterMesh.position.y = Math.sin(time * 1.4) * 0.018;
+    // Gentle animated Normandy creek ripple & flow scroll
+    if (this.waterNormalTex) {
+      this.waterNormalTex.offset.y -= dt * 0.13;
+      this.waterNormalTex.offset.x = Math.sin(time * 0.24) * 0.04;
+    }
+    if (this.waterColorTex) {
+      this.waterColorTex.offset.y -= dt * 0.05;
+    }
+    this.waterMesh.position.y = Math.sin(time * 1.15) * 0.012;
 
     // Animate subtle undiscovered discovery beacons when playing
     if (!this.markersEnabled) return;

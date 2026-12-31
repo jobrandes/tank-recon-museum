@@ -402,7 +402,12 @@ export class VehicleManager {
         : v.surface === "road"
         ? 1.06
         : 0.94;
-    const drag = v.surface === "mud" ? p.coastDrag * 1.9 : p.coastDrag;
+    const drag =
+      v.surface === "mud"
+        ? p.coastDrag * 1.9
+        : v.surface === "stream"
+        ? p.coastDrag * 1.45 + Math.abs(v.speed) * 0.18
+        : p.coastDrag;
 
     if (handbrake) {
       const brakeForce = p.accel * 1.65;
@@ -495,6 +500,19 @@ export class VehicleManager {
     const wheelHalfWidth = p.id === "jeep" ? 0.68 : p.id === "truck" ? 0.96 : 1.38;
     const rearOffset = p.id === "jeep" ? 1.95 : p.id === "truck" ? 3.25 : 3.55;
     const plumeScale = p.id === "jeep" ? 0.45 : p.id === "truck" ? 0.78 : 1.0;
+    if (v.surface === "stream" && Math.abs(v.speed) > 0.55) {
+      const frontSplashOffset = p.id === "jeep" ? 1.1 : p.id === "truck" ? 2.1 : 1.9;
+      this.dust.emitWaterSplash(
+        dt,
+        v.pos,
+        v.heading,
+        Math.abs(v.speed),
+        wheelHalfWidth,
+        frontSplashOffset,
+        p.id === "jeep" ? 0.72 : p.id === "truck" ? 0.95 : 1.1,
+        p.id
+      );
+    }
     this.dust.emitFromTracks(
       dt,
       v.pos,

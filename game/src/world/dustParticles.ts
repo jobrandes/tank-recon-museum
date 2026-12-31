@@ -138,6 +138,63 @@ export class DustParticles {
     this.spawnAccumByKey.set(emitterKey, remaining);
   }
 
+  /** Emit crisp water spray & side-wake droplets when vehicles ford through the stream. */
+  emitWaterSplash(
+    dt: number,
+    vehiclePos: THREE.Vector3,
+    headingRad: number,
+    speedAbs: number,
+    wheelHalfWidth = 1.15,
+    frontOffset = 1.4,
+    splashScale = 1.0,
+    emitterKey = "splash_default"
+  ): void {
+    if (speedAbs < 0.55) return;
+    const speedFactor = THREE.MathUtils.clamp(speedAbs / 8.5, 0.15, 1.4);
+    const rate = THREE.MathUtils.lerp(8, 30, Math.min(1, speedFactor));
+    const key = `splash:${emitterKey}`;
+    let remaining = (this.spawnAccumByKey.get(key) ?? 0) + dt * rate;
+
+    const fx = Math.sin(headingRad);
+    const fz = Math.cos(headingRad);
+    const rx = Math.cos(headingRad);
+    const rz = -Math.sin(headingRad);
+
+    while (remaining >= 1) {
+      remaining -= 1;
+      for (const side of [-1, 1]) {
+        const puff = this.puffs.find((p) => !p.active);
+        if (!puff) break;
+        puff.active = true;
+        puff.age = 0;
+        puff.maxAge = 0.42 + Math.random() * 0.34;
+        puff.startScale = (0.34 + speedFactor * 0.32) * splashScale;
+        puff.growScale = 1.25 * splashScale;
+        const along = frontOffset * (0.25 + Math.random() * 0.75) - Math.random() * 0.8;
+        puff.pos.set(
+          vehiclePos.x + fx * along + rx * side * (wheelHalfWidth + 0.18),
+          vehiclePos.y + 0.18 + Math.random() * 0.15,
+          vehiclePos.z + fz * along + rz * side * (wheelHalfWidth + 0.18)
+        );
+        const outSpeed = (1.6 + speedFactor * 2.1 + Math.random() * 0.9) * Math.max(0.65, splashScale);
+        const upSpeed = (1.55 + speedFactor * 1.65 + Math.random() * 0.7) * Math.max(0.65, splashScale);
+        puff.vel.set(
+          rx * side * outSpeed - fx * (speedAbs * 0.14),
+          upSpeed,
+          rz * side * outSpeed - fz * (speedAbs * 0.14)
+        );
+        puff.color.setHex(Math.random() > 0.35 ? 0xd5e3df : 0xaec2bf);
+        puff.sprite.material.color.copy(puff.color);
+        puff.sprite.userData.baseOpacity = 0.5;
+        puff.sprite.position.copy(puff.pos);
+        puff.sprite.scale.set(puff.startScale, puff.startScale, 1);
+        puff.sprite.material.opacity = 0;
+        puff.sprite.visible = true;
+      }
+    }
+    this.spawnAccumByKey.set(key, remaining);
+  }
+
   update(dt: number): void {
     const horizDrag = Math.exp(-1.2 * dt);
     const vertDrag = Math.exp(-0.9 * dt);
