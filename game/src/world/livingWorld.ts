@@ -137,9 +137,9 @@ export class LivingWorld {
       console.warn("P-51 load skipped:", err);
     }
 
-    // 2. Two ambient AI Supply Trucks looping along the connected road network
+    // 2. Two ambient AI GMC CCKW 6×6 Supply Trucks looping along the connected road network
     try {
-      const gltf = await loader.loadAsync("/assets/vehicles/heavy_truck.glb");
+      const gltf = await loader.loadAsync("/assets/vehicles/gmc_cckw.glb");
       const base = gltf.scene;
       base.traverse((o) => {
         if (o instanceof THREE.Mesh) {
@@ -211,8 +211,8 @@ export class LivingWorld {
       for (const spec of specs) {
         const wrapper = new THREE.Group();
         const mesh = base.clone(true);
-        // Front cab/mirrors in GLB sit at -X -> rotate +PI/2 so +Z is forward
-        mesh.rotation.y = Math.PI / 2;
+        // Normalized gmc_cckw.glb already faces +Z forward
+        mesh.rotation.y = 0;
         wrapper.add(mesh);
         wrapper.add(makeContactShadow(1.55, 3.85, 0.58, 0.035));
         this.group.add(wrapper);

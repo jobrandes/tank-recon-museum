@@ -17,6 +17,8 @@ export interface NpcDialogueSpec {
   z: number;
   facingDeg: number;
   heightScale?: number;
+  /** Optional June 1944 WWII period weapon GLB slung diagonally across the back. */
+  weaponUrl?: string;
   /** Gentle idle look-around yaw sway amplitude in radians (0 = steady watch). */
   lookSwayRad?: number;
   /** Idle cycle speed multiplier for natural variety across the staging area. */
@@ -34,6 +36,9 @@ export interface SpawnedNpc {
 
 const OFFICER_GLB = "/assets/characters/ww2_soldier_officer.glb";
 const HELMET_GLB = "/assets/characters/ww2_soldier_helmet.glb";
+const M1_GARAND_GLB = "/assets/weapons/m1_garand.glb";
+const M1_CARBINE_GLB = "/assets/weapons/m1_carbine.glb";
+const THOMPSON_GLB = "/assets/weapons/thompson_m1a1.glb";
 const VX = VILLAGE_CROSSROADS.x;
 const VZ = VILLAGE_CROSSROADS.z;
 
@@ -50,6 +55,7 @@ export const SKETCHFAB_NPCS: NpcDialogueSpec[] = [
     role: "Recon Officer • Farmhouse HQ",
     locationLabel: "Normandy Farmhouse",
     modelUrl: OFFICER_GLB,
+    weaponUrl: M1_CARBINE_GLB,
     greeting: "Field HQ is open inside the stone doors—check the aerial map and SCR-300 radio.",
     historicalNote: "Thick stone farmhouses kept topographic maps dry and field radios working through overcast Normandy weather.",
     scoutTip: "Tap the farmhouse doors to enter Field HQ.",
@@ -67,6 +73,7 @@ export const SKETCHFAB_NPCS: NpcDialogueSpec[] = [
     role: "HQ Sentry • Farmhouse Yard",
     locationLabel: "Normandy Farmhouse",
     modelUrl: HELMET_GLB,
+    weaponUrl: M1_GARAND_GLB,
     greeting: "Morning, Scout! Willys Jeep is fueled up right outside the stone yard.",
     historicalNote: "Field headquarters kept a 24-hour perimeter watch and painted unit codes faintly on yard gates to guide couriers.",
     scoutTip: "Follow the dirt road southwest to reach Village Crossroads.",
@@ -86,6 +93,7 @@ export const SKETCHFAB_NPCS: NpcDialogueSpec[] = [
     role: "Forward Observer • OP-4 Bunker",
     locationLabel: "OP-4 Observation Bunker",
     modelUrl: HELMET_GLB,
+    weaponUrl: THOMPSON_GLB,
     greeting: "Look south through the bunker slit with your 6×30 binoculars and tag the Sherman and bridge.",
     historicalNote: "US paratroopers and rangers wore netted M1 helmets stuffed with burlap strips to break up their outline in hedgerows.",
     scoutTip: "Use the Binoculars shutter to snap targets onto the HQ map!",
@@ -103,6 +111,7 @@ export const SKETCHFAB_NPCS: NpcDialogueSpec[] = [
     role: "Rangefinder • OP-4 Bunker",
     locationLabel: "OP-4 Observation Bunker",
     modelUrl: HELMET_GLB,
+    weaponUrl: M1_GARAND_GLB,
     greeting: "Convoy dust coming up from the east valley—visibility is crystal clear today.",
     historicalNote: "Forward observers logged convoy timing, bridge weight limits, and weather changes using waterproof grease pencils.",
     scoutTip: "Try spotting the East Timber Bridge through OP-4’s rangefinder.",
@@ -121,6 +130,7 @@ export const SKETCHFAB_NPCS: NpcDialogueSpec[] = [
     role: "Liaison • Café du Carrefour",
     locationLabel: "Village Crossroads",
     modelUrl: OFFICER_GLB,
+    weaponUrl: M1_CARBINE_GLB,
     greeting: "Welcome to the Carrefour! This corner café still keeps hot coffee for passing dispatch riders.",
     historicalNote: "After liberation, Normandy cafés quickly became unofficial bulletin boards where locals shared bridge and road conditions.",
     scoutTip: "Follow the yellow directional signpost for HQ, OP-4, and the Depot.",
@@ -138,6 +148,7 @@ export const SKETCHFAB_NPCS: NpcDialogueSpec[] = [
     role: "Fuel Crew • Motor Pool No. 2",
     locationLabel: "Motor Pool No. 2",
     modelUrl: HELMET_GLB,
+    weaponUrl: M1_CARBINE_GLB,
     greeting: "80-octane drums are topped off and the supply trucks loop right past the garage bay.",
     historicalNote: "Every armored column depended on motor pool crews servicing VVSS bogies, tracks, and 5-gallon jerry cans daily.",
     scoutTip: "Drive the Sherman through the mud pit to feel the tracks grip.",
@@ -155,6 +166,7 @@ export const SKETCHFAB_NPCS: NpcDialogueSpec[] = [
     role: "Traffic MP • Village Crossroads",
     locationLabel: "Village Crossroads",
     modelUrl: HELMET_GLB,
+    weaponUrl: M1_GARAND_GLB,
     greeting: "Convoys have right-of-way across the cobbles—watch the dust plume before pulling out!",
     historicalNote: "Military Police painted and nailed temporary wooden route arrows at every key French crossroads to keep armor moving.",
     scoutTip: "Stand in front of a convoy truck to watch it gently yield for you.",
@@ -172,6 +184,7 @@ export const SKETCHFAB_NPCS: NpcDialogueSpec[] = [
     role: "Supply Clerk • Village Barn",
     locationLabel: "Village Crossroads",
     modelUrl: HELMET_GLB,
+    weaponUrl: M1_GARAND_GLB,
     greeting: "Spare canvas tarps and ordnance crates are stacked dry beside the stone barn doors.",
     historicalNote: "Stenciled wooden crates carried everything from field rations and radio batteries to spare Sherman track links.",
     scoutTip: "Check behind the barn for hay bales and sheltered staging cover.",
@@ -190,6 +203,7 @@ export const SKETCHFAB_NPCS: NpcDialogueSpec[] = [
     role: "Bridge Sentry • West Crossing",
     locationLabel: "East Timber Bridge",
     modelUrl: HELMET_GLB,
+    weaponUrl: M1_GARAND_GLB,
     greeting: "Bridge planks are inspected and rated for 40 tonnes—take her slow across the timber.",
     historicalNote: "Engineers checked stringers and abutments after every heavy armored crossing to catch shifted planks early.",
     scoutTip: "Cross the bridge east to reach the outer Normandy countryside loop.",
@@ -206,6 +220,7 @@ export const SKETCHFAB_NPCS: NpcDialogueSpec[] = [
     role: "Road Guard • East Crossing",
     locationLabel: "East Timber Bridge",
     modelUrl: OFFICER_GLB,
+    weaponUrl: THOMPSON_GLB,
     greeting: "East road is wide open and climbs up toward the outer ridge overlook.",
     historicalNote: "Senior NCOs directed staging traffic at single-lane bridges so heavy cargo trucks never met head-on mid-span.",
     scoutTip: "Follow the outer loop road south or north for sweeping valley views.",
@@ -249,8 +264,11 @@ export class WW2PeopleManager {
     const cache = new Map<string, THREE.Group>();
 
     const uniqueUrls = Array.from(new Set(SKETCHFAB_NPCS.map((n) => n.modelUrl)));
-    await Promise.all(
-      uniqueUrls.map(async (url) => {
+    const uniqueWeapons = Array.from(
+      new Set(SKETCHFAB_NPCS.map((n) => n.weaponUrl).filter((u): u is string => Boolean(u)))
+    );
+    await Promise.all([
+      ...uniqueUrls.map(async (url) => {
         try {
           const gltf = await loader.loadAsync(url);
           gltf.scene.traverse((obj) => {
@@ -263,8 +281,22 @@ export class WW2PeopleManager {
         } catch (err) {
           console.warn("Failed to load soldier:", url, err);
         }
-      })
-    );
+      }),
+      ...uniqueWeapons.map(async (url) => {
+        try {
+          const gltf = await loader.loadAsync(url);
+          gltf.scene.traverse((obj) => {
+            if (obj instanceof THREE.Mesh) {
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+            }
+          });
+          cache.set(url, gltf.scene);
+        } catch (err) {
+          console.warn("Failed to load weapon:", url, err);
+        }
+      }),
+    ]);
 
     SKETCHFAB_NPCS.forEach((spec, idx) => {
       const proto = cache.get(spec.modelUrl);
@@ -273,6 +305,20 @@ export class WW2PeopleManager {
       const inner = proto.clone(true);
       const hScale = spec.heightScale ?? 1.0;
       inner.scale.setScalar(hScale);
+
+      // Attach period-accurate June 1944 weapon slung cleanly across back (inside `inner` so it sways together!)
+      if (spec.weaponUrl) {
+        const wProto = cache.get(spec.weaponUrl);
+        if (wProto) {
+          const weapon = wProto.clone(true);
+          weapon.name = "SlungWW2Weapon";
+          // Flat against shoulder blades (-Z), angled diagonally across back with zero float
+          weapon.position.set(0.02, 1.24, -0.175);
+          weapon.rotation.order = "YXZ";
+          weapon.rotation.set(Math.PI / 2 - 0.56, Math.PI / 2, 0.08);
+          inner.add(weapon);
+        }
+      }
 
       const root = new THREE.Group();
       root.userData.npcId = spec.id;

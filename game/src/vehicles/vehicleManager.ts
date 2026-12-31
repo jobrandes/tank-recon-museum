@@ -48,7 +48,7 @@ export interface VehicleProfile {
 export const VEHICLE_PROFILES: Record<VehicleId, VehicleProfile> = {
   sherman: {
     id: "sherman",
-    displayName: "M4A3E8 Sherman",
+    displayName: "M4A3(76)W Sherman",
     enterLabel: "Enter Sherman",
     shortLabel: "Sherman",
     colorHex: "#9fb380",
@@ -104,9 +104,9 @@ export const VEHICLE_PROFILES: Record<VehicleId, VehicleProfile> = {
   },
   truck: {
     id: "truck",
-    displayName: "Supply Truck",
-    enterLabel: "Drive Supply Truck",
-    shortLabel: "Truck",
+    displayName: "GMC CCKW 6×6",
+    enterLabel: "Drive GMC CCKW 6×6",
+    shortLabel: "CCKW",
     colorHex: "#d49b62",
     maxForward: 14.2, // ~51 km/h — heavy & wide-turning!
     maxReverse: 5.2,
@@ -214,9 +214,9 @@ export class VehicleManager {
   async loadModels(): Promise<void> {
     const loader = new GLTFLoader();
 
-    // Load Supply Truck GLB into the truck holder
+    // Load WWII GMC CCKW 2½-ton 6×6 GLB into the truck holder (already normalized +Z forward, Z=0)
     try {
-      const gltf = await loader.loadAsync("/assets/vehicles/heavy_truck.glb");
+      const gltf = await loader.loadAsync("/assets/vehicles/gmc_cckw.glb");
       const raw = gltf.scene;
       raw.traverse((o) => {
         if (o instanceof THREE.Mesh) {
@@ -224,8 +224,7 @@ export class VehicleManager {
           o.receiveShadow = true;
         }
       });
-      // Exported heavy_truck.glb front cab/mirrors sit at -X -> rotate +PI/2 so +Z is forward
-      raw.rotation.y = Math.PI / 2;
+      raw.rotation.y = 0;
       const truck = this.vehicles.get("truck")!;
       truck.group.clear();
       truck.group.add(raw);

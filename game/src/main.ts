@@ -776,7 +776,7 @@ async function bootstrap(): Promise<void> {
   const binoTargets = [
     {
       id: "bino-truck",
-      label: "Supply Truck",
+      label: "GMC CCKW 6×6",
       mapLeft: "62%",
       mapTop: "42%",
       getPos: () => fleet.getVehicle("truck").pos.clone().add(new THREE.Vector3(0, 2.0, 0)),
