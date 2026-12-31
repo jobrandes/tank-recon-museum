@@ -491,17 +491,20 @@ export class VehicleManager {
 
     this.syncTransform(v, dt);
 
-    // Emit dust plumes (scaled by vehicle size & wheel track width) + heavy tread tracks only for Sherman
-    const wheelHalfWidth = p.id === "jeep" ? 0.72 : p.id === "truck" ? 0.96 : 1.38;
-    const rearOffset = p.id === "jeep" ? 1.52 : p.id === "truck" ? 2.95 : 3.1;
+    // Emit dust plumes strictly behind rear wheels/treads while driving forward + tracks for Sherman
+    const wheelHalfWidth = p.id === "jeep" ? 0.68 : p.id === "truck" ? 0.96 : 1.38;
+    const rearOffset = p.id === "jeep" ? 1.95 : p.id === "truck" ? 3.25 : 3.55;
+    const plumeScale = p.id === "jeep" ? 0.45 : p.id === "truck" ? 0.78 : 1.0;
     this.dust.emitFromTracks(
       dt,
       v.pos,
       v.heading,
-      Math.abs(v.speed) * p.dustScale,
+      v.speed,
       v.surface,
       wheelHalfWidth,
-      rearOffset
+      rearOffset,
+      plumeScale,
+      p.id
     );
     if (p.hasTracks) {
       this.tracks?.stampIfMoved(

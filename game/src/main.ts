@@ -10,7 +10,7 @@ import { WW2PeopleManager } from "./world/ww2People";
 import { FieldHqInterior } from "./world/fieldHqInterior";
 import { DustParticles } from "./world/dustParticles";
 import { TrackMarks } from "./world/trackMarks";
-import { VirtualThumbstick, VirtualLookPad } from "./ui/touchControls";
+import { VirtualThumbstick, VirtualLookPad, installPinchZoomLock } from "./ui/touchControls";
 import { loadAssetCatalog, tryLoadOptionalAsset, type LoadedCatalogObject } from "./engine/assetCatalog";
 import { Minimap } from "./ui/minimap";
 import { SHERMAN_HOTSPOTS, type HotspotSpec } from "./data/shermanData";
@@ -111,6 +111,8 @@ type ContextPrompt =
   | { kind: "foot"; label: string; keycap: string; action: FootPromptAction };
 
 async function bootstrap(): Promise<void> {
+  installPinchZoomLock();
+
   const canvas = document.getElementById("scene-canvas") as HTMLCanvasElement;
   const hotspotLayer = document.getElementById("hotspot-layer")!;
   const loadingOverlay = document.getElementById("loading-overlay")!;
@@ -157,10 +159,8 @@ async function bootstrap(): Promise<void> {
   const promptKeycap = document.getElementById("prompt-keycap")!;
   const promptLabelText = document.getElementById("prompt-label-text")!;
 
-  // Portrait Guard Overlay
+  // Portrait Guard Overlay (enforced via CSS media queries + JS state sync)
   const portraitGuard = document.getElementById("portrait-guard")!;
-  const btnDismissPortrait = document.getElementById("btn-dismiss-portrait")!;
-  let portraitDismissed = false;
 
   // Touch Controls
   const touchLayer = document.getElementById("touch-layer")!;
@@ -176,23 +176,22 @@ async function bootstrap(): Promise<void> {
   const thumbstick = new VirtualThumbstick(thumbZone, thumbBase, thumbKnob);
 
   const isMobilePortrait = () => {
-    const isNarrowPortrait = window.innerHeight > window.innerWidth && window.innerWidth < 768;
+    if (window.innerHeight <= window.innerWidth) return false;
     const isTouchCapable =
       settings.touchUi ||
       window.matchMedia("(pointer: coarse)").matches ||
       navigator.maxTouchPoints > 0;
-    return isNarrowPortrait && isTouchCapable;
+    return window.innerWidth <= 640 || (window.innerWidth <= 1024 && isTouchCapable);
   };
 
   const syncPortraitGuard = () => {
-    const shouldShow = !portraitDismissed && isMobilePortrait() && mode === "play" && !isAnyModalOpen();
-    portraitGuard.classList.toggle("hidden", !shouldShow);
+    const blocked = isMobilePortrait();
+    portraitGuard.setAttribute("aria-hidden", String(!blocked));
+    if (blocked) {
+      thumbstick.reset();
+    }
   };
 
-  btnDismissPortrait.addEventListener("click", () => {
-    portraitDismissed = true;
-    portraitGuard.classList.add("hidden");
-  });
   window.addEventListener("resize", syncPortraitGuard);
   window.addEventListener("orientationchange", syncPortraitGuard);
 
@@ -569,10 +568,23 @@ async function bootstrap(): Promise<void> {
     document.body.classList.toggle("touch-ui", settings.touchUi);
     settingTouchToggle.classList.toggle("on", settings.touchUi);
     settingTouchToggle.setAttribute("aria-checked", String(settings.touchUi));
-    const showTouch = settings.touchUi && mode === "play" && !binoActive && !isAnyModalOpen();
+    const showTouch =
+      settings.touchUi &&
+      mode === "play" &&
+      !binoActive &&
+      !isAnyModalOpen() &&
+      !isMobilePortrait();
     touchLayer.classList.toggle("hidden", !showTouch);
-    touchExitBtn.classList.toggle("hidden", !fleet.activeId);
-    if (!settings.touchUi) thumbstick.reset();
+    touchExitBtn.classList.toggle("hidden", !settings.touchUi || !fleet.activeId);
+    btnVehExit.classList.toggle("hidden", settings.touchUi);
+    if (settings.touchUi) {
+      promptStack.classList.add("hidden");
+      btnContextPrompt.classList.add("hidden");
+    } else {
+      touchInteractBtn.classList.add("hidden");
+      thumbstick.reset();
+    }
+    syncDialogueOverlayState();
     syncPortraitGuard();
   };
 
@@ -673,8 +685,33 @@ async function bootstrap(): Promise<void> {
   closeSettingsBtn.addEventListener("click", closeSettings);
   btnSettingsResume.addEventListener("click", closeSettings);
 
-  // Toast helper
+  // Toast / NPC Dialogue & FIELD NOTE card helpers
   let toastTimer: number | null = null;
+  function isDialogueCardOpen(): boolean {
+    return (
+      !discoveryToast.classList.contains("hidden") &&
+      (!toastSummary.classList.contains("toast-empty") ||
+        !toastFactWrap.classList.contains("toast-empty"))
+    );
+  }
+  function syncDialogueOverlayState(): void {
+    const dialogueOpen = isDialogueCardOpen();
+    document.body.classList.toggle("dialogue-open", dialogueOpen);
+    touchBinoBtn.classList.toggle("hidden", dialogueOpen);
+    if (dialogueOpen) {
+      touchInteractBtn.classList.add("hidden");
+      btnContextPrompt.classList.add("hidden");
+      promptStack.classList.add("hidden");
+    }
+  }
+  function hideInfoToast(): void {
+    discoveryToast.classList.add("hidden");
+    if (toastTimer !== null) {
+      window.clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    syncDialogueOverlayState();
+  }
   function openInfoToast(tag: string, title: string, summary = "", fact = "", durationMs = 3600): void {
     toastTag.textContent = tag;
     toastTitle.textContent = title;
@@ -684,15 +721,15 @@ async function bootstrap(): Promise<void> {
     toastFactLabel.textContent = fact ? "FIELD NOTE" : "";
     toastFactWrap.classList.toggle("toast-empty", !fact);
     discoveryToast.classList.remove("hidden");
+    syncDialogueOverlayState();
     if (toastTimer !== null) window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => {
-      discoveryToast.classList.add("hidden");
-      toastTimer = null;
+      hideInfoToast();
     }, durationMs);
   }
   closeToastBtn.addEventListener("click", () => {
     sound.click();
-    discoveryToast.classList.add("hidden");
+    hideInfoToast();
   });
 
   // OP-4 Binoculars setup
@@ -796,7 +833,7 @@ async function bootstrap(): Promise<void> {
     binoActive = true;
     binoYaw = 0.18;
     binoOverlay.classList.remove("hidden");
-    discoveryToast.classList.add("hidden");
+    hideInfoToast();
     manager.camera.fov = 22;
     manager.camera.updateProjectionMatrix();
     sound.click();
@@ -919,7 +956,7 @@ async function bootstrap(): Promise<void> {
     missionCard.classList.add("hidden");
     detailCard.classList.add("hidden");
     settingsModal.classList.add("hidden");
-    discoveryToast.classList.add("hidden");
+    hideInfoToast();
     applyTouchUi();
   }
 
@@ -992,7 +1029,7 @@ async function bootstrap(): Promise<void> {
   function executeFootAction(action: FootPromptAction): void {
     if (action.kind === "enter-hq") {
       sound.click();
-      discoveryToast.classList.add("hidden");
+      hideInfoToast();
       foot.enterFieldHq();
       sound.setIndoorAmbience(true);
       sound.setOutdoorNature(false);
@@ -1030,7 +1067,7 @@ async function bootstrap(): Promise<void> {
       const { item } = action;
       if (item.isExit) {
         sound.click();
-        discoveryToast.classList.add("hidden");
+        hideInfoToast();
         foot.exitFieldHq();
         sound.setIndoorAmbience(false);
         sound.setOutdoorNature(true);
@@ -1472,6 +1509,8 @@ async function bootstrap(): Promise<void> {
         badgeModal.classList.add("hidden");
       } else if (activeHotspotId) {
         clearHotspot();
+      } else if (isDialogueCardOpen()) {
+        hideInfoToast();
       } else if (mode === "play") {
         openSettings();
       }
@@ -1491,7 +1530,7 @@ async function bootstrap(): Promise<void> {
           fleet.resetActiveToSpawn();
         }
       } else {
-        if ((k === "f" || k === "e") && currentPrompt) {
+        if ((k === "f" || k === "e") && currentPrompt && !isDialogueCardOpen()) {
           executeContextPrompt(currentPrompt);
         } else if (k === "r") {
           if (foot.insideHq) foot.exitFieldHq();
@@ -1565,7 +1604,6 @@ async function bootstrap(): Promise<void> {
       openWorld.update(dt, elapsed);
       livingWorld.update(dt, elapsed, activePos);
       people.update(dt, elapsed, !foot.insideHq ? activePos : orbitTarget);
-      dust.update(dt);
       trackMarks.update(dt);
 
       // Update optional catalog actors
@@ -1711,6 +1749,7 @@ async function bootstrap(): Promise<void> {
           insideHq: false,
         });
         if (transitionT >= 1) transitionActive = false;
+        dust.update(dt);
         manager.renderOnly();
         return;
       }
@@ -1742,9 +1781,13 @@ async function bootstrap(): Promise<void> {
           }
         }
         promptStack.classList.add("hidden");
+        dust.update(dt);
         manager.renderOnly();
         return;
       }
+
+      const dialogueOpen = isDialogueCardOpen();
+      const actionsSuppressed = modalOpen || dialogueOpen;
 
       if (activeVehicle) {
         // Driving any of the 3 vehicles (Sherman, Willys Jeep, Supply Truck)
@@ -1757,6 +1800,7 @@ async function bootstrap(): Promise<void> {
             settings.touchUi ? thumbstick : undefined
           );
         }
+        dust.update(dt);
         sound.setPlaneProximity(activeVehicle.pos.distanceTo(livingWorld.planePos), true);
         sound.setConvoyProximity(livingWorld.nearestConvoyDist, true);
         sound.setEngineSpeed(fleet.normalizedSpeed(activeVehicle));
@@ -1766,8 +1810,11 @@ async function bootstrap(): Promise<void> {
         speedoSurface.textContent = surfaceLabels[activeVehicle.surface];
         speedoSurface.className = `surface-chip ${activeVehicle.surface}`;
         promptStack.classList.add("hidden");
+        btnContextPrompt.classList.add("hidden");
         touchInteractBtn.classList.add("hidden");
+        touchBinoBtn.classList.toggle("hidden", actionsSuppressed);
         touchExitBtn.classList.toggle("hidden", !settings.touchUi || modalOpen);
+        btnVehExit.classList.toggle("hidden", settings.touchUi);
 
         minimap.render(fleet.all, activeVehicle.profile.id);
 
@@ -1795,6 +1842,7 @@ async function bootstrap(): Promise<void> {
             settings.touchUi ? thumbstick : undefined
           );
         }
+        dust.update(dt);
         if (exitGlideT < 1) {
           exitGlideT = Math.min(1, exitGlideT + dt * 3.1);
           const e = 1 - Math.pow(1 - exitGlideT, 3);
@@ -1821,14 +1869,14 @@ async function bootstrap(): Promise<void> {
         // Compute single clean floating context prompt (nearest vehicle OR NPC/HQ/bunker)
         const nearVeh = !foot.insideHq ? fleet.findNearestInteractable(foot.pos) : null;
         const footAction = foot.getNearestPrompt();
-        if (nearVeh && !modalOpen) {
+        if (nearVeh && !actionsSuppressed) {
           currentPrompt = {
             kind: "vehicle",
             label: nearVeh.profile.enterLabel,
             keycap: "F",
             vehicle: nearVeh,
           };
-        } else if (footAction && !modalOpen) {
+        } else if (footAction && !actionsSuppressed) {
           currentPrompt = {
             kind: "foot",
             label: footAction.label,
@@ -1839,17 +1887,25 @@ async function bootstrap(): Promise<void> {
           currentPrompt = null;
         }
 
-        if (currentPrompt && !modalOpen) {
-          promptKeycap.textContent = currentPrompt.keycap;
-          promptLabelText.textContent = currentPrompt.label;
-          btnContextPrompt.classList.remove("hidden");
-          promptStack.classList.remove("hidden");
-
-          const compact = getCompactInteractInfo(currentPrompt);
-          touchInteractIcon.innerHTML = compact.icon;
-          touchInteractLabel.textContent = compact.label;
-          touchInteractBtn.setAttribute("aria-label", currentPrompt.label);
-          touchInteractBtn.classList.remove("hidden");
+        // Enforce strictly ONE context action button at a time (touch right-side OR desktop bottom-center)
+        // and hide Binoculars + context action buttons while dialogue / FIELD NOTE cards are open
+        touchBinoBtn.classList.toggle("hidden", actionsSuppressed);
+        if (currentPrompt && !actionsSuppressed) {
+          if (settings.touchUi) {
+            btnContextPrompt.classList.add("hidden");
+            promptStack.classList.add("hidden");
+            const compact = getCompactInteractInfo(currentPrompt);
+            touchInteractIcon.innerHTML = compact.icon;
+            touchInteractLabel.textContent = compact.label;
+            touchInteractBtn.setAttribute("aria-label", currentPrompt.label);
+            touchInteractBtn.classList.remove("hidden");
+          } else {
+            touchInteractBtn.classList.add("hidden");
+            promptKeycap.textContent = currentPrompt.keycap;
+            promptLabelText.textContent = currentPrompt.label;
+            btnContextPrompt.classList.remove("hidden");
+            promptStack.classList.remove("hidden");
+          }
         } else {
           btnContextPrompt.classList.add("hidden");
           promptStack.classList.add("hidden");

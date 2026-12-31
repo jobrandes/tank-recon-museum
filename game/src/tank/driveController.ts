@@ -147,8 +147,8 @@ export class DriveController {
 
     this.syncTankTransform(dt);
 
-    // Emit track dust plumes + persistent fading track marks
-    this.dust.emitFromTracks(dt, this.pos, this.heading, Math.abs(this.speed), this.surface);
+    // Emit track dust plumes behind rear treads while driving forward + persistent fading track marks
+    this.dust.emitFromTracks(dt, this.pos, this.heading, this.speed, this.surface, 1.38, 3.55, 1.0, "sherman");
     this.tracks?.stampIfMoved(
       this.pos.x,
       this.pos.z,

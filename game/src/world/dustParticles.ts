@@ -7,17 +7,18 @@ interface Puff {
   age: number;
   maxAge: number;
   startScale: number;
+  growScale: number;
   color: THREE.Color;
   sprite: THREE.Sprite;
 }
 
 /**
- * Lightweight pooled dust plume system behind left & right tank tracks.
+ * Lightweight pooled dust plume system behind left & right vehicle wheels/treads.
  */
 export class DustParticles {
   readonly group = new THREE.Group();
   private puffs: Puff[] = [];
-  private spawnAccum = 0;
+  private spawnAccumByKey = new Map<string, number>();
 
   constructor(poolSize = 90) {
     this.group.name = "TrackDustPlumes";
@@ -52,7 +53,8 @@ export class DustParticles {
         vel: new THREE.Vector3(),
         age: 0,
         maxAge: 1.2,
-        startScale: 0.9,
+        startScale: 0.6,
+        growScale: 1.8,
         color: new THREE.Color(0xb7a588),
         sprite,
       });
@@ -61,21 +63,24 @@ export class DustParticles {
 
   emitFromTracks(
     dt: number,
-    tankPos: THREE.Vector3,
+    vehiclePos: THREE.Vector3,
     headingRad: number,
-    speedAbs: number,
+    signedSpeed: number,
     surface: "bridge" | "mud" | "road" | "stream" | "meadow",
     wheelHalfWidth = 1.38,
-    rearOffset = 3.1
+    rearOffset = 3.4,
+    plumeScale = 1.0,
+    emitterKey = "default"
   ): void {
-    if (speedAbs < 0.7 || surface === "bridge") return;
+    // Only emit trailing rear dust while driving forward so plumes never bloom across the hood/windshield
+    if (signedSpeed < 0.7 || surface === "bridge") return;
 
-    // Richer dust plumes at higher off-road speeds (dirt/mud/meadow vs softer cobblestone spray)
+    const speedAbs = signedSpeed;
     const speedFactor = THREE.MathUtils.clamp(speedAbs / 12, 0, 1.35);
     const surfaceRate =
-      surface === "mud" ? 1.25 : surface === "road" ? 0.92 : surface === "stream" ? 1.15 : 1.08;
-    const rate = THREE.MathUtils.lerp(4.5, 28, Math.min(1, speedFactor)) * surfaceRate;
-    this.spawnAccum += dt * rate;
+      surface === "mud" ? 1.2 : surface === "road" ? 0.92 : surface === "stream" ? 1.1 : 1.0;
+    const rate = THREE.MathUtils.lerp(4.2, 24, Math.min(1, speedFactor)) * surfaceRate;
+    const accum = (this.spawnAccumByKey.get(emitterKey) ?? 0) + dt * rate;
 
     const tint =
       surface === "road"
@@ -87,41 +92,55 @@ export class DustParticles {
         : 0x9aa07f;
 
     const baseOpacity =
-      surface === "mud" ? 0.5 : surface === "road" ? 0.38 : surface === "stream" ? 0.34 : 0.44;
+      surface === "mud" ? 0.46 : surface === "road" ? 0.34 : surface === "stream" ? 0.3 : 0.38;
 
+    // Vehicle forward is +Z rotated by headingRad -> rear vector is (-fx, -fz)
     const fx = Math.sin(headingRad);
     const fz = Math.cos(headingRad);
     const rx = Math.cos(headingRad);
     const rz = -Math.sin(headingRad);
 
-    while (this.spawnAccum >= 1) {
-      this.spawnAccum -= 1;
+    let remaining = accum;
+    while (remaining >= 1) {
+      remaining -= 1;
       for (const side of [-1, 1]) {
         const puff = this.puffs.find((p) => !p.active);
         if (!puff) break;
         puff.active = true;
         puff.age = 0;
-        puff.maxAge = 0.8 + Math.random() * 0.85;
-        puff.startScale = 0.62 + Math.min(1.15, speedAbs / 10) * 0.95;
+        puff.maxAge = 0.75 + Math.random() * 0.75;
+        puff.startScale = (0.48 + Math.min(0.85, speedAbs / 14) * 0.48) * plumeScale;
+        puff.growScale = 1.85 * plumeScale;
+        const lateralJitter = (Math.random() - 0.5) * 0.22 * plumeScale;
+        const rearJitter = Math.random() * 0.35 * plumeScale;
         puff.pos.set(
-          tankPos.x - fx * rearOffset + rx * side * wheelHalfWidth + (Math.random() - 0.5) * 0.36,
-          tankPos.y + 0.3 + Math.random() * 0.22,
-          tankPos.z - fz * rearOffset + rz * side * wheelHalfWidth + (Math.random() - 0.5) * 0.36
+          vehiclePos.x - fx * (rearOffset + rearJitter) + rx * (side * wheelHalfWidth + lateralJitter),
+          vehiclePos.y + 0.22 + Math.random() * 0.16 * plumeScale,
+          vehiclePos.z - fz * (rearOffset + rearJitter) + rz * (side * wheelHalfWidth + lateralJitter)
         );
+        const kickBack = (1.6 + speedAbs * 0.24 + Math.random() * 0.9) * Math.max(0.65, plumeScale);
+        const splay = side * (0.18 + Math.random() * 0.32) * plumeScale;
         puff.vel.set(
-          -fx * (0.7 + Math.random() * 0.9) + (Math.random() - 0.5) * 0.85,
-          0.58 + Math.random() * 0.72,
-          -fz * (0.7 + Math.random() * 0.9) + (Math.random() - 0.5) * 0.85
+          -fx * kickBack + rx * splay,
+          (0.24 + Math.random() * 0.34) * Math.max(0.6, plumeScale),
+          -fz * kickBack + rz * splay
         );
         puff.color.setHex(tint);
         puff.sprite.material.color.copy(puff.color);
         puff.sprite.userData.baseOpacity = baseOpacity;
+        // Immediately sync transform & reset opacity so recycled sprites never flash at a stale position
+        puff.sprite.position.copy(puff.pos);
+        puff.sprite.scale.set(puff.startScale, puff.startScale, 1);
+        puff.sprite.material.opacity = 0;
         puff.sprite.visible = true;
       }
     }
+    this.spawnAccumByKey.set(emitterKey, remaining);
   }
 
   update(dt: number): void {
+    const horizDrag = Math.exp(-1.2 * dt);
+    const vertDrag = Math.exp(-0.9 * dt);
     for (const p of this.puffs) {
       if (!p.active) continue;
       p.age += dt;
@@ -132,19 +151,25 @@ export class DustParticles {
       }
       const t = p.age / p.maxAge;
       p.pos.addScaledVector(p.vel, dt);
-      p.vel.y *= 0.96;
+      p.vel.x *= horizDrag;
+      p.vel.z *= horizDrag;
+      p.vel.y *= vertDrag;
       p.sprite.position.copy(p.pos);
-      const scale = p.startScale + t * 3.1;
+      const scale = p.startScale + t * p.growScale;
       p.sprite.scale.set(scale, scale, 1);
-      const baseOp = (p.sprite.userData.baseOpacity as number | undefined) ?? 0.42;
-      p.sprite.material.opacity = (1 - t) * (1 - t) * baseOp;
+      const baseOp = (p.sprite.userData.baseOpacity as number | undefined) ?? 0.36;
+      const fadeIn = Math.min(1, t / 0.14);
+      const fadeOut = (1 - t) * (1 - t);
+      p.sprite.material.opacity = fadeIn * fadeOut * baseOp;
     }
   }
 
   clear(): void {
+    this.spawnAccumByKey.clear();
     for (const p of this.puffs) {
       p.active = false;
       p.sprite.visible = false;
+      p.sprite.material.opacity = 0;
     }
   }
 }

@@ -1,4 +1,69 @@
 /**
+ * Blocks accidental pinch-zoom, iOS gesture zoom, and multi-touch browser panning
+ * across the canvas and non-scrollable HUD elements while keeping modal scrolling intact.
+ */
+export function installPinchZoomLock(): void {
+  const preventGesture = (e: Event) => {
+    e.preventDefault();
+  };
+
+  document.addEventListener("gesturestart", preventGesture, { passive: false });
+  document.addEventListener("gesturechange", preventGesture, { passive: false });
+  document.addEventListener("gestureend", preventGesture, { passive: false });
+
+  document.addEventListener(
+    "touchstart",
+    (e: TouchEvent) => {
+      if (e.touches.length > 1) {
+        e.preventDefault();
+      }
+    },
+    { passive: false }
+  );
+
+  document.addEventListener(
+    "touchmove",
+    (e: TouchEvent) => {
+      if (e.touches.length > 1) {
+        e.preventDefault();
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest(".modal-card") || target.closest('input[type="range"]')) {
+        return;
+      }
+      if (
+        target.closest("#scene-canvas") ||
+        target.closest("#touch-layer") ||
+        target.closest("#hud-corner") ||
+        target.closest("#story-tracker") ||
+        target.closest("#compass-bar") ||
+        target.closest("#prompt-stack") ||
+        target.closest("#world-hud") ||
+        target.closest("#bino-overlay") ||
+        target.closest("#portrait-guard") ||
+        target.closest("#title-screen")
+      ) {
+        e.preventDefault();
+      }
+    },
+    { passive: false }
+  );
+
+  // Prevent trackpad / browser Ctrl+wheel zoom on the game viewport
+  document.addEventListener(
+    "wheel",
+    (e: WheelEvent) => {
+      if (e.ctrlKey) {
+        e.preventDefault();
+      }
+    },
+    { passive: false }
+  );
+}
+
+/**
  * Floating dynamic virtual thumbstick for mobile touchscreens.
  * - Covers the bottom-left 45% touch zone.
  * - Faint translucent ring at rest, snaps centered wherever the thumb touches down.
@@ -65,6 +130,15 @@ export class VirtualThumbstick {
     };
     zone.addEventListener("pointerup", release);
     zone.addEventListener("pointercancel", release);
+    zone.addEventListener(
+      "touchmove",
+      (e) => {
+        if (e.touches.length > 1 || this.activePointerId !== null) {
+          e.preventDefault();
+        }
+      },
+      { passive: false }
+    );
   }
 
   private updateFromEvent(e: PointerEvent): void {
@@ -191,5 +265,14 @@ export class VirtualLookPad {
     };
     pad.addEventListener("pointerup", release);
     pad.addEventListener("pointercancel", release);
+    pad.addEventListener(
+      "touchmove",
+      (e) => {
+        if (e.touches.length > 1 || this.activePointerId !== null) {
+          e.preventDefault();
+        }
+      },
+      { passive: false }
+    );
   }
 }

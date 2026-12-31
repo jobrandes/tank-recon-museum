@@ -368,10 +368,20 @@ export class LivingWorld {
         }
       }
 
-      // Faint tire dust behind moving convoy rear wheels (only when moving & near camera/world)
+      // Faint tire dust behind moving convoy rear wheels (only when moving forward & near camera/world)
       if (this.dust && truck.speedMps > 1.2 && distToPlayer < 185) {
         const surf = getSurfaceKind(truck.pos.x, truck.pos.z);
-        this.dust.emitFromTracks(dt, truck.pos, truck.heading, truck.speedMps * 0.45, surf, 0.96, 2.95);
+        this.dust.emitFromTracks(
+          dt,
+          truck.pos,
+          truck.heading,
+          truck.speedMps,
+          surf,
+          0.96,
+          3.25,
+          0.55,
+          `convoy-${i}`
+        );
       }
     }
     this.nearestConvoyDist = minDist;

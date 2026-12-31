@@ -28,6 +28,11 @@ body,
   color: var(--text-main);
   font-family: var(--font);
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+  overscroll-behavior: none;
+  touch-action: none;
 }
 
 #scene-canvas {
@@ -567,11 +572,17 @@ body,
   width: 100%;
   max-height: calc(100vh - 48px);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   border-radius: 18px;
   background: #1a1f1a;
   border: 1px solid var(--border-glass);
   padding: 1.4rem 1.6rem;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+input[type="range"] {
+  touch-action: pan-x;
 }
 
 .manual-card {
@@ -953,28 +964,59 @@ body.touch-ui #btn-veh-exit {
   display: none !important;
 }
 
-/* Portrait Guard Overlay (sleek translucent rotate hint on mobile portrait) */
+/* Hide action buttons whenever an NPC dialogue / FIELD NOTE card is open */
+body.dialogue-open #touch-bino-btn,
+body.dialogue-open #touch-interact-btn,
+body.dialogue-open #prompt-stack,
+body.dialogue-open #btn-context-prompt {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+
+/* Portrait Guard Overlay (locks mobile/touch viewports to horizontal play) */
 .portrait-guard {
   position: fixed;
   inset: 0;
-  z-index: 70;
-  display: grid;
+  z-index: 100;
+  display: none;
   place-items: center;
-  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
-  background: rgba(10, 13, 10, 0.78);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  transition: opacity 0.25s ease, visibility 0.25s ease;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  background: rgba(10, 13, 10, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  touch-action: none;
+}
+
+@media (orientation: portrait) and (max-width: 1024px) and (pointer: coarse),
+       (orientation: portrait) and (max-width: 640px) {
+  #portrait-guard {
+    display: grid;
+  }
+  #touch-layer,
+  #prompt-stack {
+    display: none !important;
+  }
+}
+
+@media (orientation: portrait) and (max-width: 1024px) {
+  body.touch-ui #portrait-guard {
+    display: grid;
+  }
+  body.touch-ui #touch-layer,
+  body.touch-ui #prompt-stack {
+    display: none !important;
+  }
 }
 
 .portrait-guard-card {
-  max-width: 300px;
+  max-width: 310px;
   text-align: center;
-  padding: 1.5rem 1.4rem 1.35rem;
+  padding: 1.75rem 1.5rem;
   border-radius: 18px;
-  background: rgba(18, 22, 18, 0.88);
-  border: 1px solid rgba(216, 180, 108, 0.42);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
+  background: rgba(18, 22, 18, 0.94);
+  border: 1px solid rgba(216, 180, 108, 0.45);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
 }
 
 .rotate-icon {
@@ -999,34 +1041,17 @@ body.touch-ui #btn-veh-exit {
 
 .portrait-guard-card h2 {
   margin: 0 0 0.45rem;
-  font-size: 1.05rem;
+  font-size: 1.08rem;
   font-weight: 700;
   color: #f7f3e8;
   line-height: 1.3;
 }
 
 .portrait-guard-card p {
-  margin: 0 0 1rem;
-  font-size: 0.8rem;
-  line-height: 1.42;
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
   color: var(--text-dim);
-}
-
-.portrait-dismiss-btn {
-  border: 1px solid rgba(243, 239, 230, 0.28);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-main);
-  padding: 0.55rem 1.15rem;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.portrait-dismiss-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
 }
 
 .touch-layer {
@@ -1488,9 +1513,9 @@ body.touch-ui #btn-veh-exit {
   position: fixed;
   top: 84px;
   right: 16px;
-  z-index: 25;
+  z-index: 32;
   padding: 0.68rem 1rem;
-  background: rgba(16, 20, 16, 0.84);
+  background: rgba(16, 20, 16, 0.88);
   border-left: 3px solid #6ad48b;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
   border-right: 1px solid rgba(255, 255, 255, 0.12);
@@ -1499,6 +1524,10 @@ body.touch-ui #btn-veh-exit {
   border-radius: 10px;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
   max-width: 295px;
+  max-height: calc(100dvh - 84px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   transition: opacity 0.35s ease, transform 0.35s ease;
 }
 
