@@ -991,7 +991,18 @@ export function buildVillageCrossroads(
   root.add(barn);
   addCollider(17.5, -14.5, 6.8);
 
-  // Swap flat placeholder Café & Barn with real normalized Sketchfab Normandy `.glb` models + stone foundation skirts
+  const addBuildingGroundCollar = (lx: number, lz: number, rotY: number, halfW: number, halfD: number) => {
+    const gy = localGroundY(lx, lz);
+    const ao = makeContactShadow(halfW * 1.24, halfD * 1.24, 0.64, 0.056);
+    ao.position.set(lx, gy + 0.054, lz);
+    ao.rotation.y = rotY;
+    root.add(ao);
+    const dirt = makeGroundDecal(Math.max(halfW, halfD) * 1.22, "#4f4635", 0.52);
+    dirt.position.set(lx, gy + 0.058, lz);
+    root.add(dirt);
+  };
+
+  // Swap flat placeholder Café & Barn with real normalized Sketchfab Normandy `.glb` models + stone skirts & AO collars
   const gltfLoader = new GLTFLoader();
   gltfLoader
     .loadAsync("/assets/models/normandy_stone_house.glb")
@@ -1004,10 +1015,11 @@ export function buildVillageCrossroads(
           obj.receiveShadow = true;
         }
       });
-      realCafe.position.set(-16.5, cafeGroundY - 0.12, -16.5);
+      realCafe.position.set(-16.5, cafeGroundY - 0.32, -16.5);
       realCafe.rotation.y = 0.45;
-      realCafe.add(makeFoundationSkirt(9.4, 10.6, stoneWallMat, 1.8));
+      realCafe.add(makeFoundationSkirt(9.4, 10.6, stoneWallMat, 2.0));
       root.add(realCafe);
+      addBuildingGroundCollar(-16.5, -16.5, 0.45, 5.4, 6.0);
       cafe.visible = false;
     })
     .catch((err) => console.warn("Using procedural Café fallback:", err));
@@ -1023,10 +1035,11 @@ export function buildVillageCrossroads(
           obj.receiveShadow = true;
         }
       });
-      realBarn.position.set(17.5, barnGroundY - 0.12, -14.5);
+      realBarn.position.set(17.5, barnGroundY - 0.34, -14.5);
       realBarn.rotation.y = -0.35;
-      realBarn.add(makeFoundationSkirt(9.3, 12.6, stoneWallMat, 1.8));
+      realBarn.add(makeFoundationSkirt(9.3, 12.6, stoneWallMat, 2.0));
       root.add(realBarn);
+      addBuildingGroundCollar(17.5, -14.5, -0.35, 5.4, 7.0);
       barn.visible = false;
     })
     .catch((err) => console.warn("Using procedural Barn fallback:", err));
@@ -1034,9 +1047,10 @@ export function buildVillageCrossroads(
   // 4. Building C: Field Motor Pool / Repair Garage (SE corner)
   const garageGroundY = minCornerGroundY(16.8, 17.5, 5.8, 5.2);
   const garage = new THREE.Group();
-  garage.position.set(16.8, garageGroundY - 0.14, 17.5);
+  garage.position.set(16.8, garageGroundY - 0.28, 17.5);
   garage.rotation.y = Math.PI - 0.35;
-  garage.add(makeFoundationSkirt(11.6, 11.4, concreteMat, 1.6));
+  garage.add(makeFoundationSkirt(11.6, 11.4, concreteMat, 1.8));
+  addBuildingGroundCollar(16.8, 17.5, Math.PI - 0.35, 6.3, 6.2);
 
   const rearWall = new THREE.Mesh(new THREE.BoxGeometry(11.4, 4.1, 0.65), concreteMat);
   rearWall.position.set(0, 2.05, -3.9);

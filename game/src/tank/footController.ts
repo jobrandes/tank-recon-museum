@@ -154,6 +154,56 @@ export class FootController {
           }
           this.resetAnimation();
         }
+        // Attach period-accurate slung M1 Carbine to player's upper-spine bone (moves with Idle/Walk/Run, hides in 1st-person)
+        loader
+          .loadAsync("/assets/weapons/m1_carbine.glb")
+          .then((wGltf) => {
+            const raw = wGltf.scene;
+            raw.traverse((obj) => {
+              if (obj instanceof THREE.Mesh) {
+                obj.castShadow = true;
+                obj.receiveShadow = true;
+              }
+            });
+            raw.updateMatrixWorld(true);
+            const box = new THREE.Box3().setFromObject(raw);
+            const center = box.getCenter(new THREE.Vector3());
+            const size = box.getSize(new THREE.Vector3());
+
+            const centered = new THREE.Group();
+            raw.position.sub(center);
+            centered.add(raw);
+
+            const weapon = new THREE.Group();
+            weapon.name = "PlayerSlungM1Carbine";
+            if (size.z >= size.y && size.z >= size.x) {
+              centered.rotation.x = Math.PI / 2;
+              const flat = new THREE.Group();
+              flat.add(centered);
+              flat.rotation.y = Math.PI / 2;
+              weapon.add(flat);
+            } else {
+              weapon.add(centered);
+            }
+
+            const spineBone =
+              model.getObjectByName("Spine1") ||
+              model.getObjectByName("Spine2") ||
+              model.getObjectByName("Spine") ||
+              model.getObjectByName("Hips");
+            if (spineBone) {
+              // Tucked cleanly beside the right shoulder/pack (local +Y along spine, -Z behind back)
+              weapon.position.set(-0.18, 0.04, -0.22);
+              weapon.rotation.set(0.06, 0, -0.44);
+              spineBone.add(weapon);
+            } else {
+              weapon.position.set(-0.18, 1.24, -0.24);
+              weapon.rotation.set(0.06, 0, -0.44);
+              model.add(weapon);
+            }
+          })
+          .catch((err) => console.warn("Player M1 Carbine load skipped:", err));
+
         this.syncAvatar();
       })
       .catch((err) => {

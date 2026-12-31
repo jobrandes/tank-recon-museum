@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { getTerrainHeight, VILLAGE_CROSSROADS, type CircleCollider } from "./openWorld";
 import { makeContactShadow } from "./contactShadow";
 
@@ -29,11 +30,13 @@ export interface SpawnedNpc {
   spec: NpcDialogueSpec;
   root: THREE.Group;
   inner: THREE.Group;
+  mixer?: THREE.AnimationMixer;
   baseYaw: number;
   phase: number;
   talked: boolean;
 }
 
+const RIGGED_SOLDIER_GLB = "/assets/characters/player_soldier.glb";
 const OFFICER_GLB = "/assets/characters/ww2_soldier_officer.glb";
 const HELMET_GLB = "/assets/characters/ww2_soldier_helmet.glb";
 const M1_GARAND_GLB = "/assets/weapons/m1_garand.glb";
@@ -261,28 +264,38 @@ export class WW2PeopleManager {
 
   async load(): Promise<void> {
     const loader = new GLTFLoader();
-    const cache = new Map<string, THREE.Group>();
-
-    const uniqueUrls = Array.from(new Set(SKETCHFAB_NPCS.map((n) => n.modelUrl)));
+    const weaponCache = new Map<string, THREE.Group>();
     const uniqueWeapons = Array.from(
       new Set(SKETCHFAB_NPCS.map((n) => n.weaponUrl).filter((u): u is string => Boolean(u)))
     );
-    const weaponCache = new Map<string, THREE.Group>();
+
+    // Load our rigged Mixamo soldier (Idle clip) + all 3 period-accurate June 1944 weapons in parallel
+    let riggedProto: THREE.Group | null = null;
+    let idleClip: THREE.AnimationClip | null = null;
+    const fallbackCache = new Map<string, THREE.Group>();
+
     await Promise.all([
-      ...uniqueUrls.map(async (url) => {
-        try {
-          const gltf = await loader.loadAsync(url);
-          gltf.scene.traverse((obj) => {
+      loader
+        .loadAsync(RIGGED_SOLDIER_GLB)
+        .then((gltf) => {
+          riggedProto = gltf.scene;
+          riggedProto.traverse((obj) => {
             if (obj instanceof THREE.Mesh) {
               obj.castShadow = true;
               obj.receiveShadow = true;
+              obj.frustumCulled = false;
             }
           });
-          cache.set(url, gltf.scene);
-        } catch (err) {
-          console.warn("Failed to load soldier:", url, err);
-        }
-      }),
+          if (gltf.animations && gltf.animations.length > 0) {
+            idleClip =
+              gltf.animations.find((c) => c.name === "Idle") ||
+              gltf.animations.find((c) => c.name.toLowerCase().includes("idle")) ||
+              gltf.animations[0];
+          }
+        })
+        .catch((err) => {
+          console.warn("Failed to load rigged player_soldier.glb for NPCs, falling back:", err);
+        }),
       ...uniqueWeapons.map(async (url) => {
         try {
           const gltf = await loader.loadAsync(url);
@@ -305,18 +318,14 @@ export class WW2PeopleManager {
 
           const aligned = new THREE.Group();
           if (size.z >= size.y && size.z >= size.x) {
-            // Long axis is Z (e.g. m1_garand.glb: 0.067 x 0.211 x 1.100) -> rotate +90° X so long axis is Y, thin axis X
             centered.rotation.x = Math.PI / 2;
-            // Now spin 90° Y so thin side faces Z (flat against soldier's back!)
             const flat = new THREE.Group();
             flat.add(centered);
             flat.rotation.y = Math.PI / 2;
             aligned.add(flat);
           } else {
-            // Long axis is already Y (e.g. m1_carbine.glb / thompson_m1a1.glb: thin axis is Z)
             aligned.add(centered);
           }
-
           weaponCache.set(url, aligned);
         } catch (err) {
           console.warn("Failed to load weapon:", url, err);
@@ -324,27 +333,75 @@ export class WW2PeopleManager {
       }),
     ]);
 
-    SKETCHFAB_NPCS.forEach((spec, idx) => {
-      const proto = cache.get(spec.modelUrl);
-      if (!proto) return;
+    // If rigged soldier failed to load for any reason, load static fallbacks
+    if (!riggedProto) {
+      const uniqueUrls = Array.from(new Set(SKETCHFAB_NPCS.map((n) => n.modelUrl)));
+      await Promise.all(
+        uniqueUrls.map(async (url) => {
+          try {
+            const gltf = await loader.loadAsync(url);
+            gltf.scene.traverse((obj) => {
+              if (obj instanceof THREE.Mesh) {
+                obj.castShadow = true;
+                obj.receiveShadow = true;
+              }
+            });
+            fallbackCache.set(url, gltf.scene);
+          } catch (err) {
+            console.warn("Failed to load fallback soldier:", url, err);
+          }
+        })
+      );
+    }
 
-      const inner = proto.clone(true);
+    SKETCHFAB_NPCS.forEach((spec, idx) => {
+      const usingRigged = riggedProto !== null;
+      const cloned = usingRigged
+        ? (SkeletonUtils.clone(riggedProto!) as THREE.Group)
+        : fallbackCache.get(spec.modelUrl)?.clone(true);
+      if (!cloned) return;
+
+      const inner = new THREE.Group();
+      inner.add(cloned);
       const hScale = spec.heightScale ?? 1.0;
       inner.scale.setScalar(hScale);
 
-      // Attach period-accurate June 1944 weapon slung cleanly across upper back / shoulder blades
+      // Attach period-accurate June 1944 weapon shifted cleanly beside the pack along the right shoulder strap
       if (spec.weaponUrl) {
         const wProto = weaponCache.get(spec.weaponUrl);
         if (wProto) {
           const weapon = wProto.clone(true);
           weapon.name = "SlungWW2Weapon";
-          // Push cleanly behind exact measured torso/backpack back (officer: -0.178, helmet+pack: -0.243)
-          const backZ = spec.modelUrl === OFFICER_GLB ? -0.215 : -0.275;
-          weapon.position.set(0.0, 1.24, backZ);
-          // Flat against back, angled ~38° diagonally from upper-right shoulder toward opposite hip
-          weapon.rotation.set(0, 0, 0.66);
-          inner.add(weapon);
+          const spineBone = usingRigged
+            ? cloned.getObjectByName("Spine1") ||
+              cloned.getObjectByName("Spine2") ||
+              cloned.getObjectByName("Spine") ||
+              cloned.getObjectByName("Hips")
+            : null;
+          if (spineBone) {
+            // Right shoulder strap offset beside the backpack (moves with real Mixamo Idle!)
+            weapon.position.set(-0.18, 0.04, -0.22);
+            weapon.rotation.set(0.06, 0, -0.44);
+            spineBone.add(weapon);
+          } else {
+            const backZ = spec.modelUrl === OFFICER_GLB ? -0.215 : -0.275;
+            weapon.position.set(0.18, 1.24, backZ);
+            weapon.rotation.set(0.06, 0, 0.44);
+            inner.add(weapon);
+          }
         }
+      }
+
+      // Real Mixamo Idle AnimationMixer with staggered time offsets so no two soldiers move in sync
+      let mixer: THREE.AnimationMixer | undefined;
+      if (usingRigged && idleClip) {
+        mixer = new THREE.AnimationMixer(cloned);
+        const action = mixer.clipAction(idleClip);
+        action.setLoop(THREE.LoopRepeat, Infinity);
+        action.timeScale = 0.88 + ((idx * 37) % 10) * 0.025;
+        action.time = ((idx * 1.37) % Math.max(0.5, idleClip.duration));
+        action.play();
+        mixer.update(0);
       }
 
       const root = new THREE.Group();
@@ -373,6 +430,7 @@ export class WW2PeopleManager {
         spec,
         root,
         inner,
+        mixer,
         baseYaw,
         phase: idx * 1.37 + 0.4,
         talked: false,
@@ -381,28 +439,29 @@ export class WW2PeopleManager {
   }
 
   update(dt: number, elapsed: number, playerPos?: THREE.Vector3): void {
+    const clampedDt = Math.min(0.05, dt);
     for (let i = 0; i < this.npcs.length; i++) {
       const npc = this.npcs[i];
       const hScale = npc.spec.heightScale ?? 1.0;
-      const rate = npc.spec.idleRate ?? 1.0;
-      const t = elapsed * rate + npc.phase;
 
-      // Natural varied breathing (more lifelike shoulder/chest rise + gentle exhale)
-      const breath = Math.sin(t * 1.45) * 0.015 + Math.sin(t * 0.62) * 0.005;
-      npc.inner.scale.set(
-        hScale * (1 + breath * 0.55),
-        hScale * (1 + breath),
-        hScale * (1 + breath * 0.55)
-      );
-
-      // Relaxed weight shift between left/right foot + subtle stance tilt per soldier
-      const shiftCycle = Math.sin(t * 0.34 + i * 0.7);
-      const baseLeanZ = ((i % 3) - 1) * 0.018;
-      const baseLeanX = ((i % 2) === 0 ? 1 : -1) * 0.014;
-      npc.inner.position.x = shiftCycle * 0.024;
-      npc.inner.position.y = Math.abs(shiftCycle) * -0.008;
-      npc.inner.rotation.z = baseLeanZ + shiftCycle * -0.028;
-      npc.inner.rotation.x = baseLeanX + Math.cos(t * 0.48) * 0.016 + breath * 0.25;
+      if (npc.mixer) {
+        // Real Mixamo skeletal Idle animation (already staggered per NPC!)
+        npc.mixer.update(clampedDt);
+      } else {
+        // Fallback procedural idle if static GLB ever loaded
+        const rate = npc.spec.idleRate ?? 1.0;
+        const t = elapsed * rate + npc.phase;
+        const breath = Math.sin(t * 1.45) * 0.015 + Math.sin(t * 0.62) * 0.005;
+        npc.inner.scale.set(
+          hScale * (1 + breath * 0.55),
+          hScale * (1 + breath),
+          hScale * (1 + breath * 0.55)
+        );
+        const shiftCycle = Math.sin(t * 0.34 + i * 0.7);
+        npc.inner.position.x = shiftCycle * 0.024;
+        npc.inner.position.y = Math.abs(shiftCycle) * -0.008;
+        npc.inner.rotation.z = shiftCycle * -0.028;
+      }
 
       const pin = npc.root.getObjectByName("NpcIndicator") as THREE.Mesh | undefined;
       if (pin) {
@@ -410,12 +469,10 @@ export class WW2PeopleManager {
         pin.position.y = (2.06 + Math.sin(elapsed * 2.2 + i) * 0.045) * hScale;
       }
 
-      // Natural dwell-and-turn watchful scanning (smooth pauses instead of robotic sine waving)
-      const dwellPhase = Math.floor((elapsed * 0.22 + i * 1.73));
-      const dwellTargetOffset = Math.sin(dwellPhase * 12.9898 + i * 78.233) * (npc.spec.lookSwayRad ?? 0.24);
-      const scanYaw = npc.baseYaw + dwellTargetOffset;
-
-      let targetYaw = scanYaw;
+      // Natural dwell-and-turn watchful scanning + friendly look-at-player when approached
+      const dwellPhase = Math.floor(elapsed * 0.2 + i * 1.73);
+      const dwellTargetOffset = Math.sin(dwellPhase * 12.9898 + i * 78.233) * (npc.spec.lookSwayRad ?? 0.2);
+      let targetYaw = npc.baseYaw + dwellTargetOffset;
       if (playerPos) {
         const dx = playerPos.x - npc.spec.x;
         const dz = playerPos.z - npc.spec.z;
