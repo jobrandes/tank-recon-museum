@@ -1059,7 +1059,7 @@ body.touch-ui kbd {
 
 .bino-hud {
   position: fixed;
-  bottom: 24px;
+  bottom: max(24px, calc(env(safe-area-inset-bottom) + 12px));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -1391,11 +1391,27 @@ body.touch-ui kbd {
   position: absolute;
   top: 50%;
   transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   color: rgba(243, 239, 230, 0.88);
   white-space: nowrap;
+  transition: opacity 0.15s ease;
+}
+
+.compass-icon {
+  display: inline-block;
+  line-height: 1;
+}
+
+.compass-label {
+  display: inline-block;
+  line-height: 1;
+  font-size: 0.64rem;
+  letter-spacing: 0.07em;
 }
 
 .compass-item.landmark {
@@ -1416,6 +1432,127 @@ body.touch-ui kbd {
 .compass-item.village {
   color: #f5cf7a;
   font-size: 0.68rem;
+}
+
+.compass-item.mission {
+  color: #ffd978;
+  text-shadow: 0 0 10px rgba(241, 199, 100, 0.75);
+  font-size: 0.74rem;
+  z-index: 3;
+}
+
+.compass-item.mission .compass-icon {
+  animation: missionBeaconPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes missionBeaconPulse {
+  0%, 100% { filter: drop-shadow(0 0 2px rgba(241, 199, 100, 0.55)); transform: scale(1); }
+  50% { filter: drop-shadow(0 0 7px rgba(255, 224, 130, 0.95)); transform: scale(1.18); }
+}
+
+/* Sleek 1-line Story Objective Tracker (Operation Crossroads) */
+.story-tracker {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+  max-width: min(360px, calc(100vw - 170px));
+  height: 36px;
+  padding: 0 0.82rem;
+  border-radius: 999px;
+  background: rgba(14, 18, 13, 0.68);
+  border: 1px solid rgba(216, 180, 108, 0.42);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.story-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #f1c764;
+  box-shadow: 0 0 8px rgba(241, 199, 100, 0.85);
+}
+
+.story-tracker.complete {
+  border-color: rgba(116, 212, 139, 0.48);
+}
+
+.story-tracker.complete .story-dot {
+  background: #6ad48b;
+  box-shadow: 0 0 8px rgba(106, 212, 139, 0.75);
+}
+
+.story-tag {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #f1c764;
+  flex: 0 0 auto;
+}
+
+.story-tracker.complete .story-tag {
+  color: #8ce0a3;
+}
+
+.story-text {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: rgba(243, 239, 230, 0.94);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Chapter Completion Banner (sleek, non-blocking) */
+.mission-complete-banner {
+  position: fixed;
+  top: max(64px, calc(env(safe-area-inset-top) + 48px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.18rem;
+  padding: 0.78rem 1.55rem;
+  border-radius: 14px;
+  background: rgba(14, 18, 13, 0.88);
+  border: 1px solid rgba(241, 199, 100, 0.72);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), 0 0 24px rgba(216, 180, 108, 0.18);
+  text-align: center;
+  pointer-events: none;
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.mission-complete-banner.hidden {
+  transform: translate(-50%, -10px);
+}
+
+.mc-eyebrow {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #f1c764;
+}
+
+.mc-title {
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #f7f3e8;
+}
+
+.mc-sub {
+  font-size: 0.75rem;
+  color: rgba(243, 239, 230, 0.82);
 }
 
 .compass-caret {
@@ -1571,8 +1708,8 @@ body.touch-ui kbd {
 /* Minimal Top-Right Corner Controls */
 .hud-corner {
   position: fixed;
-  top: 16px;
-  right: 16px;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
   z-index: 25;
   display: flex;
   align-items: center;
@@ -1611,7 +1748,7 @@ body.touch-ui kbd {
 
 /* Override compass bar to sit ultra-cleanly at top-center in game */
 .compass-bar {
-  top: 18px !important;
+  top: max(18px, env(safe-area-inset-top)) !important;
   height: 32px;
   width: min(420px, calc(100vw - 180px));
   background: rgba(12, 15, 11, 0.54);
@@ -1621,8 +1758,8 @@ body.touch-ui kbd {
 /* Minimal Bottom-Right Minimap + Speedometer Cluster */
 .world-hud {
   position: fixed;
-  right: 18px;
-  bottom: 18px;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
   z-index: 24;
   display: flex;
   align-items: flex-end;
@@ -1720,7 +1857,7 @@ body.touch-ui kbd {
 
 /* Single Clean Interaction Pill positioned lower-center */
 .prompt-stack {
-  bottom: 42px;
+  bottom: max(42px, calc(env(safe-area-inset-bottom) + 28px));
 }
 
 .prompt-pill {
@@ -1807,6 +1944,19 @@ body.touch-ui .prompt-pill {
   .compass-bar {
     top: max(12px, env(safe-area-inset-top)) !important;
     width: min(280px, calc(100vw - 180px));
+  }
+  .story-tracker {
+    top: max(50px, calc(env(safe-area-inset-top) + 40px));
+    left: max(12px, env(safe-area-inset-left));
+    max-width: min(300px, calc(100vw - 120px));
+    height: 28px;
+    padding: 0 0.62rem;
+  }
+  .story-tag {
+    display: none;
+  }
+  .title-screen {
+    padding: max(1.2rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right)) max(1.2rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
   }
 }
 
@@ -1967,8 +2117,8 @@ body.touch-ui .prompt-pill {
     width: auto;
   }
   .world-hud {
-    right: 12px;
-    bottom: 12px;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
     flex-direction: column-reverse;
     align-items: flex-end;
     gap: 8px;
@@ -1978,10 +2128,20 @@ body.touch-ui .prompt-pill {
     height: 122px;
   }
   .compass-bar {
-    top: 14px !important;
+    top: max(14px, env(safe-area-inset-top)) !important;
     width: min(260px, calc(100vw - 140px));
   }
+  .story-tracker {
+    top: max(56px, calc(env(safe-area-inset-top) + 46px));
+    left: max(12px, env(safe-area-inset-left));
+    max-width: calc(100vw - 24px);
+    height: 30px;
+    padding: 0 0.65rem;
+  }
+  .story-tag {
+    display: none;
+  }
   .title-screen {
-    padding: 1.8rem;
+    padding: max(1.8rem, env(safe-area-inset-top)) max(1.8rem, env(safe-area-inset-right)) max(1.8rem, env(safe-area-inset-bottom)) max(1.8rem, env(safe-area-inset-left));
   }
 }

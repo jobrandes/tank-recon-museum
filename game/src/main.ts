@@ -26,6 +26,7 @@ interface SavedProgress {
   bestScore: number;
   discoveredLandmarks: string[];
   discoveredHqItems: string[];
+  storyStep: number;
 }
 
 interface SavedSettings {
@@ -46,12 +47,20 @@ function loadProgress(): SavedProgress {
         bestScore: parsed.bestScore ?? 0,
         discoveredLandmarks: parsed.discoveredLandmarks ?? [],
         discoveredHqItems: parsed.discoveredHqItems ?? [],
+        storyStep: typeof parsed.storyStep === "number" ? parsed.storyStep : 0,
       };
     }
   } catch {
     // Ignore storage issues
   }
-  return { unlockedIds: [], badgeEarned: false, bestScore: 0, discoveredLandmarks: [], discoveredHqItems: [] };
+  return {
+    unlockedIds: [],
+    badgeEarned: false,
+    bestScore: 0,
+    discoveredLandmarks: [],
+    discoveredHqItems: [],
+    storyStep: 0,
+  };
 }
 
 function saveProgress(p: SavedProgress): void {
@@ -63,8 +72,13 @@ function saveProgress(p: SavedProgress): void {
 }
 
 function loadSettings(): SavedSettings {
+  const isIosTouch =
+    /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const defaultTouch =
-    window.matchMedia("(pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+    isIosTouch ||
+    window.matchMedia("(pointer: coarse)").matches ||
+    navigator.maxTouchPoints > 0;
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (raw) {
@@ -111,6 +125,9 @@ async function bootstrap(): Promise<void> {
   const btnHudJournal = document.getElementById("btn-hud-journal")!;
   const hudJournalCount = document.getElementById("hud-journal-count")!;
   const btnHudSettings = document.getElementById("btn-hud-settings")!;
+  const storyTracker = document.getElementById("story-tracker")!;
+  const storyStepText = document.getElementById("story-step-text")!;
+  const missionCompleteBanner = document.getElementById("mission-complete-banner")!;
 
   // Settings Modal
   const settingsModal = document.getElementById("settings-modal")!;
@@ -344,13 +361,77 @@ async function bootstrap(): Promise<void> {
     if (tn) tn.textContent = tankMeta.display_name;
   }
 
-  // Persistent Progress / Field Journal / Discovered Landmarks
+  // Persistent Progress / Field Journal / Discovered Landmarks / Operation Crossroads
   const progress = loadProgress();
   const unlockedSet = new Set<string>(progress.unlockedIds);
   for (const id of progress.discoveredLandmarks) openWorld.markDiscovered(id);
   for (const id of progress.discoveredHqItems) {
     const it = fieldHq.interactables.find((x) => x.id === id);
     if (it) it.discovered = true;
+  }
+
+  // Operation Crossroads 3-step story mission waypoints
+  const MOTOR_POOL_POS = { x: VILLAGE_CROSSROADS.x + 7.6, z: VILLAGE_CROSSROADS.z + 11.8 };
+  let storyStep = Math.max(0, Math.min(3, progress.storyStep));
+  let completeBannerTimer: number | null = null;
+
+  function syncStoryTrackerUI(): void {
+    storyTracker.classList.toggle("complete", storyStep >= 3);
+    if (storyStep === 0) {
+      storyStepText.textContent = "1/3 Speak to Lt. Miller at HQ";
+    } else if (storyStep === 1) {
+      const hasTruck = binoSpotted.has("bino-truck");
+      const hasBridge = binoSpotted.has("bino-bridge");
+      const tagged = (hasTruck ? 1 : 0) + (hasBridge ? 1 : 0);
+      storyStepText.textContent =
+        tagged > 0
+          ? `2/3 OP-4 Binoculars (${tagged}/2 tagged)`
+          : "2/3 Scout valley from OP-4 Bunker";
+    } else if (storyStep === 2) {
+      storyStepText.textContent = "3/3 Drive to Motor Pool No. 2";
+    } else {
+      storyStepText.textContent = "✓ Chapter complete — free roam";
+    }
+  }
+
+  function advanceStoryStep(nextStep: number): void {
+    if (nextStep <= storyStep) return;
+    storyStep = nextStep;
+    progress.storyStep = storyStep;
+    saveProgress(progress);
+    syncStoryTrackerUI();
+    if (storyStep === 2) {
+      sound.success();
+      openInfoToast(
+        "OP CROSSROADS • 2/3 DONE",
+        "Targets Tagged",
+        "Take the Sherman, Willys Jeep, or Supply Truck to Motor Pool No. 2 at Village Crossroads."
+      );
+    } else if (storyStep === 3) {
+      sound.badgeUnlock();
+      unlockEntries(["village-crossroads"]);
+      missionCompleteBanner.classList.remove("hidden");
+      if (completeBannerTimer !== null) window.clearTimeout(completeBannerTimer);
+      completeBannerTimer = window.setTimeout(() => {
+        missionCompleteBanner.classList.add("hidden");
+        completeBannerTimer = null;
+      }, 6500);
+    }
+  }
+
+  function getActiveStoryWaypoint(): { x: number; z: number; label: string } | null {
+    if (storyStep === 0) return { x: -10.8, z: -68.8, label: "LT. MILLER" };
+    if (storyStep === 1) return { x: 16, z: -99, label: "OP-4" };
+    if (storyStep === 2) return { x: MOTOR_POOL_POS.x, z: MOTOR_POOL_POS.z, label: "MOTOR POOL" };
+    return null;
+  }
+
+  function checkBinoStoryObjective(): void {
+    if (storyStep !== 1) return;
+    syncStoryTrackerUI();
+    if (binoSpotted.has("bino-truck") && binoSpotted.has("bino-bridge")) {
+      advanceStoryStep(2);
+    }
   }
 
   function syncProgressUI(): void {
@@ -556,11 +637,11 @@ async function bootstrap(): Promise<void> {
   const binoSpotted = new Set<string>();
   const binoTargets = [
     {
-      id: "bino-sherman",
-      label: "M4A3E8 Sherman",
-      mapLeft: "50%",
-      mapTop: "49%",
-      getPos: () => fleet.getVehicle("sherman").pos.clone().add(new THREE.Vector3(0, 2.2, 0)),
+      id: "bino-truck",
+      label: "Supply Truck",
+      mapLeft: "62%",
+      mapTop: "42%",
+      getPos: () => fleet.getVehicle("truck").pos.clone().add(new THREE.Vector3(0, 2.0, 0)),
     },
     {
       id: "bino-bridge",
@@ -570,18 +651,18 @@ async function bootstrap(): Promise<void> {
       getPos: () => new THREE.Vector3(88, getTerrainHeight(88, 21) + 2.0, 21),
     },
     {
+      id: "bino-sherman",
+      label: "M4A3E8 Sherman",
+      mapLeft: "50%",
+      mapTop: "49%",
+      getPos: () => fleet.getVehicle("sherman").pos.clone().add(new THREE.Vector3(0, 2.2, 0)),
+    },
+    {
       id: "bino-depot",
       label: "Old Supply Depot",
       mapLeft: "64%",
-      mapTop: "40%",
+      mapTop: "36%",
       getPos: () => new THREE.Vector3(48, getTerrainHeight(48, -32) + 2.2, -32),
-    },
-    {
-      id: "bino-ridge",
-      label: "NW Ridge Overlook",
-      mapLeft: "23%",
-      mapTop: "31%",
-      getPos: () => new THREE.Vector3(-88, getTerrainHeight(-88, -74) + 3.0, -74),
     },
   ];
   const syncPhotoPinsOnMap = () => {
@@ -612,6 +693,7 @@ async function bootstrap(): Promise<void> {
         sound.shutter();
         binoSpottedCount.textContent = `${binoSpotted.size}/${binoTargets.length}`;
         syncPhotoPinsOnMap();
+        checkBinoStoryObjective();
       } else {
         sound.click();
       }
@@ -640,6 +722,7 @@ async function bootstrap(): Promise<void> {
       binoSpottedCount.textContent = `${binoSpotted.size}/${binoTargets.length}`;
       syncPhotoPinsOnMap();
       openInfoToast("PHOTO TAGGED", bestTarget.label);
+      checkBinoStoryObjective();
     } else if (bestTarget) {
       openInfoToast("SNAPSHOT SAVED", bestTarget.label);
     } else {
@@ -762,6 +845,8 @@ async function bootstrap(): Promise<void> {
 
     titleScreen.classList.remove("hidden");
     hudCorner.classList.add("hidden");
+    storyTracker.classList.add("hidden");
+    missionCompleteBanner.classList.add("hidden");
     compassBar.classList.add("hidden");
     worldHud.classList.add("hidden");
     promptStack.classList.add("hidden");
@@ -799,6 +884,8 @@ async function bootstrap(): Promise<void> {
     people.setPinsVisible(true);
     titleScreen.classList.add("hidden");
     hudCorner.classList.remove("hidden");
+    storyTracker.classList.remove("hidden");
+    syncStoryTrackerUI();
     compassBar.classList.remove("hidden");
     worldHud.classList.remove("hidden");
     vehicleSpeedo.classList.add("hidden");
@@ -859,6 +946,21 @@ async function bootstrap(): Promise<void> {
       action.npc.talked = true;
       sound.radioChirp();
       if (spec.unlockManualId) unlockEntries([spec.unlockManualId]);
+      if (spec.id === "npc-farmhouse-lt" && storyStep === 0) {
+        openInfoToast(
+          "OP CROSSROADS • 1/3",
+          "Lt. Arthur Miller",
+          "“Morning recon: head up to OP-4 Bunker and glass the valley with your 6×30 binoculars.”",
+          "Tag the Supply Truck and East Timber Bridge, then report to Motor Pool No. 2.",
+          7200
+        );
+        advanceStoryStep(1);
+        return;
+      }
+      if (spec.id === "npc-motorpool-fuel" && storyStep === 2) {
+        advanceStoryStep(3);
+        return;
+      }
       openInfoToast(spec.role, spec.name, `“${spec.greeting}”`, spec.historicalNote, 6200);
       return;
     }
@@ -932,6 +1034,7 @@ async function bootstrap(): Promise<void> {
     mode = quiz ? "mission" : "archive";
     titleScreen.classList.add("hidden");
     hudCorner.classList.add("hidden");
+    storyTracker.classList.add("hidden");
     compassBar.classList.add("hidden");
     worldHud.classList.add("hidden");
     promptStack.classList.add("hidden");
@@ -980,6 +1083,8 @@ async function bootstrap(): Promise<void> {
     dust.group.visible = true;
     trackMarks.group.visible = true;
     hudCorner.classList.remove("hidden");
+    storyTracker.classList.remove("hidden");
+    syncStoryTrackerUI();
     compassBar.classList.remove("hidden");
     worldHud.classList.remove("hidden");
     manager.controls.enabled = false;
@@ -1320,6 +1425,7 @@ async function bootstrap(): Promise<void> {
 
   // Initialize starting Title Screen state
   syncProgressUI();
+  syncStoryTrackerUI();
   syncSettingsUI();
   enterTitleScreen();
   loadingOverlay.classList.add("done");
@@ -1393,7 +1499,7 @@ async function bootstrap(): Promise<void> {
         }
       }
 
-      // Update top-center minimal compass bar
+      // Update top-center minimal compass bar (collision-aware labels + glowing story waypoint)
       const camDir = new THREE.Vector3();
       manager.camera.getWorldDirection(camDir);
       const camHeading = Math.atan2(camDir.x, camDir.z);
@@ -1403,26 +1509,52 @@ async function bootstrap(): Promise<void> {
         while (d < -Math.PI) d += Math.PI * 2;
         return d;
       };
-      const items: Array<{ label: string; angle: number; cls: string }> = [
-        { label: "N", angle: Math.PI, cls: "" },
-        { label: "E", angle: Math.PI * 0.5, cls: "" },
-        { label: "S", angle: 0, cls: "" },
-        { label: "W", angle: -Math.PI * 0.5, cls: "" },
-        { label: "HQ", angle: Math.atan2(-14 - activePos.x, -76 - activePos.z), cls: "hq" },
+      const items: Array<{
+        icon: string;
+        label: string;
+        angle: number;
+        cls: string;
+        priority: number;
+      }> = [
+        { icon: "N", label: "", angle: Math.PI, cls: "", priority: 60 },
+        { icon: "E", label: "", angle: Math.PI * 0.5, cls: "", priority: 60 },
+        { icon: "S", label: "", angle: 0, cls: "", priority: 60 },
+        { icon: "W", label: "", angle: -Math.PI * 0.5, cls: "", priority: 60 },
         {
-          label: "⌂ VILLAGE",
+          icon: "⌂",
+          label: "HQ",
+          angle: Math.atan2(-14 - activePos.x, -76 - activePos.z),
+          cls: "hq",
+          priority: 50,
+        },
+        {
+          icon: "⌂",
+          label: "VILLAGE",
           angle: Math.atan2(VILLAGE_CROSSROADS.x - activePos.x, VILLAGE_CROSSROADS.z - activePos.z),
           cls: "village",
+          priority: 50,
         },
       ];
+      const storyWp = getActiveStoryWaypoint();
+      if (storyWp) {
+        items.push({
+          icon: "★",
+          label: storyWp.label,
+          angle: Math.atan2(storyWp.x - activePos.x, storyWp.z - activePos.z),
+          cls: "mission",
+          priority: 100,
+        });
+      }
       if (!activeVehicle && !foot.insideHq) {
         for (const v of fleet.all) {
           const d = Math.hypot(v.pos.x - activePos.x, v.pos.z - activePos.z);
           if (d < 85) {
             items.push({
-              label: `◆ ${v.profile.shortLabel.toUpperCase()}`,
+              icon: "◆",
+              label: v.profile.shortLabel.toUpperCase(),
               angle: Math.atan2(v.pos.x - activePos.x, v.pos.z - activePos.z),
               cls: "tank",
+              priority: 40,
             });
           }
         }
@@ -1430,18 +1562,55 @@ async function bootstrap(): Promise<void> {
       for (const m of openWorld.markers) {
         if (!m.discovered) {
           items.push({
-            label: "●",
+            icon: "●",
+            label: "",
             angle: Math.atan2(m.x - activePos.x, m.z - activePos.z),
             cls: "landmark",
+            priority: 20,
           });
         }
       }
+      const barWidth = compassTrack.clientWidth || 360;
+      const visible = items
+        .map((it) => {
+          const diff = normDelta(it.angle);
+          const pct = 50 + (diff / 1.25) * 48;
+          const px = (pct / 100) * barWidth;
+          return {
+            ...it,
+            diff,
+            pct,
+            px,
+            centerDistPx: Math.abs(px - barWidth * 0.5),
+            estWidthPx: it.label ? Math.max(44, it.label.length * 6.4 + 20) : 14,
+            showLabel: false,
+          };
+        })
+        .filter((it) => Math.abs(it.diff) <= 1.25);
+
+      // Give text labels to the story waypoint and centered markers first; hide colliding labels
+      const labelCandidates = visible
+        .filter((it) => it.label.length > 0)
+        .sort((a, b) => {
+          if (a.cls === "mission" && b.cls !== "mission") return -1;
+          if (b.cls === "mission" && a.cls !== "mission") return 1;
+          if (Math.abs(a.centerDistPx - b.centerDistPx) > 10) return a.centerDistPx - b.centerDistPx;
+          return b.priority - a.priority;
+        });
+      const acceptedLabels: Array<{ px: number; halfW: number }> = [];
+      for (const it of labelCandidates) {
+        const halfW = it.estWidthPx * 0.5;
+        const collides = acceptedLabels.some((acc) => Math.abs(it.px - acc.px) < Math.max(44, halfW + acc.halfW + 6));
+        if (!collides) {
+          it.showLabel = true;
+          acceptedLabels.push({ px: it.px, halfW });
+        }
+      }
+
       let html = "";
-      for (const it of items) {
-        const diff = normDelta(it.angle);
-        if (Math.abs(diff) > 1.25) continue;
-        const pct = 50 + (diff / 1.25) * 48;
-        html += `<span class="compass-item ${it.cls}" style="left:${pct.toFixed(1)}%">${it.label}</span>`;
+      for (const it of visible) {
+        const labelHtml = it.showLabel ? `<span class="compass-label">${it.label}</span>` : "";
+        html += `<span class="compass-item ${it.cls}" style="left:${it.pct.toFixed(1)}%"><span class="compass-icon">${it.icon}</span>${labelHtml}</span>`;
       }
       compassTrack.innerHTML = html;
 
@@ -1520,6 +1689,17 @@ async function bootstrap(): Promise<void> {
         touchExitBtn.classList.toggle("hidden", !settings.touchUi || modalOpen);
 
         minimap.render(fleet.all, activeVehicle.profile.id);
+
+        // Operation Crossroads Step 3: Check in at Motor Pool No. 2 while driving any vehicle
+        if (storyStep === 2) {
+          const distPool = Math.hypot(
+            activeVehicle.pos.x - MOTOR_POOL_POS.x,
+            activeVehicle.pos.z - MOTOR_POOL_POS.z
+          );
+          if (distPool < 24) {
+            advanceStoryStep(3);
+          }
+        }
       } else {
         // Walking on foot in first-person
         if (!modalOpen) {
