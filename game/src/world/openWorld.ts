@@ -139,9 +139,9 @@ export function getRoadFactor(x: number, z: number): number {
 /** Returns 0..1 mask for the Village Crossroads leveled cobblestone plaza. */
 export function getVillagePlazaFactor(x: number, z: number): number {
   const d = Math.hypot(x - VILLAGE_CROSSROADS.x, z - VILLAGE_CROSSROADS.z);
-  if (d <= 29) return 1.0;
-  if (d >= 49) return 0.0;
-  const t = (d - 29) / 20;
+  if (d <= 36) return 1.0;
+  if (d >= 58) return 0.0;
+  const t = (d - 36) / 22;
   return 1 - t * t * (3 - 2 * t);
 }
 
@@ -659,7 +659,7 @@ export class OpenWorld {
         [-14, -76, 19],
         [-8, 94, 13],
         [-6.2, -56.5, 11],
-        [VILLAGE_CROSSROADS.x, VILLAGE_CROSSROADS.z, 36],
+        [VILLAGE_CROSSROADS.x, VILLAGE_CROSSROADS.z, 50],
       ];
       for (const [cx, cz, cr] of clearings) {
         if (Math.hypot(x - cx, z - cz) < cr) return false;
@@ -885,7 +885,7 @@ export class OpenWorld {
       [41.5, -35.5, 7.2],  // Supply Truck parking pad
       [-14, -76, 14.5],    // Farmhouse yard
       [-12.8, -70.6, 7.5], // Farmhouse front doorway apron
-      [VILLAGE_CROSSROADS.x, VILLAGE_CROSSROADS.z, 26], // Cobblestone crossroads plaza
+      [VILLAGE_CROSSROADS.x, VILLAGE_CROSSROADS.z, 32], // Cobblestone crossroads plaza
     ];
     while (gi < grassCount && guard < 6400) {
       guard++;

@@ -35,9 +35,9 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 - [x] Initial Village Crossroads building swaps (`normandy_stone_house.glb`, `normandy_barn.glb`, `ac23696`)
 - [x] Blended dirt/stone-cobble courtyard starter texture (`ac23696`)
-- [ ] Expand Normandy village beyond the 3 core crossroads structures
-- [ ] Add war-damaged / bombed-out stone buildings & rubble piles
-- [ ] Further refine courtyard weathering, decals, and street props
+- [x] Expand Normandy village beyond the 3 core crossroads structures (9 total structures framing all 4 approaches with foundation skirts & AO collars)
+- [x] Add war-damaged / bombed-out stone buildings & rubble piles (`normandy_ruin_corner.glb`, `normandy_ruin_rowhouse.glb`, Blender 5.3.1 WebP PBR)
+- [x] Replace repeating courtyard tile pattern with organic Normandy dirt & fine irregular cobblestone blend + blast scorch decals
 
 ---
 
@@ -64,6 +64,7 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 ## Backlog (Low Priority)
 
+- [ ] **NPC visual & posture variety:** Right now the 10 cloned `player_soldier.glb` NPCs share the exact same face/face-paint, uniform, gear, and `Idle` posture. Later we'll diversify them (varied face/skin/uniform tinting, helmet vs. cap/officer variants, distinct idle animations/postures, and removing face paint on non-airborne/rear-echelon troops).
 - [ ] Player soldier stiff/open hands (20-bone rig limit — also tracked in [docs/backlog.md](docs/backlog.md))
 - [ ] Parked rifle / dying Mixamo clips in `assets/mixamo/`
 - [ ] Water shader pass (creek reflections, shoreline foam, flow detail)
