@@ -567,6 +567,16 @@
         </div>
         <button id="reset-view-btn" class="action-btn compact">Reset <kbd>R</kbd></button>
       </footer>
+      <!-- Desktop Keybind Hint Bar (hidden on touch/mobile) -->
+      <div id="keybind-bar" class="keybind-bar hidden" aria-hidden="true">
+        <span class="kb-pill" id="kb-crouch"><kbd>C</kbd> Crouch</span>
+        <span class="kb-pill" id="kb-cam"><kbd>V</kbd> Camera</span>
+        <span class="kb-pill" id="kb-bino"><kbd>B</kbd> Binoculars</span>
+        <span class="kb-pill" id="kb-interact"><kbd>E</kbd> Interact</span>
+        <span class="kb-pill hidden" id="kb-veh-cam"><kbd>C</kbd> Camera</span>
+        <span class="kb-pill hidden" id="kb-veh-exit"><kbd>F</kbd> Exit</span>
+        <span class="kb-pill hidden" id="kb-veh-reset"><kbd>R</kbd> Reset</span>
+      </div>
       <!-- Tiny non-interactive build stamp so deployed changes are visible on-device -->
       <div id="build-stamp" class="build-stamp" aria-hidden="true"></div>
     </div>

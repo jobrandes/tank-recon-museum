@@ -114,63 +114,108 @@ export class StealthPatrolSystem {
       },
     ];
 
+    const gltfLoader = new GLTFLoader();
+    const groundModel = (obj: THREE.Object3D, targetHeight: number, sink = 0.02) => {
+      obj.traverse((child) => {
+        if (child instanceof THREE.Mesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+      obj.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = box.getSize(new THREE.Vector3());
+      const scale = targetHeight / Math.max(0.05, size.y);
+      obj.scale.setScalar(scale);
+      obj.updateMatrixWorld(true);
+      const scaledBox = new THREE.Box3().setFromObject(obj);
+      const center = scaledBox.getCenter(new THREE.Vector3());
+      obj.position.set(-center.x, -scaledBox.min.y - sink, -center.z);
+    };
+
+    const makeSawhorse = (xOff: number, zOff: number, rotY: number): THREE.Group => {
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x624d36, roughness: 0.92 });
+      const stripeMat = new THREE.MeshStandardMaterial({ color: 0xc29e57, roughness: 0.84 });
+      const darkStripeMat = new THREE.MeshStandardMaterial({ color: 0x2c2823, roughness: 0.88 });
+      const g = new THREE.Group();
+      // 4 grounded A-frame legs planted at y = 0
+      for (const sx of [-1.2, 1.2]) {
+        for (const sz of [-0.34, 0.34]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.18, 0.11), woodMat);
+          leg.position.set(sx, 0.54, sz);
+          leg.rotation.x = sz > 0 ? -0.26 : 0.26;
+          leg.castShadow = true;
+          leg.receiveShadow = true;
+          g.add(leg);
+        }
+      }
+      // Two horizontal barricade planks supported cleanly by the A-frame legs
+      const lowerPlank = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.18, 0.08), woodMat);
+      lowerPlank.position.set(0, 0.52, 0);
+      lowerPlank.castShadow = true;
+      lowerPlank.receiveShadow = true;
+      g.add(lowerPlank);
+
+      const topPlank = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.26, 0.09), stripeMat);
+      topPlank.position.set(0, 0.96, 0);
+      topPlank.castShadow = true;
+      topPlank.receiveShadow = true;
+      g.add(topPlank);
+
+      for (const bx of [-1.15, -0.38, 0.38, 1.15]) {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.27, 0.1), darkStripeMat);
+        band.position.set(bx, 0.96, 0);
+        g.add(band);
+      }
+
+      g.position.set(xOff, -0.02, zOff);
+      g.rotation.y = rotY;
+      return g;
+    };
+
+    const targetGroups = new Map<string, THREE.Group>();
+
     for (const s of specs) {
       const markerGroup = new THREE.Group();
+      markerGroup.name = `ReconTarget_${s.id}`;
       const gy = getTerrainHeight(s.x, s.z);
       markerGroup.position.set(s.x, gy, s.z);
 
-      // Clean diegetic wooden recon marker / sandbag cluster (zero gore, clear silhouette)
-      const crateMat = new THREE.MeshStandardMaterial({
-        color: s.id === "recon-relay" ? 0x4b5346 : 0x5c5346,
-        roughness: 0.9,
-      });
-      const base = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.75, 1.0), crateMat);
-      base.position.y = 0.37;
-      base.castShadow = true;
-      base.receiveShadow = true;
-      markerGroup.add(base);
+      // Contact shadow + real circle collider so players cannot walk through recon targets
+      const radius = s.id === "recon-roadblock" ? 2.1 : s.id === "recon-ambush" ? 1.8 : 1.4;
+      markerGroup.add(makeContactShadow(radius * 1.12, radius * 0.92, 0.48, 0.045));
+      this.colliders.push({ x: s.x, z: s.z, radius, kind: "prop" });
 
+      // Grounded structural detail per target (zero bare floating cubes)
       if (s.id === "recon-roadblock") {
-        const bar = new THREE.Mesh(
-          new THREE.BoxGeometry(4.2, 0.28, 0.22),
-          new THREE.MeshStandardMaterial({ color: 0xb08a42, roughness: 0.78 })
-        );
-        bar.position.set(0, 1.05, 0);
-        bar.rotation.y = 0.32;
-        bar.castShadow = true;
-        markerGroup.add(bar);
+        markerGroup.add(makeSawhorse(0, 0, 0.24));
       } else if (s.id === "recon-relay") {
-        const mast = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.035, 0.055, 3.4, 6),
-          new THREE.MeshStandardMaterial({ color: 0x353835, metalness: 0.6, roughness: 0.5 })
-        );
-        mast.position.set(0.35, 1.7, 0);
+        const mastMat = new THREE.MeshStandardMaterial({ color: 0x353934, metalness: 0.55, roughness: 0.52 });
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.052, 3.6, 8), mastMat);
+        mast.position.set(0.58, 1.76, -0.24);
+        mast.castShadow = true;
         markerGroup.add(mast);
-      } else {
-        const bagMat = new THREE.MeshStandardMaterial({ color: 0x7b715a, roughness: 0.96 });
-        for (let i = -1; i <= 1; i++) {
-          const bag = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 0.48), bagMat);
-          bag.position.set(i * 0.92, 0.21, 0.55);
-          bag.castShadow = true;
-          markerGroup.add(bag);
-        }
+        const tripod = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.36, 0.28, 6), mastMat);
+        tripod.position.set(0.58, 0.12, -0.24);
+        markerGroup.add(tripod);
       }
 
       // Ground halo ring (amber when untagged, crisp emerald green when tagged)
-      const ringGeo = new THREE.RingGeometry(1.55, 1.9, 28);
+      const ringGeo = new THREE.RingGeometry(radius * 0.92, radius * 1.12, 28);
       ringGeo.rotateX(-Math.PI / 2);
       const ringMat = new THREE.MeshBasicMaterial({
         color: 0xe6b557,
         transparent: true,
-        opacity: 0.52,
+        opacity: 0.48,
         side: THREE.DoubleSide,
         depthWrite: false,
       });
       const ringMesh = new THREE.Mesh(ringGeo, ringMat);
-      ringMesh.position.y = 0.08;
+      ringMesh.position.y = 0.07;
       markerGroup.add(ringMesh);
 
       this.group.add(markerGroup);
+      targetGroups.set(s.id, markerGroup);
       this.targets.push({
         id: s.id,
         label: s.label,
@@ -184,6 +229,77 @@ export class StealthPatrolSystem {
         tagged: false,
       });
     }
+
+    // Dress all 3 recon targets with real existing GLB props (sandbags, crates, field radio)
+    Promise.allSettled([
+      gltfLoader.loadAsync("/assets/models/sandbag.glb"),
+      gltfLoader.loadAsync("/assets/models/scanned_crate.glb"),
+      gltfLoader.loadAsync("/assets/interior/field_radio.glb"),
+    ]).then(([sandbagRes, crateRes, radioRes]) => {
+      const roadblockG = targetGroups.get("recon-roadblock");
+      const ambushG = targetGroups.get("recon-ambush");
+      const relayG = targetGroups.get("recon-relay");
+
+      if (sandbagRes.status === "fulfilled") {
+        if (roadblockG) {
+          for (const [bx, bz, ry] of [[-1.55, 0.72, 0.2], [1.55, -0.45, -0.25]] as Array<[number, number, number]>) {
+            const bag = sandbagRes.value.scene.clone(true);
+            groundModel(bag, 0.68, 0.03);
+            bag.position.x += bx;
+            bag.position.z += bz;
+            bag.rotation.y = ry;
+            roadblockG.add(bag);
+          }
+        }
+        if (ambushG) {
+          for (const [bx, bz, ry] of [[-0.95, 0.45, 0.35], [0.85, 0.55, -0.28], [0, -0.65, 0.06]] as Array<[number, number, number]>) {
+            const bag = sandbagRes.value.scene.clone(true);
+            groundModel(bag, 0.74, 0.03);
+            bag.position.x += bx;
+            bag.position.z += bz;
+            bag.rotation.y = ry;
+            ambushG.add(bag);
+          }
+        }
+        if (relayG) {
+          const bag = sandbagRes.value.scene.clone(true);
+          groundModel(bag, 0.66, 0.03);
+          bag.position.x -= 0.78;
+          bag.position.z += 0.45;
+          bag.rotation.y = 0.65;
+          relayG.add(bag);
+        }
+      }
+
+      if (crateRes.status === "fulfilled") {
+        if (ambushG) {
+          const crate = crateRes.value.scene.clone(true);
+          groundModel(crate, 0.85, 0.03);
+          crate.position.x += 0.08;
+          crate.position.z += 0.05;
+          crate.rotation.y = 0.42;
+          ambushG.add(crate);
+        }
+        if (relayG) {
+          const crate = crateRes.value.scene.clone(true);
+          groundModel(crate, 0.78, 0.03);
+          crate.position.x -= 0.04;
+          crate.position.z -= 0.08;
+          crate.rotation.y = -0.18;
+          relayG.add(crate);
+
+          if (radioRes.status === "fulfilled") {
+            const radio = radioRes.value.scene.clone(true);
+            groundModel(radio, 0.42, 0.01);
+            radio.position.x -= 0.04;
+            radio.position.y += 0.76;
+            radio.position.z -= 0.08;
+            radio.rotation.y = 0.4;
+            relayG.add(radio);
+          }
+        }
+      }
+    });
   }
 
   private createSightConeGeometry(range: number, halfAngleRad: number): THREE.BufferGeometry {

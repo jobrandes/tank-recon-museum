@@ -39,6 +39,7 @@ export class FootController {
 
   readonly avatarGroup = new THREE.Group();
   private avatarModel: THREE.Group | null = null;
+  private avatarSpineBone: THREE.Object3D | null = null;
   private avatarMixer: THREE.AnimationMixer | null = null;
   private animActions: Partial<Record<"idle" | "walk" | "run", THREE.AnimationAction>> = {};
   private activeAnim: "idle" | "walk" | "run" | null = null;
@@ -134,6 +135,10 @@ export class FootController {
           }
         });
         this.avatarModel = model;
+        this.avatarSpineBone =
+          model.getObjectByName("Spine1") ||
+          model.getObjectByName("Spine") ||
+          null;
         this.avatarGroup.clear();
         this.avatarGroup.add(model);
         this.avatarGroup.add(makeContactShadow(0.54, 0.54, 0.52, 0.045));
@@ -667,9 +672,17 @@ export class FootController {
           this.animActions.idle?.setEffectiveTimeScale(1.0);
         }
       }
-      this.avatarModel.position.set(0, -this.crouchBlend * 0.28, 0);
-      this.avatarModel.rotation.set(this.crouchBlend * 0.22, 0, 0);
-      this.avatarModel.scale.set(1, 1 - this.crouchBlend * 0.14, 1);
+      // Keep feet firmly planted at groundY (y = 0); crouch using grounded scale around soles + subtle forward torso lean
+      this.avatarModel.position.set(0, 0, 0);
+      this.avatarModel.rotation.set(this.crouchBlend * 0.14, 0, 0);
+      this.avatarModel.scale.set(
+        1 + this.crouchBlend * 0.04,
+        1 - this.crouchBlend * 0.24,
+        1 + this.crouchBlend * 0.04
+      );
+      if (this.avatarSpineBone) {
+        this.avatarSpineBone.rotation.x += this.crouchBlend * 0.22;
+      }
     }
   }
 

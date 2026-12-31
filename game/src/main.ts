@@ -201,6 +201,16 @@ async function bootstrap(): Promise<void> {
   const debriefEndingCopy = document.getElementById("debrief-ending-copy")!;
   const btnDebriefRetry = document.getElementById("btn-debrief-retry")!;
   const btnDebriefContinue = document.getElementById("btn-debrief-continue")!;
+
+  // Sprint 14.1: Desktop Keybind Hint Bar
+  const keybindBar = document.getElementById("keybind-bar")!;
+  const kbCrouch = document.getElementById("kb-crouch")!;
+  const kbCam = document.getElementById("kb-cam")!;
+  const kbBino = document.getElementById("kb-bino")!;
+  const kbInteract = document.getElementById("kb-interact")!;
+  const kbVehCam = document.getElementById("kb-veh-cam")!;
+  const kbVehExit = document.getElementById("kb-veh-exit")!;
+  const kbVehReset = document.getElementById("kb-veh-reset")!;
   const touchInteractBtn = document.getElementById("touch-interact-btn")!;
   const touchInteractIcon = document.getElementById("touch-interact-icon")!;
   const touchInteractLabel = document.getElementById("touch-interact-label")!;
@@ -1124,6 +1134,7 @@ async function bootstrap(): Promise<void> {
   function enterTitleScreen(): void {
     mode = "title";
     transitionActive = false;
+    keybindBar.classList.add("hidden");
     if (fleet.activeId) {
       fleet.exit();
     }
@@ -1352,6 +1363,7 @@ async function bootstrap(): Promise<void> {
     worldHud.classList.add("hidden");
     promptStack.classList.add("hidden");
     touchLayer.classList.add("hidden");
+    keybindBar.classList.add("hidden");
 
     manager.museumGroup.visible = true;
     openWorld.group.visible = false;
@@ -2052,6 +2064,8 @@ async function bootstrap(): Promise<void> {
           spottedModal.classList.remove("hidden");
           applyTouchUi();
         }
+        // Hide desktop keybind bar while on title/archive/bino/modal or on touch UI
+        if (!keybindBar.classList.contains("hidden")) keybindBar.classList.add("hidden");
         promptStack.classList.add("hidden");
         dust.update(dt);
         manager.renderOnly();
@@ -2060,6 +2074,20 @@ async function bootstrap(): Promise<void> {
 
       const dialogueOpen = isDialogueCardOpen();
       const actionsSuppressed = modalOpen || dialogueOpen;
+
+      // Sync minimal desktop keybind pill bar (hidden on touch/mobile & modals)
+      const showKeybindBar = !settings.touchUi && !modalOpen && !binoActive;
+      keybindBar.classList.toggle("hidden", !showKeybindBar);
+      if (showKeybindBar) {
+        const driving = Boolean(activeVehicle);
+        kbCrouch.classList.toggle("hidden", driving);
+        kbCam.classList.toggle("hidden", driving);
+        kbBino.classList.toggle("hidden", driving);
+        kbInteract.classList.toggle("hidden", driving);
+        kbVehCam.classList.toggle("hidden", !driving);
+        kbVehExit.classList.toggle("hidden", !driving);
+        kbVehReset.classList.toggle("hidden", !driving);
+      }
 
       if (activeVehicle) {
         // Driving any of the 3 vehicles (Sherman, Willys Jeep, Supply Truck)
