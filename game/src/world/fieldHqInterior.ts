@@ -462,23 +462,8 @@ export class FieldHqInterior {
     phoneGroup.add(makeContactShadow(0.14, 0.12, 0.42, 0.004));
     this.group.add(phoneGroup);
 
-    // 4. Pair of sculpted, stenciled 5-gallon WWII jerry cans (GAS & WATER) near SE corner
-    const gasCan = this.makeWw2JerryCan(0x455038, "GAS", "5 GAL • ORD");
-    gasCan.position.set(3.65, 0, 2.55);
-    gasCan.rotation.y = 0.42;
-    this.group.add(gasCan);
-
-    const waterCan = this.makeWw2JerryCan(0x525245, "WATER", "US • 1944");
-    waterCan.position.set(3.98, 0, 2.22);
-    waterCan.rotation.y = -0.25;
-    this.group.add(waterCan);
-
-    // 4b. Rugged brass & olive-drab WWII Coleman/hurricane field lantern atop the map table
-    const lantern = this.makeWw2FieldLantern();
-    lantern.position.set(0.76, 0.78, -0.58);
-    lantern.rotation.y = 0.35;
-    lantern.add(makeContactShadow(0.13, 0.13, 0.45, 0.004));
-    this.group.add(lantern);
+    // 4-6. Jerry cans, lantern & footlocker are loaded as real CC-BY Sketchfab GLBs in `loadScannedProps()`
+    // (keeping procedural bedroll & EE-8-B field telephone which already look crisp and grounded).
 
     // 5. Detailed rolled canvas field bedroll with woven texture, folded spiral ends & leather buckle straps in SW corner
     const bedroll = this.makeCanvasBedroll();
@@ -486,13 +471,6 @@ export class FieldHqInterior {
     bedroll.rotation.y = 0.35;
     bedroll.add(makeContactShadow(0.54, 0.28, 0.48, 0.014));
     this.group.add(bedroll);
-
-    // 6. Stenciled olive-drab & steel-bound footlocker / ammo crate beneath the HQ Operations Board
-    const footlocker = this.makeStenciledFootlocker();
-    footlocker.position.set(-1.4, 0, -roomD * 0.5 + 0.42);
-    footlocker.rotation.y = 0.04;
-    footlocker.add(makeContactShadow(0.62, 0.36, 0.54, 0.014));
-    this.group.add(footlocker);
   }
 
   /** Builds a sculpted, stenciled 5-gallon WWII jerry can with X-emboss ribs, tri-bar handle & angled spout. */
@@ -1501,7 +1479,17 @@ export class FieldHqInterior {
 
   private async loadScannedProps(): Promise<void> {
     const loader = new GLTFLoader();
-    const spawn = async (url: string, x: number, y: number, z: number, ry = 0, scale = 1) => {
+    const roomD = this.roomHalfD * 2 + 0.6;
+    const spawn = async (
+      url: string,
+      x: number,
+      y: number,
+      z: number,
+      ry = 0,
+      scale = 1,
+      shadowSpec?: [number, number, number, number],
+      fallback?: () => THREE.Object3D
+    ) => {
       try {
         const gltf = await loader.loadAsync(url);
         const m = gltf.scene;
@@ -1515,17 +1503,47 @@ export class FieldHqInterior {
         m.rotation.y = ry;
         m.scale.setScalar(scale);
         this.group.add(m);
+        if (shadowSpec) {
+          const sh = makeContactShadow(shadowSpec[0], shadowSpec[1], shadowSpec[2], shadowSpec[3]);
+          sh.position.set(x, y + (shadowSpec[3] < 0.01 ? 0.003 : 0.012), z);
+          sh.rotation.y = ry;
+          this.group.add(sh);
+        }
       } catch (err) {
         console.warn("HQ prop fallback:", url, err);
+        if (fallback) {
+          const fb = fallback();
+          fb.position.set(x, y, z);
+          fb.rotation.y = ry;
+          this.group.add(fb);
+        }
       }
     };
 
     await Promise.all([
-      // Vintage field radio seated squarely atop the folding wooden radio table
-      spawn("/assets/interior/field_radio.glb", 3.36, 0.78, -1.35, -Math.PI / 2, 1.0),
+      // Vintage field radio + 1940s portable typewriter along the folding radio table
+      spawn("/assets/interior/field_radio.glb", 3.36, 0.78, -1.24, -Math.PI / 2, 1.0),
+      spawn("/assets/models/ww2_typewriter.glb?v=20", 3.34, 0.78, -1.78, -Math.PI / 2, 0.96, [0.22, 0.20, 0.42, 0.004]),
       // Wooden camp stools flanking the command table
       spawn("/assets/interior/camp_stool.glb", -0.82, 0, 0.56, 0.42, 1.0),
       spawn("/assets/interior/camp_stool.glb", 0.86, 0, 0.52, -0.35, 1.0),
+      // Sprint 20 Sketchfab CC-BY Must-Have replacements (with procedural fallbacks if offline)
+      spawn("/assets/models/ww2_jerry_can.glb?v=20", 3.65, 0, 2.55, 0.42, 1.0, [0.24, 0.16, 0.48, 0.014], () =>
+        this.makeWw2JerryCan(0x455038, "GAS", "5 GAL • ORD")
+      ),
+      spawn("/assets/models/ww2_jerry_can.glb?v=20", 4.02, 0, 2.24, -0.25, 1.0, [0.24, 0.16, 0.48, 0.014], () =>
+        this.makeWw2JerryCan(0x525245, "WATER", "US • 1944")
+      ),
+      spawn("/assets/models/ww2_lantern.glb?v=20", 0.76, 0.78, -0.58, 0.35, 1.0, [0.13, 0.13, 0.45, 0.004], () =>
+        this.makeWw2FieldLantern()
+      ),
+      spawn("/assets/models/ww2_footlocker.glb?v=20", -1.4, 0, -roomD * 0.5 + 0.42, 0.04, 1.0, [0.62, 0.36, 0.54, 0.014], () =>
+        this.makeStenciledFootlocker()
+      ),
+      // Sprint 20 Bonus authentic August 1944 Command Post storytelling props
+      spawn("/assets/models/ww2_m1_helmet.glb?v=20", -0.82, 0.78, 0.16, 0.58, 1.0, [0.18, 0.18, 0.44, 0.004]),
+      spawn("/assets/models/ww2_compass.glb?v=20", -0.74, 0.787, -0.74, 0.45, 1.0, [0.09, 0.09, 0.35, 0.003]),
+      spawn("/assets/models/ww2_wooden_barrel.glb?v=20", 3.88, 0, -2.95, 0.6, 1.0, [0.46, 0.46, 0.55, 0.014]),
       // Stacked supply crates in NW corner — compute exact Box3 bounds so zero float gap or overhang
       (async () => {
         try {

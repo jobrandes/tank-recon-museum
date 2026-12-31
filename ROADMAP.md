@@ -100,6 +100,15 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 ---
 
+## Sprint 20 — Authentic Sketchfab CC-BY HQ Interior Props
+
+- [x] Imported, normalized (bottom-center at `Z=0`, 1K WebP PBR), and exported 7 clean low-poly CC-BY Sketchfab WWII models via Blender MCP into `game/public/assets/models/` (`?v=20`, ~3.94 MB total):
+  - **Must-Haves:** `ww2_jerry_can.glb` (`billyjackman3d`, 191.9 KB), `ww2_lantern.glb` (`mana5677`, 396.8 KB), `ww2_footlocker.glb` (`dashkilya`, 288.9 KB)
+  - **Bonus CP Storytelling:** `ww2_m1_helmet.glb` (`MelvinEbbuts`, 1.14 MB), `ww2_typewriter.glb` (`landout`, 839.6 KB), `ww2_compass.glb` (`firaira`, 782.9 KB), `ww2_wooden_barrel.glb` (`DZs`, 369.2 KB)
+- [x] Wired all 7 GLBs into `game/src/world/fieldHqInterior.ts` with soft contact shadows (keeping procedural replacements only as offline fallbacks) and logged full attributions in `docs/asset_credits.md`
+
+---
+
 ## Paused Scenery Sprints (On Hold per PO Decision)
 
 - [ ] *(Paused)* Terrain Elevation & Road Network (hills, dirt piles, berms, shell craters, expanded roads)
