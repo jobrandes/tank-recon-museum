@@ -116,6 +116,7 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
   - **Bonus Period Storytelling:** `ww2_farm_cart.glb` (`DZs`, 757.5 KB), `ww2_oil_drum.glb` (`wikiti`, 494.9 KB)
 - [x] Wired all 6 GLBs into the 3 recon target sites (`North Lane Roadblock`, `South Hedge Ambush`, `Field Radio Relay`), East Bridge approach, Village Crossroads defensive corner, Farmhouse Yard, and Supply Depot cluster with grounded soft contact shadows (`game/src/world/stealthPatrols.ts`)
 - [x] Logged full CC-BY attributions and Sketchfab URLs in `docs/asset_credits.md`
+- [x] **Sprint 20.2 — HQ Wall Collision, M1 Helmet & Interior Oak Door:** Rebuilt tight solid perimeter wall colliders around the Farmhouse HQ leaving only the open front doorway walkable (`landmarks.ts`), converted `ww2_m1_helmet.glb` (`?v=20.2`) to clean opaque `MeshStandardMaterial` (fixing Sketchfab `ior: 1000` / specularGlossiness issues) seated at `0.30 m` width with debug `Box3` logging, scaled `ww2_compass.glb` (`?v=20.2`) up to `0.17 m` with brass catchlight, and upgraded the interior South exit double oak doors with dark-oak wood-grain PBR texture, ledger rails, and matte wrought-iron hardware (`fieldHqInterior.ts`)
 
 ---
 

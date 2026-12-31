@@ -130,48 +130,80 @@ export class FieldHqInterior {
     daylightBacking.position.set(0, 1.14, doorZ + 0.03);
     this.group.add(daylightBacking);
 
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x4b3623, roughness: 0.85 });
-    const seamMat = new THREE.MeshStandardMaterial({ color: 0x261a10, roughness: 0.95 });
+    const leafMat = this.makeDarkOakTableMaterial(0x4a3420);
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x382717, roughness: 0.90 });
+    const seamMat = new THREE.MeshStandardMaterial({ color: 0x1d130a, roughness: 0.96 });
+    const darkIron = new THREE.MeshStandardMaterial({ color: 0x181917, metalness: 0.82, roughness: 0.52 });
 
     // Left leaf hinge pivoted at outer edge x = -0.74 (local +X points toward center seam)
     this.exitDoorLeftHinge.position.set(-0.74, 0, doorZ);
-    const leftLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.73, 2.28, 0.09), leafMat);
+    const leftLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.73, 2.28, 0.095), leafMat);
     leftLeaf.position.set(0.365, 1.14, 0);
     leftLeaf.castShadow = true;
+    leftLeaf.receiveShadow = true;
     this.exitDoorLeftHinge.add(leftLeaf);
-    for (const px of [0.24, 0.48]) {
-      const seam = new THREE.Mesh(new THREE.BoxGeometry(0.018, 2.24, 0.102), seamMat);
+    // Vertical plank seams
+    for (const px of [0.18, 0.36, 0.54]) {
+      const seam = new THREE.Mesh(new THREE.BoxGeometry(0.016, 2.26, 0.106), seamMat);
       seam.position.set(px, 1.14, 0);
       this.exitDoorLeftHinge.add(seam);
     }
-    for (const hy of [0.55, 1.72]) {
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.055, 0.028), ironMat);
-      strap.position.set(0.22, hy, -0.052);
-      this.exitDoorLeftHinge.add(strap);
+    // Horizontal top & bottom oak ledger rails
+    for (const ry of [0.36, 1.94]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.095, 0.12), railMat);
+      rail.position.set(0.365, ry, -0.008);
+      rail.castShadow = true;
+      this.exitDoorLeftHinge.add(rail);
     }
-    const leftHandle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.055), ironMat);
-    leftHandle.position.set(0.62, 1.06, -0.062);
+    // Matte wrought-iron strap hinges with hinge knuckles
+    for (const hy of [0.56, 1.72]) {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.062, 0.032), darkIron);
+      strap.position.set(0.24, hy, -0.056);
+      this.exitDoorLeftHinge.add(strap);
+      const knuckle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.105, 8), darkIron);
+      knuckle.position.set(0.02, hy, -0.056);
+      this.exitDoorLeftHinge.add(knuckle);
+    }
+    // Backplate escutcheon + vertical pull handle
+    const leftPlate = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.28, 0.022), darkIron);
+    leftPlate.position.set(0.61, 1.06, -0.056);
+    this.exitDoorLeftHinge.add(leftPlate);
+    const leftHandle = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.16, 0.055), darkIron);
+    leftHandle.position.set(0.61, 1.06, -0.088);
     this.exitDoorLeftHinge.add(leftHandle);
     this.group.add(this.exitDoorLeftHinge);
 
     // Right leaf hinge pivoted at outer edge x = +0.74 (local -X points toward center seam)
     this.exitDoorRightHinge.position.set(0.74, 0, doorZ);
-    const rightLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.73, 2.28, 0.09), leafMat);
+    const rightLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.73, 2.28, 0.095), leafMat);
     rightLeaf.position.set(-0.365, 1.14, 0);
     rightLeaf.castShadow = true;
+    rightLeaf.receiveShadow = true;
     this.exitDoorRightHinge.add(rightLeaf);
-    for (const px of [-0.24, -0.48]) {
-      const seam = new THREE.Mesh(new THREE.BoxGeometry(0.018, 2.24, 0.102), seamMat);
+    for (const px of [-0.18, -0.36, -0.54]) {
+      const seam = new THREE.Mesh(new THREE.BoxGeometry(0.016, 2.26, 0.106), seamMat);
       seam.position.set(px, 1.14, 0);
       this.exitDoorRightHinge.add(seam);
     }
-    for (const hy of [0.55, 1.72]) {
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.055, 0.028), ironMat);
-      strap.position.set(-0.22, hy, -0.052);
-      this.exitDoorRightHinge.add(strap);
+    for (const ry of [0.36, 1.94]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.095, 0.12), railMat);
+      rail.position.set(-0.365, ry, -0.008);
+      rail.castShadow = true;
+      this.exitDoorRightHinge.add(rail);
     }
-    const rightHandle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.16, 0.055), ironMat);
-    rightHandle.position.set(-0.62, 1.06, -0.062);
+    for (const hy of [0.56, 1.72]) {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.062, 0.032), darkIron);
+      strap.position.set(-0.24, hy, -0.056);
+      this.exitDoorRightHinge.add(strap);
+      const knuckle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.105, 8), darkIron);
+      knuckle.position.set(-0.02, hy, -0.056);
+      this.exitDoorRightHinge.add(knuckle);
+    }
+    const rightPlate = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.28, 0.022), darkIron);
+    rightPlate.position.set(-0.61, 1.06, -0.056);
+    this.exitDoorRightHinge.add(rightPlate);
+    const rightHandle = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.16, 0.055), darkIron);
+    rightHandle.position.set(-0.61, 1.06, -0.088);
     this.exitDoorRightHinge.add(rightHandle);
     this.group.add(this.exitDoorRightHinge);
 
@@ -1538,25 +1570,31 @@ export class FieldHqInterior {
       spawn("/assets/models/ww2_footlocker.glb?v=20", -1.4, 0, -roomD * 0.5 + 0.42, 0.04, 1.0, [0.62, 0.36, 0.54, 0.014], () =>
         this.makeStenciledFootlocker()
       ),
-      // Sprint 20.1 Bonus authentic August 1944 Command Post storytelling props (explicit Box3 seating + IOR sanitize)
+      // Sprint 20.2 Bonus authentic August 1944 Command Post storytelling props (explicit material + Box3 seating)
       (async () => {
         try {
-          const gltf = await loader.loadAsync("/assets/models/ww2_m1_helmet.glb?v=20.1");
+          const gltf = await loader.loadAsync("/assets/models/ww2_m1_helmet.glb?v=20.2");
           const h = gltf.scene;
+          let meshCount = 0;
           h.traverse((o) => {
             if (o instanceof THREE.Mesh) {
+              meshCount++;
               o.castShadow = true;
               o.receiveShadow = true;
               o.frustumCulled = false;
-              const mats = Array.isArray(o.material) ? o.material : [o.material];
-              for (const mat of mats) {
-                if (mat instanceof THREE.MeshPhysicalMaterial) {
-                  // Sanitize Sketchfab `KHR_materials_ior: 1000` which causes broken Fresnel reflections
-                  mat.ior = 1.5;
-                  mat.roughness = Math.max(mat.roughness, 0.68);
-                } else if (mat instanceof THREE.MeshStandardMaterial) {
-                  mat.roughness = Math.max(mat.roughness, 0.68);
-                }
+              const srcMat = Array.isArray(o.material) ? o.material[0] : o.material;
+              if (srcMat instanceof THREE.MeshStandardMaterial) {
+                // Convert cleanly away from broken Sketchfab `ior: 1000` / specularGlossiness extensions
+                o.material = new THREE.MeshStandardMaterial({
+                  color: srcMat.color ? srcMat.color.clone() : new THREE.Color(0x4b5440),
+                  map: srcMat.map ?? null,
+                  normalMap: srcMat.normalMap ?? null,
+                  roughness: 0.72,
+                  metalness: 0.18,
+                  side: THREE.DoubleSide,
+                  transparent: false,
+                  opacity: 1.0,
+                });
               }
             }
           });
@@ -1565,17 +1603,17 @@ export class FieldHqInterior {
           const rawBox = new THREE.Box3().setFromObject(h);
           const rawSize = rawBox.getSize(new THREE.Vector3());
           const maxHoriz = Math.max(rawSize.x, rawSize.z) || 1;
-          const s = 0.28 / maxHoriz;
+          const s = 0.30 / maxHoriz;
           h.scale.setScalar(s);
           h.updateMatrixWorld(true);
           const fitBox = new THREE.Box3().setFromObject(h);
           const center = fitBox.getCenter(new THREE.Vector3());
-          // Center squarely at SW corner of Command Table, bottom seated flush on tabletop (y = 0.782)
-          h.position.set(-0.84 - center.x, 0.782 - fitBox.min.y, 0.12 - center.z);
+          h.position.set(-0.78 - center.x, 0.784 - fitBox.min.y, 0.10 - center.z);
           this.group.add(h);
+          console.log("[HQ M1 Helmet]", { meshCount, rawSize: rawSize.toArray(), scale: s, pos: h.position.toArray(), fitMinY: fitBox.min.y, fitMaxY: fitBox.max.y });
 
-          const sh = makeContactShadow(0.18, 0.18, 0.46, 0.004);
-          sh.position.set(-0.84, 0.785, 0.12);
+          const sh = makeContactShadow(0.19, 0.19, 0.48, 0.004);
+          sh.position.set(-0.78, 0.786, 0.10);
           this.group.add(sh);
         } catch (err) {
           console.warn("HQ M1 helmet fallback:", err);
@@ -1583,13 +1621,22 @@ export class FieldHqInterior {
       })(),
       (async () => {
         try {
-          const gltf = await loader.loadAsync("/assets/models/ww2_compass.glb?v=20.1");
+          const gltf = await loader.loadAsync("/assets/models/ww2_compass.glb?v=20.2");
           const c = gltf.scene;
           c.traverse((o) => {
             if (o instanceof THREE.Mesh) {
               o.castShadow = true;
               o.receiveShadow = true;
               o.frustumCulled = false;
+              const srcMat = Array.isArray(o.material) ? o.material[0] : o.material;
+              if (srcMat instanceof THREE.MeshStandardMaterial) {
+                // Subtle warm brass sheen so the rim & face read clearly from standing height
+                srcMat.metalness = Math.min(srcMat.metalness, 0.72);
+                srcMat.roughness = Math.min(srcMat.roughness, 0.38);
+                srcMat.emissive = new THREE.Color(0x2a200d);
+                srcMat.emissiveIntensity = 0.25;
+                srcMat.side = THREE.DoubleSide;
+              }
             }
           });
           c.rotation.y = 0.45;
@@ -1597,17 +1644,16 @@ export class FieldHqInterior {
           const rawBox = new THREE.Box3().setFromObject(c);
           const rawSize = rawBox.getSize(new THREE.Vector3());
           const maxHoriz = Math.max(rawSize.x, rawSize.z) || 1;
-          const s = 0.125 / maxHoriz;
-          // Slightly boost vertical thickness so the brass compass reads crisply above the map sheet
-          c.scale.set(s, s * 2.0, s);
+          const s = 0.17 / maxHoriz;
+          c.scale.set(s, s * 2.6, s);
           c.updateMatrixWorld(true);
           const fitBox = new THREE.Box3().setFromObject(c);
           const center = fitBox.getCenter(new THREE.Vector3());
-          c.position.set(-0.70 - center.x, 0.789 - fitBox.min.y, -0.70 - center.z);
+          c.position.set(-0.66 - center.x, 0.79 - fitBox.min.y, -0.66 - center.z);
           this.group.add(c);
 
-          const sh = makeContactShadow(0.09, 0.09, 0.38, 0.003);
-          sh.position.set(-0.70, 0.79, -0.70);
+          const sh = makeContactShadow(0.11, 0.11, 0.42, 0.003);
+          sh.position.set(-0.66, 0.791, -0.66);
           this.group.add(sh);
         } catch (err) {
           console.warn("HQ compass fallback:", err);

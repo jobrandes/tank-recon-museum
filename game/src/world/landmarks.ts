@@ -775,17 +775,30 @@ export function buildStoneFarmhouse(
     g.add(bale);
   }
 
-  // Sprint 19.1: Leave the front oak doorway & stone steps open so the player can walk right up
-  // and through the auto-opening double doors, while keeping the rest of the farmhouse solid.
+  // Sprint 20.2: Solid perimeter wall colliders around the entire Farmhouse HQ footprint
+  // leaving ONLY the front oak doorway opening (local x: -0.9..+0.9, z: +3.85) walkable.
   const rot = -0.32;
   const addLocalCollider = (lx: number, lz: number, radius: number) => {
     const wx = x + lx * Math.cos(rot) + lz * Math.sin(rot);
     const wz = z - lx * Math.sin(rot) + lz * Math.cos(rot);
     colliders.push({ x: wx, z: wz, radius, kind: "prop" });
   };
-  addLocalCollider(-3.8, 0.2, 3.1); // West wing wall
-  addLocalCollider(3.8, 0.2, 3.1);  // East wing wall
-  addLocalCollider(0.0, -1.6, 2.7); // Rear wall core
+  // Back wall (North)
+  for (const bx of [-4.2, -1.4, 1.4, 4.2]) addLocalCollider(bx, -3.1, 1.9);
+  // Side walls (West & East)
+  for (const sz of [-1.2, 1.6]) {
+    addLocalCollider(-5.1, sz, 1.85);
+    addLocalCollider(5.1, sz, 1.85);
+  }
+  // Front wall left & right of the open doorway (doorway sits cleanly between x = -1.15 and +1.15)
+  addLocalCollider(-4.1, 3.0, 1.45);
+  addLocalCollider(-2.45, 3.0, 1.25);
+  addLocalCollider(2.45, 3.0, 1.25);
+  addLocalCollider(4.1, 3.0, 1.45);
+  // Interior solid core behind the doorway alcove
+  addLocalCollider(-2.2, -0.4, 2.0);
+  addLocalCollider(0.0, -0.4, 2.0);
+  addLocalCollider(2.2, -0.4, 2.0);
   return g;
 }
 
