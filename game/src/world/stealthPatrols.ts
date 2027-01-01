@@ -472,6 +472,24 @@ export class StealthPatrolSystem {
           [-124, 26],
         ],
       },
+      {
+        id: "patrol-south-gap",
+        label: "Patrol Charlie",
+        speed: 1.85,
+        waypoints: [
+          [-38, 54],
+          [2, 54],
+        ],
+      },
+      {
+        id: "patrol-crossroads-lane",
+        label: "Patrol Delta",
+        speed: 1.95,
+        waypoints: [
+          [6, 6],
+          [-36, 6],
+        ],
+      },
     ];
 
     const coneGeo = this.createSightConeGeometry(this.sightRangeBase, this.sightHalfAngleRad);
@@ -947,6 +965,16 @@ export class StealthPatrolSystem {
     this.group.remove(removed.root);
   }
 
+  /** Distance from any world point to the nearest active patrol. */
+  getNearestPatrolDist(x: number, z: number): number {
+    let best = Infinity;
+    for (const p of this.patrols) {
+      const d = Math.hypot(x - p.pos.x, z - p.pos.z);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
   /** Number of active patrols currently deployed. */
   getPatrolCount(): number {
     return this.patrols.length;
@@ -954,7 +982,7 @@ export class StealthPatrolSystem {
 
   /** Deploy an extra patrol reusing the first patrol's model when alarm escalates. */
   spawnAlarmPatrol(waypoints: Array<[number, number]>): boolean {
-    if (this.patrols.length >= 3 || waypoints.length < 2) return false;
+    if (this.patrols.some((p) => p.id === "patrol-alarm") || waypoints.length < 2) return false;
     const template = this.patrols[0];
     if (!template) return false;
     const [sx, sz] = waypoints[0];

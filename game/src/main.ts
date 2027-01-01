@@ -1106,7 +1106,6 @@ async function bootstrap(): Promise<void> {
       !spottedModal.classList.contains("hidden") ||
       reportScreen.isOpen() ||
       investigationModal.isOpen() ||
-      escortBeats.isOpen() ||
       !debriefModal.classList.contains("hidden") ||
       !dialogueModal.classList.contains("hidden") ||
       !afterActionModal.classList.contains("hidden")
@@ -2810,22 +2809,15 @@ async function bootstrap(): Promise<void> {
           MILLER_POS,
           people.getNpcRoot("npc-frye")
         );
-        escortBeats.update(activePos, fryeEscort.getMode(), modalOpen, {
-          onBanter: (line) => {
+        escortBeats.update(
+          dt,
+          activePos,
+          fryeEscort.getMode(),
+          stealth.getNearestPatrolDist(activePos.x, activePos.z),
+          (line) => {
             showBeatBanner("T/5 DANIEL FRYE", line, 4400);
-          },
-          onChoiceSelected: (action, resultLine) => {
-            if (action === "wait") {
-              fryeEscort.setMode("hidden");
-              fryeEscort.writeToSave(progress);
-              saveProgress(progress);
-            } else if (action === "crouch") {
-              if (!activeVehicle && !foot.crouching) foot.setCrouch(true);
-            }
-            showBeatBanner("T/5 DANIEL FRYE", resultLine, 4200);
-            syncStoryTrackerUI();
-          },
-        });
+          }
+        );
         if (fryeSpotCooldown > 0) fryeSpotCooldown -= dt;
         const fryeMode = fryeEscort.getMode();
         if (
