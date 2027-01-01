@@ -246,7 +246,7 @@ export function createDefaultSettings(defaultTouch = detectDefaultTouchUi()): Sa
     reducedMotion: detectDefaultReducedMotion(),
     subtitles: true,
     hudScale: "md",
-    guidedObjectives: false,
+    guidedObjectives: true,
   };
 }
 
@@ -281,10 +281,9 @@ export function migrateSettings(raw: unknown, defaultTouch = detectDefaultTouchU
     typeof obj.hudScale === "string" && VALID_HUD_SCALES.has(obj.hudScale)
       ? (obj.hudScale as "sm" | "md" | "lg")
       : fallback.hudScale;
+  // Stored under a new key: the old setting defaulted to off and left players with no marker
   const guidedObjectives =
-    typeof obj.guidedObjectives === "boolean"
-      ? obj.guidedObjectives
-      : fallback.guidedObjectives;
+    typeof obj.objectiveMarker === "boolean" ? obj.objectiveMarker : fallback.guidedObjectives;
 
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -333,8 +332,9 @@ export function saveSettings(settings: SavedSettings): void {
   const storage = getStorage();
   if (!storage) return;
   try {
-    const payload: SavedSettings = {
+    const payload: SavedSettings & { objectiveMarker: boolean } = {
       ...settings,
+      objectiveMarker: settings.guidedObjectives,
       schemaVersion: SAVE_SCHEMA_VERSION,
     };
     storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload));

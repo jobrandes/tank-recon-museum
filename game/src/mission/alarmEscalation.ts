@@ -9,6 +9,8 @@ export interface AlarmEscalationResult {
   routeClosed: "north";
   secondPatrolDeployed: boolean;
   lostUnreadDispatch: boolean;
+  /** First sighting while carrying the dispatch: a warning, not a loss. */
+  warned: boolean;
   escapePos: { x: number; z: number; yaw: number } | null;
 }
 
@@ -140,7 +142,7 @@ export function handlePlayerSpotted(
   const secondPatrolDeployed = stealth.spawnAlarmPatrol(ALARM_PATROL_WAYPOINTS);
 
   let lostUnreadDispatch = false;
-  let escapePos: { x: number; z: number; yaw: number } | null = null;
+  const escapePos: { x: number; z: number; yaw: number } | null = null;
 
   // Player found Frye / sealed pouch, hasn't reached HQ with it yet -> gets away but drops it
   const hasUnreadDispatch =
@@ -149,10 +151,11 @@ export function handlePlayerSpotted(
     !hasStoryFlag(progress, "md.dispatch.read") &&
     !hasStoryFlag(progress, "md.dispatch.lost");
 
-  if (hasUnreadDispatch) {
+  // The first sighting is a warning. Only being seen again loses the dispatch.
+  const warned = hasUnreadDispatch && setStoryFlag(progress, "md.escort.warned");
+  if (hasUnreadDispatch && !warned) {
     setStoryFlag(progress, "md.dispatch.lost");
     lostUnreadDispatch = true;
-    escapePos = SAFE_ESCAPE_POS;
   }
 
   return {
@@ -160,6 +163,7 @@ export function handlePlayerSpotted(
     routeClosed: "north",
     secondPatrolDeployed,
     lostUnreadDispatch,
+    warned,
     escapePos,
   };
 }

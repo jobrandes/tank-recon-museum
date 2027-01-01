@@ -377,8 +377,8 @@
 
             <div class="setting-row inline">
               <div class="setting-label">
-                <strong>Guided objectives</strong>
-                <span>Show 3D beams and exact clue compass pins</span>
+                <strong>Objective marker</strong>
+                <span>Show a marker on screen pointing to the next step</span>
               </div>
               <button id="setting-guided-objectives" class="toggle-switch" role="switch" aria-checked="false">
                 <span class="toggle-thumb"></span>
@@ -697,7 +697,10 @@
           </div>
         </div>
         <div class="minimap-wrap">
-          <canvas id="minimap-canvas" width="156" height="156"></canvas>
+          <button id="minimap-open" class="minimap-open" type="button" aria-label="Open the full map">
+            <canvas id="minimap-canvas" width="156" height="156"></canvas>
+            <span class="minimap-open-hint"><kbd>M</kbd> Map</span>
+          </button>
         </div>
       </div>
 
@@ -739,6 +742,7 @@
         <span class="kb-pill" id="kb-cam"><kbd>V</kbd> Camera</span>
         <span class="kb-pill" id="kb-bino"><kbd>B</kbd> Binoculars</span>
         <span class="kb-pill" id="kb-interact"><kbd>E</kbd> Interact</span>
+        <span class="kb-pill" id="kb-map"><kbd>M</kbd> Map</span>
         <span class="kb-pill hidden" id="kb-veh-cam"><kbd>C</kbd> Camera</span>
         <span class="kb-pill hidden" id="kb-veh-exit"><kbd>F</kbd> Exit</span>
         <span class="kb-pill hidden" id="kb-veh-reset"><kbd>R</kbd> Reset</span>

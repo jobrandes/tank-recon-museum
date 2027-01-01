@@ -46,9 +46,6 @@ import {
   getJournalBriefCopy,
   getLeadWorldPositions,
   getLeadsFoundCount as countLeadsFound,
-  getNearestUnfoundLead,
-  getObjectiveHudState,
-  getActiveDecoyZones,
   type ReconHudContext,
 } from "./data/objectiveHierarchy";
 import { SoundEngine } from "./audio/soundEngine";
@@ -58,7 +55,9 @@ import {
   createOverheadNpcLabel,
 } from "./mission/openingPolish";
 import { createBinoLosChecker } from "./mission/binoLos";
-import { FRYE_SEARCH_AREA, getClueSearchAreas, isClueWaypoint } from "./mission/searchAreas";
+import { getGuidanceStep, OP4_BRIDGE_FLAG, type GuidanceStep } from "./mission/guidance";
+import { createObjectiveMarker } from "./ui/objectiveMarker";
+import { createFieldMap } from "./ui/fieldMap";
 import { createFryeEscortController } from "./mission/fryeEscort";
 import {
   createAlarmHudIndicator,
@@ -545,6 +544,40 @@ async function bootstrap(): Promise<void> {
   const alarmHud = createAlarmHudIndicator();
   const northLaneClosure = createNorthLaneClosure(openWorld.group, openWorld.colliders);
   const reportScreen = createReportScreen();
+  const objectiveMarker = createObjectiveMarker();
+  const fieldMap = createFieldMap(
+    openWorld,
+    () => {
+      const step = getCurrentStep();
+      const at = getPlayerWorldXZ();
+      return {
+        player: { ...at, yaw: fleet.active ? fleet.active.heading : foot.yaw },
+        vehicles: fleet.all
+          .filter((v) => v !== fleet.active)
+          .map((v) => ({ x: v.pos.x, z: v.pos.z, label: v.profile.shortLabel })),
+        target: step.target
+          ? { ...step.target, label: step.marker, areaRadius: step.areaRadius }
+          : null,
+        title: step.title,
+        how: step.how,
+      };
+    },
+    () => {
+      sound.click();
+      applyTouchUi();
+    }
+  );
+  const toggleFieldMap = () => {
+    if (fieldMap.isOpen()) {
+      fieldMap.close();
+      return;
+    }
+    if (mode !== "play" || binoActive || isAnyModalOpen()) return;
+    sound.click();
+    fieldMap.open();
+    applyTouchUi();
+  };
+  document.getElementById("minimap-open")?.addEventListener("click", toggleFieldMap);
   const investigationModal = createInvestigationModal();
   const escortBeats = createEscortBeatsController();
   let dawnScene: ReturnType<typeof createDawnSceneController> | null = null;
@@ -672,12 +705,28 @@ async function bootstrap(): Promise<void> {
     return { x: foot.pos.x, z: foot.pos.z };
   }
 
+  function getCurrentStep(): GuidanceStep {
+    const fryePos = people.getNpcWorldPos("npc-frye");
+    return getGuidanceStep(progress, {
+      briefed: storyStep > 0 || hasStoryFlag(progress, "md.started"),
+      miller: { x: MILLER_POS.x, z: MILLER_POS.z },
+      op4: { x: 16, z: -99 },
+      bridge: EAST_TIMBER_BRIDGE_POS,
+      frye: fryePos ? { x: fryePos.x, z: fryePos.z } : { x: FRYE_CLEARING_POS.x, z: FRYE_CLEARING_POS.z },
+      fryeMode: fryeEscort.getMode(),
+      cluePos: (flag) => {
+        const lead = getLeadWorldPositions(progress, false, resolveLeadPropPos).find((l) => l.flag === flag);
+        return lead ? { x: lead.x, z: lead.z } : null;
+      },
+    });
+  }
+
   function syncStoryTrackerUI(): void {
-    const hud = getObjectiveHudState(progress, storyStep, getReconHudContext());
-    storyTracker.classList.toggle("complete", hud.complete);
-    storyTag.textContent = hud.tag;
-    storyStepText.textContent = hud.primary;
-    storySupportText.textContent = hud.support;
+    const step = getCurrentStep();
+    storyTracker.classList.toggle("complete", Boolean(step.complete));
+    storyTag.textContent = step.complete ? "COMPLETE" : "NEXT STEP";
+    storyStepText.textContent = step.title;
+    storySupportText.textContent = step.how;
   }
 
   function advanceStoryStep(nextStep: number): void {
@@ -691,7 +740,7 @@ async function bootstrap(): Promise<void> {
       openInfoToast(
         "RECON UPDATE",
         "Bridge & Valley Logged",
-        "Check in at Motor Pool No. 2, then follow any trail you find to T/5 Frye. Leads can be taken in any order, or skipped."
+        "Follow the marker to the next step. Kowalski at the village motor pool may know something too."
       );
     } else if (storyStep === 3) {
       sound.badgeUnlock();
@@ -703,78 +752,6 @@ async function bootstrap(): Promise<void> {
         completeBannerTimer = null;
       }, 6500);
     }
-  }
-
-  const FRYE_AREA_LABEL = "CLEARING";
-
-  function getActiveStoryWaypoint(): { x: number; z: number; label: string } | null {
-    const stage = getActiveMissionStage();
-    if (stage === 1 || stage === 4) {
-      if (stage === 4 && !hasStoryFlag(progress, "md.frye.at_hq") && fryeEscort.getMode() === "hidden") {
-        const fryePos = people.getNpcWorldPos("npc-frye");
-        return {
-          x: fryePos ? fryePos.x : FRYE_CLEARING_POS.x,
-          z: fryePos ? fryePos.z : FRYE_CLEARING_POS.z,
-          label: "T/5 FRYE",
-        };
-      }
-      return {
-        x: MILLER_POS.x,
-        z: MILLER_POS.z,
-        label: stage === 4 && !hasStoryFlag(progress, "md.frye.at_hq") ? "FARMHOUSE HQ" : "LT. MILLER",
-      };
-    }
-    // Keep objective, compass, and map pointing to the exact same search zone
-    if ((stage === 2 || stage === 3) && !hasStoryFlag(progress, "md.frye.known")) {
-      const decoys = getActiveDecoyZones(progress);
-      if (decoys.length > 0) {
-        return {
-          x: decoys[0].x,
-          z: decoys[0].z,
-          label: decoys[0].label.toUpperCase(),
-        };
-      }
-      if (canFindFrye(progress) && !settings.guidedObjectives) {
-        return { x: FRYE_SEARCH_AREA.x, z: FRYE_SEARCH_AREA.z, label: FRYE_AREA_LABEL };
-      }
-    }
-    if (stage === 2) {
-      if (!binoSpotted.has("bino-bridge")) {
-        return { x: 16, z: -99, label: "OP-4" };
-      }
-      const nextTarget = stealth.targets.find((t) => !t.tagged);
-      if (nextTarget) {
-        return { x: nextTarget.x, z: nextTarget.z, label: nextTarget.shortLabel.toUpperCase() };
-      }
-      return { x: MOTOR_POOL_POS.x, z: MOTOR_POOL_POS.z, label: "MOTOR POOL" };
-    }
-    if (stage === 3) {
-      if (storyStep < 3 && !hasStoryFlag(progress, "md.started")) {
-        return { x: MOTOR_POOL_POS.x, z: MOTOR_POOL_POS.z, label: "MOTOR POOL" };
-      }
-      if (hasStoryFlag(progress, "md.frye.known")) {
-        const fryePos = people.getNpcWorldPos("npc-frye");
-        return {
-          x: fryePos ? fryePos.x : FRYE_CLEARING_POS.x,
-          z: fryePos ? fryePos.z : FRYE_CLEARING_POS.z,
-          label: "T/5 FRYE",
-        };
-      }
-      const nearestLead = getNearestUnfoundLead(progress, getPlayerWorldXZ(), resolveLeadPropPos);
-      if (nearestLead) {
-        return { x: nearestLead.x, z: nearestLead.z, label: "TRAIL" };
-      }
-      const fryePos = people.getNpcWorldPos("npc-frye");
-      return {
-        x: fryePos ? fryePos.x : FRYE_CLEARING_POS.x,
-        z: fryePos ? fryePos.z : FRYE_CLEARING_POS.z,
-        label: "T/5 FRYE",
-      };
-    }
-    if (stage === 5 && hasStoryFlag(progress, "md.report.signed") && !hasStoryFlag(progress, "md.dawn.seen")) {
-      return { x: EAST_TIMBER_BRIDGE_POS.x, z: EAST_TIMBER_BRIDGE_POS.z, label: "EAST BRIDGE" };
-    }
-    return null;
   }
 
   function checkBinoStoryObjective(): void {
@@ -1112,6 +1089,7 @@ async function bootstrap(): Promise<void> {
       !spottedModal.classList.contains("hidden") ||
       reportScreen.isOpen() ||
       investigationModal.isOpen() ||
+      fieldMap.isOpen() ||
       !debriefModal.classList.contains("hidden") ||
       !dialogueModal.classList.contains("hidden") ||
       !afterActionModal.classList.contains("hidden")
@@ -1325,6 +1303,10 @@ async function bootstrap(): Promise<void> {
         bt.label
       );
       syncPhotoPinsOnMap();
+      if (bt.id === "bino-bridge" && setStoryFlag(progress, OP4_BRIDGE_FLAG)) {
+        saveProgress(progress);
+        showBeatBanner("BRIDGE MARKED", `Next: ${getCurrentStep().title}`, 5200);
+      }
       checkBinoStoryObjective();
       return true;
     }
@@ -1356,7 +1338,8 @@ async function bootstrap(): Promise<void> {
     for (const bt of binoTargets) {
       if (bt.isStealth !== binoFieldMode) continue;
       const worldPos = bt.getPos();
-      if (!binoLos.hasClearLineOfSight(manager.camera.position, worldPos)) continue;
+      // OP-4 was sited to see its four targets; hills only block hand-held binoculars
+      if (binoFieldMode && !binoLos.hasClearLineOfSight(manager.camera.position, worldPos)) continue;
       const p = worldPos.project(manager.camera);
       if (p.z < -1 || p.z > 1) continue;
       const d = Math.hypot(p.x, p.y);
@@ -1385,7 +1368,8 @@ async function bootstrap(): Promise<void> {
     const distToOp4 = Math.hypot(foot.pos.x - 16, foot.pos.z + 99);
     binoFieldMode = !forceOp4 && distToOp4 > 28;
     binoActive = true;
-    binoYaw = binoFieldMode ? foot.yaw : 0.18;
+    // At OP-4, open facing East Timber Bridge until it is marked
+    binoYaw = binoFieldMode ? foot.yaw : hasStoryFlag(progress, OP4_BRIDGE_FLAG) ? 0.18 : 0.54;
     binoPitch = binoFieldMode ? THREE.MathUtils.clamp(-foot.pitch * 0.6, -0.35, 0.35) : -0.03;
     const opCount = binoTargets.filter((x) => !x.isStealth && binoSpotted.has(x.id)).length;
     binoSpottedCount.textContent = binoFieldMode
@@ -1720,7 +1704,8 @@ async function bootstrap(): Promise<void> {
               nodeId === "mil_prologue_detail" ||
               nodeId === "mil_prologue_route"
             ) {
-              binoLesson?.startLesson(settings.touchUi);
+              // OP-4 is where the player learns the binoculars now
+              syncStoryTrackerUI();
             }
           }
         });
@@ -2030,8 +2015,8 @@ async function bootstrap(): Promise<void> {
       saveProgress(progress);
       stealth.triggerClearingSweep(FRYE_CLEARING_POS.x, FRYE_CLEARING_POS.z);
       showBeatBanner(
-        "SECOND HALF",
-        "Patrol sweeping clearing — escort Frye or hide him for the Jeep",
+        "YOU FOUND FRYE",
+        "A patrol is coming. Walk him home, or hide him and bring the Jeep",
         4200
       );
     }
@@ -2620,6 +2605,14 @@ async function bootstrap(): Promise<void> {
     }
     keys.add(k);
 
+    if (k === "m" && !e.repeat && !e.metaKey && !e.ctrlKey && mode === "play") {
+      toggleFieldMap();
+      return;
+    }
+    if (k === "escape" && fieldMap.isOpen()) {
+      fieldMap.close();
+      return;
+    }
     if (k === "b" && mode === "play" && binoActive) {
       exitBinoculars();
       return;
@@ -2834,7 +2827,7 @@ async function bootstrap(): Promise<void> {
           const fPos = fryeEscort.getState().pos;
           const rangeFactor = fryeMode === "hidden" ? 0.45 : 0.78;
           if (stealth.isPointSeenByPatrol(fPos.x, fPos.z, rangeFactor)) {
-            fryeSpotCooldown = 6.0;
+            fryeSpotCooldown = 15.0;
             progress.everSpotted = true;
             progress.timesSpotted += 1;
             const esc = handlePlayerSpotted(progress, stealth);
@@ -2843,8 +2836,10 @@ async function bootstrap(): Promise<void> {
             northLaneClosure.sync(progress, stealth);
             sound.click();
             showBeatBanner(
-              esc.lostUnreadDispatch ? "FRYE SPOTTED — DISPATCH LOST" : "FRYE SPOTTED",
-              esc.secondPatrolDeployed
+              esc.lostUnreadDispatch ? "FRYE SPOTTED — DISPATCH LOST" : esc.warned ? "SPOTTED — LAST CHANCE" : "FRYE SPOTTED",
+              esc.warned
+                ? "Break line of sight. If they see you again, the dispatch is gone"
+                : esc.secondPatrolDeployed
                 ? "North Lane closed — extra patrol deployed"
                 : "Patrol saw Frye — get him moving to cover",
               4200
@@ -2934,27 +2929,25 @@ async function bootstrap(): Promise<void> {
           priority: 50,
         },
       ];
-      const storyWp = getActiveStoryWaypoint();
-      const hideExactClueMarker = isClueWaypoint(storyWp) && !settings.guidedObjectives;
-      const isAreaWaypoint = storyWp?.label === FRYE_AREA_LABEL;
-      const searchStage = getActiveMissionStage();
-      const showSearchAreas =
-        !settings.guidedObjectives &&
-        (searchStage === 2 || searchStage === 3) &&
-        !hasStoryFlag(progress, "md.frye.known");
-      if (storyWp && !hideExactClueMarker) {
+      const step = getCurrentStep();
+      const storyWp = step.target;
+      if (storyStepText.textContent !== step.title || storySupportText.textContent !== step.how) {
+        syncStoryTrackerUI();
+      }
+      const isAreaWaypoint = step.areaRadius !== undefined;
+      if (storyWp) {
         const wpDist = Math.round(Math.hypot(storyWp.x - activePos.x, storyWp.z - activePos.z));
         items.push({
           icon: "★",
-          label: `${storyWp.label} ${wpDist}m`,
+          label: `${step.marker.toUpperCase()} ${wpDist}m`,
           angle: Math.atan2(storyWp.x - activePos.x, storyWp.z - activePos.z),
           cls: "mission",
           priority: 100,
         });
       }
 
-      // Update diegetic 3D active mission beacon (hidden for clues unless Guided objectives is on, and while inside HQ)
-      if (storyWp && !hideExactClueMarker && !isAreaWaypoint && !foot.insideHq) {
+      // Update diegetic 3D active mission beacon (point targets only; search zones use the map circle)
+      if (storyWp && !isAreaWaypoint && !foot.insideHq) {
         const by = getTerrainHeight(storyWp.x, storyWp.z);
         missionBeaconGroup.position.set(storyWp.x, by, storyWp.z);
         missionBeaconGroup.visible = true;
@@ -2966,10 +2959,33 @@ async function bootstrap(): Promise<void> {
         missionBeaconGroup.visible = false;
       }
 
+      const markerDist = storyWp ? Math.hypot(storyWp.x - activePos.x, storyWp.z - activePos.z) : 0;
+      objectiveMarker.update(
+        manager.camera,
+        {
+          visible:
+            settings.guidedObjectives &&
+            storyWp !== null &&
+            !foot.insideHq &&
+            !binoActive &&
+            !isAnyModalOpen() &&
+            markerDist > 4,
+          label: step.marker,
+          x: storyWp?.x ?? 0,
+          y: storyWp ? getTerrainHeight(storyWp.x, storyWp.z) + 2.8 : 0,
+          z: storyWp?.z ?? 0,
+          distance: markerDist,
+          insideArea: step.areaRadius !== undefined && markerDist < step.areaRadius,
+        },
+        window.innerWidth,
+        window.innerHeight
+      );
+
       const minimapGuidance = {
         activeTarget:
-          storyWp && !hideExactClueMarker && !isAreaWaypoint ? { x: storyWp.x, z: storyWp.z } : null,
-        searchAreas: showSearchAreas ? getClueSearchAreas(progress, resolveLeadPropPos) : undefined,
+          storyWp && !isAreaWaypoint ? { x: storyWp.x, z: storyWp.z } : null,
+        searchAreas:
+          storyWp && step.areaRadius ? [{ x: storyWp.x, z: storyWp.z, radius: step.areaRadius }] : undefined,
         completedLeads: getCompletedLeadPositions(),
         elapsed,
       };
@@ -3112,7 +3128,8 @@ async function bootstrap(): Promise<void> {
             continue;
           }
           const worldPt = bt.getPos();
-          const hasLos = binoLos.hasClearLineOfSight(manager.camera.position, worldPt);
+          const hasLos =
+            !binoFieldMode || binoLos.hasClearLineOfSight(manager.camera.position, worldPt);
           const distM = Math.round(manager.camera.position.distanceTo(worldPt));
           worldPt.project(manager.camera);
           const vis = hasLos && worldPt.z >= -1 && worldPt.z <= 1;
@@ -3172,8 +3189,10 @@ async function bootstrap(): Promise<void> {
             foot.spawnAt(esc.escapePos.x, esc.escapePos.z, esc.escapePos.yaw, 0.04);
           }
           showBeatBanner(
-            esc.lostUnreadDispatch ? "ESCAPED — DISPATCH LOST" : "ALARM RAISED",
-            esc.secondPatrolDeployed
+            esc.lostUnreadDispatch ? "CAUGHT — DISPATCH LOST" : esc.warned ? "SPOTTED — LAST CHANCE" : "ALARM RAISED",
+            esc.warned
+                ? "Break line of sight. If they see you again, the dispatch is gone"
+                : esc.secondPatrolDeployed
               ? "North Lane closed — extra patrol deployed"
               : "North Lane closed — slip back into cover",
             4200
@@ -3275,8 +3294,10 @@ async function bootstrap(): Promise<void> {
             northLaneClosure.sync(progress, stealth);
             sound.click();
             showBeatBanner(
-              esc.lostUnreadDispatch ? "JEEP SPOTTED — DISPATCH LOST" : "JEEP SPOTTED",
-              esc.secondPatrolDeployed
+              esc.lostUnreadDispatch ? "JEEP SPOTTED — DISPATCH LOST" : esc.warned ? "SPOTTED — LAST CHANCE" : "JEEP SPOTTED",
+              esc.warned
+                ? "Break line of sight. If they see you again, the dispatch is gone"
+                : esc.secondPatrolDeployed
                 ? "Engine gave you away — North Lane closed, extra patrol deployed"
                 : "Patrol heard the Jeep — break contact!",
               4200
@@ -3471,8 +3492,10 @@ async function bootstrap(): Promise<void> {
             foot.spawnAt(esc.escapePos.x, esc.escapePos.z, esc.escapePos.yaw, 0.04);
           }
           showBeatBanner(
-            esc.lostUnreadDispatch ? "ESCAPED — DISPATCH LOST" : "ALARM RAISED",
-            esc.secondPatrolDeployed
+            esc.lostUnreadDispatch ? "CAUGHT — DISPATCH LOST" : esc.warned ? "SPOTTED — LAST CHANCE" : "ALARM RAISED",
+            esc.warned
+                ? "Break line of sight. If they see you again, the dispatch is gone"
+                : esc.secondPatrolDeployed
               ? "North Lane closed — extra patrol deployed"
               : "North Lane closed — slip back into cover",
             4200

@@ -127,7 +127,7 @@
  "nodes": {
   "mil_prologue_brief": {
    "speaker": "Lt. Arthur Miller",
-   "text": "You're the one they sent up from the rear. Good. I need eyes, not more opinions. Command wants a clean picture of the village crossroads and the two approaches before dusk. Three targets. Tag them from cover if you can. Don't get cute with the patrols. Before you step out, raise your binoculars and glass the valley.",
+   "text": "You're the one they sent up from the rear. Good. I've lost a man. T/5 Daniel Frye signed out of here at 2140 last night with a sealed dispatch for the motor pool. He never got there. Start at OP-4, the concrete post across the yard. Mark the bridge for me through the window. Then find out where he went.",
    "choices": [
     {
      "text": "Understood.",
@@ -145,7 +145,7 @@
   },
   "mil_prologue_detail": {
    "speaker": "Lt. Arthur Miller",
-   "text": "North Lane roadblock, the hedge line south of the village, and the radio relay they set up near the supply dump. Unit markings, vehicle types, anything that tells us who's still sitting there. Distance estimates help.",
+   "text": "His jeep, his tracks, anyone who saw him. The supply depot and the creek are where I'd look first. Don't get cute with the patrols. They're still out there.",
    "choices": [
     {
      "text": "Understood.",
@@ -159,7 +159,7 @@
   },
   "mil_prologue_route": {
    "speaker": "Lt. Arthur Miller",
-   "text": "OP-4 has the best view of the north approach. After that, work the long way around if you have to. The east road is quieter right now, but that can change.",
+   "text": "He had two ways to go, the village road or the low road by the creek. Nobody can tell me which. That's the first thing I want to know.",
    "choices": [
     {
      "text": "Understood.",
