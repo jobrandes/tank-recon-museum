@@ -25,6 +25,17 @@ Finishing step 3 opens the new story. It doesn't start until the player talks to
 
 Chapters are a way of grouping the story, not gates. **2, 3 and 4 can be done in any order, or skipped.**
 
+## Objective hierarchy
+
+The HUD keeps one primary objective visible for the whole run: **Find T/5 Daniel Frye and recover the missing dispatch.**
+
+Supporting layers sit under that line and never replace it:
+
+1. **Scout the sector** — Operation Crossroads reconnaissance (binocular tags, convoy route).
+2. **Follow the trail** — the three leads (jeep, chalk swallow, cut wire) in any order, or skipped.
+3. **Field notes** — unmarked discoveries stay in the journal. They are never a HUD counter.
+4. **Report to Lt. Miller** — the existing four endings and after-action report.
+
 | # | Chapter | Where | What the player learns | Ways in | Quiet way through |
 |:--|:--|:--|:--|:--|:--|
 | 1 | The Signed-Out Line | Farmhouse HQ | Frye left at 2140 and never arrived | Talk to Miller, or find any lead first | Talk and read |
