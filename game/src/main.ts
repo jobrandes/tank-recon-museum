@@ -58,7 +58,11 @@ import {
 import { createBinoLosChecker } from "./mission/binoLos";
 import { getClueSearchAreas, isClueWaypoint } from "./mission/searchAreas";
 import { createFryeEscortController } from "./mission/fryeEscort";
-import { createAlarmHudIndicator, handlePlayerSpotted } from "./mission/alarmEscalation";
+import {
+  createAlarmHudIndicator,
+  createNorthLaneClosure,
+  handlePlayerSpotted,
+} from "./mission/alarmEscalation";
 import { createReportScreen } from "./mission/reportScreen";
 import { createDawnSceneController, EAST_TIMBER_BRIDGE_POS } from "./mission/dawnScene";
 
@@ -524,6 +528,7 @@ async function bootstrap(): Promise<void> {
   const millerLabel = createOverheadNpcLabel("Lt. Arthur Miller", "HQ Officer");
   const fryeEscort = createFryeEscortController();
   const alarmHud = createAlarmHudIndicator();
+  const northLaneClosure = createNorthLaneClosure(openWorld.group, openWorld.colliders);
   const reportScreen = createReportScreen();
   let dawnScene: ReturnType<typeof createDawnSceneController> | null = null;
   let binoLesson: ReturnType<typeof createBinoLesson> | null = null;
@@ -579,6 +584,8 @@ async function bootstrap(): Promise<void> {
 
   // Persistent Progress / Field Journal / Discovered Landmarks / Operation Crossroads
   const progress = loadProgress();
+  northLaneClosure.sync(progress, stealth);
+  alarmHud.sync(progress);
   const unlockedSet = new Set<string>(progress.unlockedIds);
   for (const id of progress.discoveredLandmarks) openWorld.markDiscovered(id);
   for (const id of progress.discoveredHqItems) {
@@ -2998,6 +3005,7 @@ async function bootstrap(): Promise<void> {
           const esc = handlePlayerSpotted(progress, stealth);
           saveProgress(progress);
           alarmHud.sync(progress);
+          northLaneClosure.sync(progress, stealth);
           exitBinoculars();
           sound.click();
           if (esc.escapePos) {
@@ -3251,6 +3259,7 @@ async function bootstrap(): Promise<void> {
           const esc = handlePlayerSpotted(progress, stealth);
           saveProgress(progress);
           alarmHud.sync(progress);
+          northLaneClosure.sync(progress, stealth);
           sound.click();
           if (esc.escapePos) {
             foot.spawnAt(esc.escapePos.x, esc.escapePos.z, esc.escapePos.yaw, 0.04);
