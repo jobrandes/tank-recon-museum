@@ -1,0 +1,1126 @@
+{
+ "status": "draft_for_review",
+ "flags": {
+  "prologue.done": "Derived from the existing `storyStep >= 3`. Never stored twice.",
+  "md.started": "Story accepted. Also set by the first lead found after the prologue.",
+  "md.lead.jeep": "Found Frye's jeep below the bridge.",
+  "md.lead.wire": "Found the cut wire on the north lane.",
+  "md.lead.mark": "Recognised the chalk swallow.",
+  "md.told.jeep": "Told Miller about the jeep.",
+  "md.told.wire": "Told Miller about the wire.",
+  "md.told.mark": "Told Miller about the chalk, one way or another.",
+  "md.told.frye": "Told Miller that Frye is alive.",
+  "md.kow.met": "Spoke to Kowalski about Frye.",
+  "md.kow.talked": "He admitted he skipped the run.",
+  "md.kow.kept": "Kept his confidence.",
+  "md.kow.reported": "Said it would go in the report.",
+  "md.auvray.contact": "Spoke through the café door.",
+  "md.auvray.june": "Heard about June.",
+  "md.auvray.exposed": "Named the Resistance to Miller. Cannot be undone.",
+  "md.auvray.parted": "Had the last talk about the report.",
+  "md.auvray.promised": "Promised to leave her name out.",
+  "md.auvray.nopromise": "Would not promise.",
+  "md.trust.discreet": "Trust: kept the chalk quiet.",
+  "md.trust.heard": "Trust: listened about June.",
+  "md.trust.honest": "Trust: gave a straight reason.",
+  "md.trust.warned": "Trust: warned her, unasked.",
+  "md.frye.known": "Auvray said where he is. Turns on his map marker.",
+  "md.frye.found": "Found Frye.",
+  "md.dispatch.read": "Read the dispatch.",
+  "md.complete": "Reported to Miller.",
+  "md.ending.whole": "Ending: The Whole Picture.",
+  "md.ending.name": "Ending: The Right Road, a Name Too Many.",
+  "md.ending.hold": "Ending: An Honest Blank.",
+  "md.ending.yesterday": "Ending: Yesterday's Map."
+ },
+ "derived": {
+  "trust": "count of md.trust.* flags that are set (0-4)"
+ },
+ "entryOrder": {
+  "npc-farmhouse-lt": [
+   {
+    "node": "mil_done",
+    "all": [
+     "md.complete"
+    ]
+   },
+   {
+    "node": "mil_hub",
+    "all": [
+     "md.started"
+    ]
+   },
+   {
+    "node": "mil_start",
+    "all": [
+     "prologue.done"
+    ]
+   }
+  ],
+  "npc-motorpool-fuel": [
+   {
+    "node": "kow_hub",
+    "all": [
+     "md.started",
+     "md.kow.met"
+    ]
+   },
+   {
+    "node": "kow_start",
+    "all": [
+     "md.started"
+    ]
+   }
+  ],
+  "npc-auvray": [
+   {
+    "node": "auv_gone",
+    "all": [
+     "md.auvray.exposed"
+    ]
+   },
+   {
+    "node": "auv_done",
+    "all": [
+     "md.auvray.parted"
+    ]
+   },
+   {
+    "node": "auv_after",
+    "all": [
+     "md.frye.found",
+     "md.auvray.contact"
+    ]
+   },
+   {
+    "node": "auv_hub",
+    "all": [
+     "md.auvray.contact"
+    ]
+   },
+   {
+    "node": "auv_first",
+    "all": [
+     "md.started"
+    ]
+   },
+   {
+    "node": "auv_early",
+    "all": []
+   }
+  ],
+  "npc-frye": [
+   {
+    "node": "fry_hub",
+    "all": [
+     "md.frye.found"
+    ]
+   },
+   {
+    "node": "fry_found",
+    "all": [
+     "md.started"
+    ]
+   }
+  ]
+ },
+ "nodes": {
+  "mil_start": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "Good work on the crossroads. Here's the part I don't like. T/5 Daniel Frye signed out of here at 2140 last night with a sealed pouch for the motor pool. It's a twenty-minute drive.",
+   "choices": [
+    {
+     "text": "What was in the pouch?",
+     "to": "mil_pouch"
+    },
+    {
+     "text": "Who saw him last?",
+     "to": "mil_last"
+    },
+    {
+     "text": "I'll find him.",
+     "to": "mil_go",
+     "set": [
+      "md.started"
+     ]
+    },
+    {
+     "text": "I need some time first.",
+     "to": "mil_later"
+    }
+   ]
+  },
+  "mil_pouch": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "Routing for tonight's column. It was sealed, so I know what it was for, not what it says. If the engineers changed anything yesterday, it's in there and nowhere else.",
+   "choices": [
+    {
+     "text": "Who saw him last?",
+     "to": "mil_last"
+    },
+    {
+     "text": "I'll find him.",
+     "to": "mil_go",
+     "set": [
+      "md.started"
+     ]
+    }
+   ]
+  },
+  "mil_last": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "Callahan had the gate. Kowalski was waiting on the other end. They don't agree on the time, and I've stopped asking them.",
+   "choices": [
+    {
+     "text": "What was in the pouch?",
+     "to": "mil_pouch"
+    },
+    {
+     "text": "I'll find him.",
+     "to": "mil_go",
+     "set": [
+      "md.started"
+     ]
+    }
+   ]
+  },
+  "mil_go": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "Go where you like and take the time it takes. But the column rolls at dusk, and right now I'm routing it on yesterday's map.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "mil_later": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "Take it. If you see anything out there that looks like Frye's driving, you'll know it.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "mil_hub": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "Anything on Frye?",
+   "choices": [
+    {
+     "text": "His jeep's off the road below the bridge. Empty.",
+     "to": "mil_jeep",
+     "set": [
+      "md.told.jeep"
+     ],
+     "when": {
+      "all": [
+       "md.lead.jeep"
+      ],
+      "none": [
+       "md.told.jeep"
+      ]
+     }
+    },
+    {
+     "text": "The phone wire on the north lane was cut. Cleanly.",
+     "to": "mil_wire",
+     "set": [
+      "md.told.wire"
+     ],
+     "when": {
+      "all": [
+       "md.lead.wire"
+      ],
+      "none": [
+       "md.told.wire"
+      ]
+     }
+    },
+    {
+     "text": "I keep seeing the same chalk bird.",
+     "to": "mil_mark",
+     "when": {
+      "all": [
+       "md.lead.mark"
+      ],
+      "none": [
+       "md.told.mark"
+      ]
+     }
+    },
+    {
+     "text": "Frye's alive. Broken wrist.",
+     "to": "mil_frye",
+     "set": [
+      "md.told.frye"
+     ],
+     "when": {
+      "all": [
+       "md.frye.found"
+      ],
+      "none": [
+       "md.told.frye"
+      ]
+     }
+    },
+    {
+     "text": "I'm ready to report.",
+     "to": "mil_report"
+    },
+    {
+     "text": "Still looking.",
+     "to": null
+    }
+   ]
+  },
+  "mil_jeep": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "Empty means he walked, or somebody carried him. Either one beats what I was picturing.",
+   "choices": [
+    {
+     "text": "One more thing.",
+     "to": "mil_hub"
+    },
+    {
+     "text": "I'll keep at it.",
+     "to": null
+    }
+   ]
+  },
+  "mil_wire": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "Shellfire chews a wire. It doesn't trim it. So somebody wanted that lane quiet. Stay low up there.",
+   "choices": [
+    {
+     "text": "One more thing.",
+     "to": "mil_hub"
+    },
+    {
+     "text": "Understood.",
+     "to": null
+    }
+   ]
+  },
+  "mil_mark": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "Chalk. You think that's a local sign?",
+   "choices": [
+    {
+     "text": "Could be. I don't know enough to say.",
+     "to": "mil_mark_ok",
+     "set": [
+      "md.told.mark"
+     ]
+    },
+    {
+     "text": "It's Resistance. Somebody in the village knows where our pouch is.",
+     "to": "mil_mark_bad",
+     "set": [
+      "md.told.mark",
+      "md.auvray.exposed"
+     ]
+    },
+    {
+     "text": "Forget it. Could be kids.",
+     "to": "mil_mark_ok",
+     "set": [
+      "md.told.mark"
+     ]
+    }
+   ]
+  },
+  "mil_mark_ok": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "Then don't say. I'd rather have a blank on the page than a guess with a name on it.",
+   "choices": [
+    {
+     "text": "One more thing.",
+     "to": "mil_hub"
+    },
+    {
+     "text": "I'll be back.",
+     "to": null
+    }
+   ]
+  },
+  "mil_mark_bad": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "Then I have to send someone to knock on doors. You understand that? Once it's written down, it's not just ours anymore.",
+   "choices": [
+    {
+     "text": "One more thing.",
+     "to": "mil_hub"
+    },
+    {
+     "text": "I understand.",
+     "to": null
+    }
+   ]
+  },
+  "mil_frye": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "Broken wrist. He'll be telling people it was shrapnel by Sunday. Thank you. Truly.",
+   "choices": [
+    {
+     "text": "One more thing.",
+     "to": "mil_hub"
+    },
+    {
+     "text": "I'll be back.",
+     "to": null
+    }
+   ]
+  },
+  "mil_report": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "Column moves at dusk. Tell me what you know, not what you'd like to be true.",
+   "choices": [
+    {
+     "text": "The bridge has dropped to class 24. Trucks can cross. Shermans can't.",
+     "to": "mil_source",
+     "when": {
+      "all": [
+       "md.dispatch.read"
+      ]
+     }
+    },
+    {
+     "text": "I can't confirm the east road. Hold them.",
+     "to": "end_hold",
+     "set": [
+      "md.complete",
+      "md.ending.hold"
+     ]
+    },
+    {
+     "text": "The east road's fine. Same as yesterday.",
+     "to": "mil_sure"
+    },
+    {
+     "text": "Not yet.",
+     "to": "mil_wait"
+    }
+   ]
+  },
+  "mil_wait": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "Fine by me. Wrong and early is still wrong.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "mil_sure": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "You've seen it yourself? Today?",
+   "choices": [
+    {
+     "text": "Yes.",
+     "to": "end_yesterday",
+     "set": [
+      "md.complete",
+      "md.ending.yesterday"
+     ]
+    },
+    {
+     "text": "No. Give me more time.",
+     "to": "mil_wait"
+    }
+   ]
+  },
+  "mil_source": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "That's an engineer's number. Who gave it to you?",
+   "choices": [
+    {
+     "text": "Frye had it the whole time. He had help from people who'd like to stay out of it.",
+     "to": "end_whole",
+     "set": [
+      "md.complete",
+      "md.ending.whole"
+     ],
+     "when": {
+      "none": [
+       "md.auvray.exposed"
+      ]
+     }
+    },
+    {
+     "text": "Frye had it the whole time. The locals helped him.",
+     "to": "end_name",
+     "set": [
+      "md.complete",
+      "md.ending.name"
+     ],
+     "when": {
+      "all": [
+       "md.auvray.exposed"
+      ]
+     }
+    },
+    {
+     "text": "The woman behind the café. I can take you to her.",
+     "to": "end_name",
+     "set": [
+      "md.auvray.exposed",
+      "md.complete",
+      "md.ending.name"
+     ]
+    }
+   ]
+  },
+  "end_whole": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "People who'd like to stay out of it. All right. Trucks over the bridge, armor waits for the engineers. And I'll write 'local assistance' and misplace my pen.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "end_name": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "Trucks over, armor waits. It's the right call. I have to send the rest up the line, names and all. I'd have liked not to know that part.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "end_hold": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "An honest 'I don't know.' Somebody up the line will shout at me about it. They'll be shouting about a late column, though, not a lost one.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "end_yesterday": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "The lead tank stopped at the bridge. Mercer was standing in the road waving both arms. Nobody's hurt. Three hours lost, and the whole valley heard us turn around.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "mil_done": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "Road's moving, more or less. There's still plenty out there nobody's written down, if you feel like walking.",
+   "choices": [
+    {
+     "text": "I want to go over that report again.",
+     "to": "mil_report",
+     "set": [
+      "!md.complete",
+      "!md.ending.whole",
+      "!md.ending.name",
+      "!md.ending.hold",
+      "!md.ending.yesterday"
+     ]
+    },
+    {
+     "text": "I'll take a look.",
+     "to": null
+    }
+   ]
+  },
+  "kow_start": {
+   "speaker": "Cpl. Hank Kowalski",
+   "text": "Frye? Never showed. I had coffee on for him and everything.",
+   "set": [
+    "md.kow.met"
+   ],
+   "choices": [
+    {
+     "text": "What time were you expecting him?",
+     "to": "kow_time"
+    },
+    {
+     "text": "And you didn't report it?",
+     "to": "kow_report"
+    },
+    {
+     "text": "Thanks, Corporal.",
+     "to": null
+    }
+   ]
+  },
+  "kow_time": {
+   "speaker": "Cpl. Hank Kowalski",
+   "text": "Ten. Ten-fifteen if the gate's slow. By eleven I figured the lieutenant had kept him.",
+   "choices": [
+    {
+     "text": "And you didn't report it?",
+     "to": "kow_report"
+    },
+    {
+     "text": "Thanks, Corporal.",
+     "to": null
+    }
+   ]
+  },
+  "kow_report": {
+   "speaker": "Cpl. Hank Kowalski",
+   "text": "I was going to. Look. A night run's supposed to have two men in the jeep. I was the second man. I had a truck up on blocks and I told him to go on without me.",
+   "choices": [
+    {
+     "text": "That stays between us. Which way did he go?",
+     "to": "kow_warm",
+     "set": [
+      "md.kow.talked",
+      "md.kow.kept"
+     ]
+    },
+    {
+     "text": "That has to go in my report. Which way did he go?",
+     "to": "kow_cold",
+     "set": [
+      "md.kow.talked",
+      "md.kow.reported"
+     ]
+    }
+   ]
+  },
+  "kow_warm": {
+   "speaker": "Cpl. Hank Kowalski",
+   "text": "Low road, by the creek. He said the village road had eyes on it. And listen, a fuel can walked off from the depot the same night. Whoever took it left a little chalk bird on the crate. Like a receipt.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "kow_cold": {
+   "speaker": "Cpl. Hank Kowalski",
+   "text": "Yeah. No, that's fair. Low road, by the creek. He didn't like the village road. Put that in too.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "kow_hub": {
+   "speaker": "Cpl. Hank Kowalski",
+   "text": "Any word?",
+   "choices": [
+    {
+     "text": "I found the jeep. He wasn't in it.",
+     "to": "kow_jeep",
+     "when": {
+      "all": [
+       "md.lead.jeep"
+      ],
+      "none": [
+       "md.frye.found"
+      ]
+     }
+    },
+    {
+     "text": "He's alive. He wants his coffee.",
+     "to": "kow_alive",
+     "when": {
+      "all": [
+       "md.frye.found"
+      ]
+     }
+    },
+    {
+     "text": "What would class 24 mean for your trucks?",
+     "to": "kow_class",
+     "when": {
+      "all": [
+       "md.dispatch.read"
+      ]
+     }
+    },
+    {
+     "text": "You said nothing about the second seat before.",
+     "to": "kow_report",
+     "when": {
+      "none": [
+       "md.kow.talked"
+      ]
+     }
+    },
+    {
+     "text": "Not yet.",
+     "to": null
+    }
+   ]
+  },
+  "kow_jeep": {
+   "speaker": "Cpl. Hank Kowalski",
+   "text": "Not in it. Okay. Okay, that's something. You don't leave a jeep unless you can walk, right?",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "kow_alive": {
+   "speaker": "Cpl. Hank Kowalski",
+   "text": "Oh, thank God. I'll make a fresh pot. This one's been on since last night and I think it's turned into axle grease.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "kow_class": {
+   "speaker": "Cpl. Hank Kowalski",
+   "text": "Trucks? No trouble. A Sherman? Only if you don't want the bridge back.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "auv_first": {
+   "speaker": "Voice behind the door",
+   "text": "The café is closed.",
+   "set": [
+    "md.auvray.contact"
+   ],
+   "choices": [
+    {
+     "text": "I'm looking for an American driver.",
+     "to": "auv_driver"
+    },
+    {
+     "text": "I saw the chalk swallow.",
+     "to": "auv_swallow",
+     "when": {
+      "all": [
+       "md.lead.mark"
+      ]
+     }
+    },
+    {
+     "text": "Sorry to bother you.",
+     "to": "auv_polite"
+    }
+   ]
+  },
+  "auv_driver": {
+   "speaker": "Voice behind the door",
+   "text": "Then look where Americans leave things. In ditches, mostly.",
+   "choices": [
+    {
+     "text": "I saw the chalk swallow.",
+     "to": "auv_swallow",
+     "when": {
+      "all": [
+       "md.lead.mark"
+      ]
+     }
+    },
+    {
+     "text": "He's in trouble, and so is anyone using that road tonight.",
+     "to": "auv_want"
+    },
+    {
+     "text": "Good night, then.",
+     "to": null
+    }
+   ]
+  },
+  "auv_polite": {
+   "speaker": "Voice behind the door",
+   "text": "That is new. Usually you people knock with the whole arm.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "auv_swallow": {
+   "speaker": "Voice behind the door",
+   "text": "Children draw birds.",
+   "choices": [
+    {
+     "text": "Then I won't mention what the children draw.",
+     "to": "auv_want",
+     "set": [
+      "md.trust.discreet"
+     ]
+    },
+    {
+     "text": "At night? On a fuel crate?",
+     "to": "auv_june"
+    }
+   ]
+  },
+  "auv_june": {
+   "speaker": "Voice behind the door",
+   "text": "You count our chalk. Do you count our roofs? In June we sent word to your side: German trucks, in our square, leaving at four. The aeroplanes came at six. The trucks had gone. We had not.",
+   "set": [
+    "md.auvray.june"
+   ],
+   "choices": [
+    {
+     "text": "I didn't know. I'm sorry.",
+     "to": "auv_want",
+     "set": [
+      "md.trust.heard"
+     ]
+    },
+    {
+     "text": "That wasn't me.",
+     "to": "auv_close"
+    }
+   ]
+  },
+  "auv_close": {
+   "speaker": "Voice behind the door",
+   "text": "No. It is never anybody. Come back when you have a question that is not an order.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "auv_want": {
+   "speaker": "Voice behind the door",
+   "text": "Suppose someone had a pouch. What would you do with it?",
+   "choices": [
+    {
+     "text": "Stop a column from driving onto a road nobody's checked today.",
+     "to": "auv_weigh",
+     "set": [
+      "md.trust.honest"
+     ]
+    },
+    {
+     "text": "I don't know what's in it. That's what scares me.",
+     "to": "auv_weigh",
+     "set": [
+      "md.trust.honest"
+     ]
+    },
+    {
+     "text": "It's Army property. Hand it over.",
+     "to": "auv_close"
+    }
+   ]
+  },
+  "auv_weigh": {
+   "speaker": "Voice behind the door",
+   "text": "Hm.",
+   "choices": [
+    {
+     "text": "(Wait.)",
+     "to": "auv_tell",
+     "when": {
+      "minTrust": 2
+     }
+    },
+    {
+     "text": "(Wait.)",
+     "to": "auv_notyet",
+     "when": {
+      "maxTrust": 1
+     }
+    }
+   ]
+  },
+  "auv_notyet": {
+   "speaker": "Voice behind the door",
+   "text": "Better. It is not enough. Bring me something true that I did not have to ask for.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "auv_hub": {
+   "speaker": "Voice behind the door",
+   "text": "You again.",
+   "choices": [
+    {
+     "text": "Two patrols are working the lanes by the village. Stay off the north lane.",
+     "to": "auv_warned",
+     "set": [
+      "md.trust.warned"
+     ],
+     "when": {
+      "all": [
+       "md.lead.wire"
+      ],
+      "none": [
+       "md.trust.warned"
+      ]
+     }
+    },
+    {
+     "text": "You were going to tell me about June.",
+     "to": "auv_june",
+     "when": {
+      "all": [
+       "md.lead.mark"
+      ],
+      "none": [
+       "md.trust.heard"
+      ]
+     }
+    },
+    {
+     "text": "I won't mention the swallow to anyone.",
+     "to": "auv_want",
+     "set": [
+      "md.trust.discreet"
+     ],
+     "when": {
+      "all": [
+       "md.lead.mark"
+      ],
+      "none": [
+       "md.trust.discreet",
+       "md.auvray.exposed"
+      ]
+     }
+    },
+    {
+     "text": "About that pouch.",
+     "to": "auv_want"
+    },
+    {
+     "text": "Just passing.",
+     "to": null
+    }
+   ]
+  },
+  "auv_warned": {
+   "speaker": "Voice behind the door",
+   "text": "You did not ask for anything first. I notice that.",
+   "choices": [
+    {
+     "text": "About that pouch.",
+     "to": "auv_want"
+    },
+    {
+     "text": "Be careful.",
+     "to": null
+    }
+   ]
+  },
+  "auv_tell": {
+   "speaker": "Voice behind the door",
+   "text": "Your driver has a broken wrist and a low opinion of our creek. He is in the low field past the clearing, to the south. The pouch is with him. We did not open it. We wanted to see whether you would come with a question or a rifle.",
+   "set": [
+    "md.frye.known"
+   ],
+   "choices": [
+    {
+     "text": "You could have told us.",
+     "to": "auv_could"
+    },
+    {
+     "text": "Thank you.",
+     "to": null
+    }
+   ]
+  },
+  "auv_could": {
+   "speaker": "Voice behind the door",
+   "text": "We told you things in June.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "auv_after": {
+   "speaker": "Voice behind the door",
+   "text": "So. Now you will write a report.",
+   "set": [
+    "md.auvray.parted"
+   ],
+   "choices": [
+    {
+     "text": "Not with your name in it.",
+     "to": "auv_promise",
+     "set": [
+      "md.auvray.promised"
+     ]
+    },
+    {
+     "text": "I have to write down what I know.",
+     "to": "auv_duty",
+     "set": [
+      "md.auvray.nopromise"
+     ]
+    }
+   ]
+  },
+  "auv_promise": {
+   "speaker": "Voice behind the door",
+   "text": "People promise. But you knocked quietly, so perhaps. The swallow means a safe door. Now you know something too.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "auv_duty": {
+   "speaker": "Voice behind the door",
+   "text": "Then write that we kept him warm. And give me until morning before you spell my name.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "auv_done": {
+   "speaker": "Voice behind the door",
+   "text": "The café is closed. But good evening.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "auv_gone": {
+   "speaker": "(No one answers)",
+   "text": "The shutters are barred from outside. The chalk swallow by the latch has been rubbed out with a thumb.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "auv_early": {
+   "speaker": "(No one answers)",
+   "text": "A back door, freshly swept. Somebody inside has just stopped talking.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "fry_found": {
+   "speaker": "T/5 Daniel Frye",
+   "text": "Please tell me you're from Miller, and that this isn't about the jeep.",
+   "set": [
+    "md.frye.found"
+   ],
+   "choices": [
+    {
+     "text": "It's a little about the jeep.",
+     "to": "fry_jeep"
+    },
+    {
+     "text": "Where's the pouch?",
+     "to": "fry_pouch"
+    },
+    {
+     "text": "Can you walk?",
+     "to": "fry_walk"
+    }
+   ]
+  },
+  "fry_jeep": {
+   "speaker": "T/5 Daniel Frye",
+   "text": "A tree came out of nowhere. Nobody believes that about trees.",
+   "choices": [
+    {
+     "text": "Where's the pouch?",
+     "to": "fry_pouch"
+    },
+    {
+     "text": "Can you walk?",
+     "to": "fry_walk"
+    }
+   ]
+  },
+  "fry_walk": {
+   "speaker": "T/5 Daniel Frye",
+   "text": "My legs are fine. It's the wrist. A lady splinted it with a wooden spoon and told me I was heavy.",
+   "choices": [
+    {
+     "text": "Where's the pouch?",
+     "to": "fry_pouch"
+    }
+   ]
+  },
+  "fry_pouch": {
+   "speaker": "T/5 Daniel Frye",
+   "text": "Under my good arm, seal and all. They never touched it. Go on, open it. Dusk's coming, and I'm not getting there first.",
+   "choices": [
+    {
+     "text": "(Open the dispatch.)",
+     "to": "fry_read",
+     "set": [
+      "md.dispatch.read"
+     ]
+    }
+   ]
+  },
+  "fry_read": {
+   "speaker": "The dispatch",
+   "text": "ENGINEERS, 1900 HRS. EAST TIMBER BRIDGE: EAST ABUTMENT UNDERCUT. REDUCED FROM CLASS 40 TO CLASS 24 UNTIL SHORED. NO ARMOR.",
+   "choices": [
+    {
+     "text": "Class 24. A Sherman's about 37 tons.",
+     "to": "fry_close"
+    },
+    {
+     "text": "I'll get this to Miller.",
+     "to": "fry_close"
+    }
+   ]
+  },
+  "fry_close": {
+   "speaker": "T/5 Daniel Frye",
+   "text": "So if I'd made it on time, they'd have had this all night. And if I hadn't ditched it, I'd have driven over that bridge first. I keep going round and round on that.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
+    }
+   ]
+  },
+  "fry_hub": {
+   "speaker": "T/5 Daniel Frye",
+   "text": "Still here. Still got the spoon.",
+   "choices": [
+    {
+     "text": "Where's the pouch?",
+     "to": "fry_pouch",
+     "when": {
+      "none": [
+       "md.dispatch.read"
+      ]
+     }
+    },
+    {
+     "text": "Sit tight.",
+     "to": null
+    }
+   ]
+  }
+ }
+}
