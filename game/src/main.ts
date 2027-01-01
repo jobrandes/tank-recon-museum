@@ -57,6 +57,7 @@ import {
 } from "./mission/openingPolish";
 import { createBinoLosChecker } from "./mission/binoLos";
 import { getClueSearchAreas, isClueWaypoint } from "./mission/searchAreas";
+import { createFryeEscortController } from "./mission/fryeEscort";
 
 type AppMode = "title" | "play" | "archive" | "mission";
 
@@ -518,6 +519,7 @@ async function bootstrap(): Promise<void> {
   const SPAWN_YAW = Math.atan2(-10.8 - SPAWN_X, -68.8 - SPAWN_Z);
   foot.spawnAt(SPAWN_X, SPAWN_Z, SPAWN_YAW, 0.03);
   const millerLabel = createOverheadNpcLabel("Lt. Arthur Miller", "HQ Officer");
+  const fryeEscort = createFryeEscortController();
   let binoLesson: ReturnType<typeof createBinoLesson> | null = null;
 
   // Optional plug-and-play assets from catalog
@@ -1922,8 +1924,19 @@ async function bootstrap(): Promise<void> {
         // Ensure md.started + md.frye.found are persisted even if the player reached Frye before prologue end
         const newlyFound = !hasStoryFlag(progress, "md.frye.found");
         applyPhase3Flags(["md.started", "md.frye.found"]);
-        if (newlyFound && getActiveMissionStage() !== 4) {
-          showBeatBanner("COURIER FOUND", "Return to Lt. Miller at HQ", 3400);
+        const fryeRoot = people.getNpcRoot("npc-frye");
+        if (fryeEscort.startSecondHalf(fryeRoot)) {
+          stealth.triggerClearingSweep(FRYE_CLEARING_POS.x, FRYE_CLEARING_POS.z);
+          showBeatBanner("SECOND HALF", "Patrol sweeping clearing — escort Frye or hide him for the Jeep", 4200);
+        } else if (!newlyFound && fryeEscort.getMode() !== "safe_hq") {
+          const nextMode = fryeEscort.toggleFollowOrHide();
+          showBeatBanner(
+            nextMode === "hidden" ? "FRYE HIDDEN" : "FRYE FOLLOWING",
+            nextMode === "hidden" ? "Bring the Willys Jeep to pick him up" : "Move slowly or crouch toward HQ",
+            3200
+          );
+          syncStoryTrackerUI();
+          return;
         }
         syncStoryTrackerUI();
         if (openNarrativeDialogue("npc-frye")) return;
@@ -2548,6 +2561,26 @@ async function bootstrap(): Promise<void> {
       openWorld.update(dt, elapsed);
       livingWorld.update(dt, elapsed, activePos);
       people.update(dt, elapsed, !foot.insideHq ? activePos : orbitTarget);
+      if (hasStoryFlag(progress, "md.frye.found")) {
+        const escortRes = fryeEscort.update(
+          dt,
+          activePos,
+          !activeVehicle && foot.crouching,
+          activeVehicle?.profile.id === "jeep",
+          MILLER_POS,
+          people.getNpcRoot("npc-frye")
+        );
+        if (escortRes.pickedUpByJeep) {
+          sound.success();
+          showBeatBanner("FRYE ABOARD", "Drive back to Farmhouse HQ", 3200);
+        }
+        if (escortRes.arrivedHq) {
+          sound.badgeUnlock();
+          applyPhase3Flags(["md.frye.at_hq"]);
+          showBeatBanner("FRYE SAFE AT HQ", "Report to Lt. Arthur Miller", 3800);
+          syncStoryTrackerUI();
+        }
+      }
       millerLabel.update(
         manager.camera,
         people.getNpcWorldPos("npc-farmhouse-lt"),
