@@ -67,6 +67,14 @@ export class FootController {
   private pendingYawDelta = 0;
   private pendingPitchDelta = 0;
 
+  // Reusable scratch vectors to avoid per-frame GC allocations on mobile
+  private readonly _tpPivot = new THREE.Vector3();
+  private readonly _tpDesired = new THREE.Vector3();
+  private readonly _tpSample = new THREE.Vector3();
+  private readonly _tpLook = new THREE.Vector3();
+  private readonly _fpPos = new THREE.Vector3();
+  private readonly _fpLook = new THREE.Vector3();
+
   // Exterior building doorway triggers (exact transformed center of Farmhouse HQ double doors)
   readonly farmhouseDoor = new THREE.Vector3(-15.23, 0, -72.29);
   readonly bunkerSlit = new THREE.Vector3(16.0, 0, -98.8);
@@ -334,7 +342,7 @@ export class FootController {
     const baseDist = this.insideHq ? 2.15 : 3.35;
     const crouchDrop = this.crouchBlend * 0.52;
     const pivotY = this.pos.y + (this.insideHq ? 1.54 : 1.62) - crouchDrop + bob * 0.25;
-    const pivot = new THREE.Vector3(
+    const pivot = this._tpPivot.set(
       this.pos.x + rx * shoulderOffset,
       pivotY,
       this.pos.z + rz * shoulderOffset
@@ -342,7 +350,7 @@ export class FootController {
 
     const horizDist = Math.max(1.1, baseDist * Math.cos(this.pitch * 0.65));
     const vertOffset = baseDist * Math.sin(this.pitch * 0.8) + 0.34;
-    const desired = new THREE.Vector3(
+    const desired = this._tpDesired.set(
       pivot.x - fx * horizDist,
       pivot.y + vertOffset,
       pivot.z - fz * horizDist
@@ -364,7 +372,7 @@ export class FootController {
     } else {
       // Sample along pivot -> desired to pull forward if a tree, boulder, or building blocks the camera
       const steps = 6;
-      const sample = new THREE.Vector3();
+      const sample = this._tpSample;
       let safeT = 1;
       for (let i = 1; i <= steps; i++) {
         const t = i / steps;
@@ -394,7 +402,7 @@ export class FootController {
       }
     }
 
-    const look = new THREE.Vector3(
+    const look = this._tpLook.set(
       pivot.x + fx * 6.5,
       pivot.y - 0.08 - Math.sin(this.pitch) * 4.5,
       pivot.z + fz * 6.5
@@ -699,12 +707,12 @@ export class FootController {
     const bobScale = THREE.MathUtils.lerp(1, 0.55, this.crouchBlend);
     const bob = this.speed > 0.35 ? Math.sin(this.bobTime) * 0.036 * bobScale : 0;
     const sway = this.speed > 0.35 ? Math.cos(this.bobTime * 0.5) * 0.015 * bobScale : 0;
-    const fpPos = new THREE.Vector3(
+    const fpPos = this._fpPos.set(
       this.pos.x + Math.cos(this.yaw) * sway,
       this.pos.y + eyeH + bob,
       this.pos.z - Math.sin(this.yaw) * sway
     );
-    const fpLook = new THREE.Vector3(
+    const fpLook = this._fpLook.set(
       this.pos.x + fx * 6,
       this.pos.y + (eyeH - 0.04) - Math.sin(this.pitch) * 4.5 + bob * 0.5,
       this.pos.z + fz * 6

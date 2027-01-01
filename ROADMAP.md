@@ -136,6 +136,15 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 ---
 
+## Sprint 23 — Mobile Perf, Payload Lock & Release Hygiene
+
+- [x] **Indoor Audio Bus Guard:** Disabled the fallback 1 s `clockTimer` tick inside Farmhouse HQ once `hq_lantern_hiss.m4a` is loaded so zero periodic timer/click fallback triggers indoors; wind fades to `0.0001` over `150 ms`, artillery muffled (`0.014`), `draft_synth` cues remain disabled (`game/src/audio/soundEngine.ts`)
+- [x] **Mobile Frame Allocation Win:** Reused 6 pre-allocated scratch `THREE.Vector3` instances (`_fpPos`, `_fpLook`, `_tpPivot`, `_tpDesired`, `_tpSample`, `_tpLook`) inside `FootController` camera/update hot loops to reduce per-frame GC spikes (`game/src/tank/footController.ts`)
+- [x] **Payload Audit (Deferred Decision):** Measured `game/public/assets/` (`models/` 31 MB, `characters/` 13 MB, `textures/gravel_dirt/` 9.6 MB, `hdris/field_overcast.hdr` 6.2 MB, `vehicles/` 3.7 MB, `audio/` 1.8 MB). Deferred the ~12.5 MB 1K `mud_damp` + `kloppenheim_07_puresky` swap until a dedicated visual A/B pass approves lighting & ground parity
+- [x] **Provenance & Release Hygiene:** Verified `ww2_tarp_supply` (`Free Standard`), Smithsonian metadata-only caveat, and legacy soldier/truck/jeep provenance notes are clearly logged in `docs/asset_credits.md`
+
+---
+
 ## Paused Scenery Sprints (On Hold per PO Decision)
 
 - [ ] *(Paused)* Terrain Elevation & Road Network (hills, dirt piles, berms, shell craters, expanded roads)

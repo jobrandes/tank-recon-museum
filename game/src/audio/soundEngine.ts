@@ -121,6 +121,11 @@ export class SoundEngine {
         "hq_lantern_hiss",
         this.hqActive ? this.lanternIndoorGain : 0.0001
       );
+      // Real lantern hiss is live — silence any fallback periodic clock tick timer indoors
+      if (this.clockTimer !== null) {
+        window.clearInterval(this.clockTimer);
+        this.clockTimer = null;
+      }
     }
     if (this.artilleryTimer === null && this.buffers.has("amb_artillery_mid")) {
       const schedule = () => {
@@ -725,8 +730,8 @@ export class SoundEngine {
       this.clockTimer = null;
     }
 
-    if (inside) {
-      // Quiet ticking wooden clock every 1.0 second
+    if (inside && !this.buffers.has("hq_lantern_hiss")) {
+      // Quiet ticking wooden clock fallback only if real `hq_lantern_hiss.m4a` hasn't loaded yet
       let tickPhase = false;
       this.clockTimer = window.setInterval(() => {
         if (!this.hqActive || this.muted || !this.ctx || !this.masterGain) return;
