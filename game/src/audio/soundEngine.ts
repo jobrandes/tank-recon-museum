@@ -87,13 +87,13 @@ export class SoundEngine {
     return gain;
   }
 
-  // Sprint 22.1 tuned ambient bed levels (wind attenuated ~-8 dB relative to footsteps)
+  // Sprint 22.1 tuned ambient bed levels (wind attenuated ~-8 dB outdoors, muted indoors over 150 ms)
   private readonly windOutdoorGain = 0.095;
   private readonly windDuckGain = 0.065;
-  private readonly windIndoorGain = 0.028;
+  private readonly windIndoorGain = 0.0001;
   private readonly artilleryOutdoorGain = 0.11;
-  private readonly artilleryIndoorGain = 0.024;
-  private readonly lanternIndoorGain = 0.020;
+  private readonly artilleryIndoorGain = 0.014;
+  private readonly lanternIndoorGain = 0.024;
 
   private startLoadedAmbience(): void {
     if (!this.ctx || !this.masterGain) return;
@@ -699,20 +699,23 @@ export class SoundEngine {
     if (this.ctx) {
       const t = this.ctx.currentTime;
       if (this.sampleLanternGain) {
-        this.sampleLanternGain.gain.setTargetAtTime(inside ? this.lanternIndoorGain : 0.0001, t, 0.35);
+        this.sampleLanternGain.gain.setTargetAtTime(inside ? this.lanternIndoorGain : 0.0001, t, 0.15);
       }
       if (this.sampleWindGain) {
         this.sampleWindGain.gain.setTargetAtTime(
           inside ? this.windIndoorGain : this.windActive ? this.windOutdoorGain : 0.0001,
           t,
-          0.45
+          0.15
         );
+      }
+      if (this.windGain) {
+        this.windGain.gain.setTargetAtTime(inside ? 0.0001 : this.windActive && !this.sampleWindGain ? 0.06 : 0.0001, t, 0.15);
       }
       if (this.sampleArtilleryFarGain) {
         this.sampleArtilleryFarGain.gain.setTargetAtTime(
           inside ? this.artilleryIndoorGain : this.windActive ? this.artilleryOutdoorGain : 0.0001,
           t,
-          0.45
+          0.15
         );
       }
     }
