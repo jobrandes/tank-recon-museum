@@ -77,6 +77,7 @@ import {
   createInvestigationModal,
   WITNESS_DIALOGUES,
 } from "./mission/investigation";
+import { createEscortBeatsController } from "./mission/escortBeats";
 
 type AppMode = "title" | "play" | "archive" | "mission";
 
@@ -544,6 +545,7 @@ async function bootstrap(): Promise<void> {
   const northLaneClosure = createNorthLaneClosure(openWorld.group, openWorld.colliders);
   const reportScreen = createReportScreen();
   const investigationModal = createInvestigationModal();
+  const escortBeats = createEscortBeatsController();
   let dawnScene: ReturnType<typeof createDawnSceneController> | null = null;
   let binoLesson: ReturnType<typeof createBinoLesson> | null = null;
 
@@ -1104,6 +1106,7 @@ async function bootstrap(): Promise<void> {
       !spottedModal.classList.contains("hidden") ||
       reportScreen.isOpen() ||
       investigationModal.isOpen() ||
+      escortBeats.isOpen() ||
       !debriefModal.classList.contains("hidden") ||
       !dialogueModal.classList.contains("hidden") ||
       !afterActionModal.classList.contains("hidden")
@@ -1577,6 +1580,7 @@ async function bootstrap(): Promise<void> {
     progress.fryeMode = undefined;
     progress.fryePos = undefined;
     fryeEscort.reset();
+    escortBeats.reset();
     people.getNpcRoot("npc-frye")?.position.copy(fryeEscort.getState().pos);
     fryeSpotCooldown = 0;
     northLaneClosure.clear();
@@ -2806,6 +2810,22 @@ async function bootstrap(): Promise<void> {
           MILLER_POS,
           people.getNpcRoot("npc-frye")
         );
+        escortBeats.update(activePos, fryeEscort.getMode(), modalOpen, {
+          onBanter: (line) => {
+            showBeatBanner("T/5 DANIEL FRYE", line, 4400);
+          },
+          onChoiceSelected: (action, resultLine) => {
+            if (action === "wait") {
+              fryeEscort.setMode("hidden");
+              fryeEscort.writeToSave(progress);
+              saveProgress(progress);
+            } else if (action === "crouch") {
+              if (!activeVehicle && !foot.crouching) foot.setCrouch(true);
+            }
+            showBeatBanner("T/5 DANIEL FRYE", resultLine, 4200);
+            syncStoryTrackerUI();
+          },
+        });
         if (fryeSpotCooldown > 0) fryeSpotCooldown -= dt;
         const fryeMode = fryeEscort.getMode();
         if (
