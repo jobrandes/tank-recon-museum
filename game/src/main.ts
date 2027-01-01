@@ -71,6 +71,12 @@ import {
   playDawnTransition,
 } from "./mission/dawnScene";
 import { installDevHook } from "./mission/devHook";
+import {
+  checkEmptyDecoyArea,
+  CLUE_READINGS,
+  createInvestigationModal,
+  WITNESS_DIALOGUES,
+} from "./mission/investigation";
 
 type AppMode = "title" | "play" | "archive" | "mission";
 
@@ -537,6 +543,7 @@ async function bootstrap(): Promise<void> {
   const alarmHud = createAlarmHudIndicator();
   const northLaneClosure = createNorthLaneClosure(openWorld.group, openWorld.colliders);
   const reportScreen = createReportScreen();
+  const investigationModal = createInvestigationModal();
   let dawnScene: ReturnType<typeof createDawnSceneController> | null = null;
   let binoLesson: ReturnType<typeof createBinoLesson> | null = null;
 
@@ -1096,6 +1103,7 @@ async function bootstrap(): Promise<void> {
       !badgeModal.classList.contains("hidden") ||
       !spottedModal.classList.contains("hidden") ||
       reportScreen.isOpen() ||
+      investigationModal.isOpen() ||
       !debriefModal.classList.contains("hidden") ||
       !dialogueModal.classList.contains("hidden") ||
       !afterActionModal.classList.contains("hidden")
@@ -2087,6 +2095,20 @@ async function bootstrap(): Promise<void> {
           if (openNarrativeDialogue("npc-motorpool-fuel")) return;
         }
       }
+      const witness = WITNESS_DIALOGUES[spec.id];
+      if (
+        witness &&
+        (hasStoryFlag(progress, "md.started") || storyStep >= 3 || getLeadsFoundCount() > 0) &&
+        !hasStoryFlag(progress, "md.frye.found")
+      ) {
+        investigationModal.openWitness(witness, progress, () => {
+          saveProgress(progress);
+          syncStoryTrackerUI();
+          applyTouchUi();
+        });
+        applyTouchUi();
+        return;
+      }
       openInfoToast(spec.role, spec.name, `“${spec.greeting}”`, spec.historicalNote, 6200);
       return;
     }
@@ -2140,6 +2162,30 @@ async function bootstrap(): Promise<void> {
         if (d.startsStoryIfPrologueDone && storyStep >= 3) {
           flagsToSet.push("md.started");
         }
+      }
+      const readingSpec = CLUE_READINGS[d.id];
+      if (readingSpec && !hasStoryFlag(progress, "md.frye.found")) {
+        applyPhase3Flags([getDiscoverySeenFlag(d.id)]);
+        if (d.unlockJournalId) unlockEntries([d.unlockJournalId]);
+        investigationModal.openClueReading(readingSpec, progress, (opt) => {
+          if (d.startsStoryIfPrologueDone && storyStep >= 3) {
+            setStoryFlag(progress, "md.started");
+          }
+          saveProgress(progress);
+          syncStoryTrackerUI();
+          applyTouchUi();
+          if (opt.isRight) {
+            if (canFindFrye(progress) && !hasStoryFlag(progress, "md.frye.found")) {
+              showBeatBanner("THE TRAIL LEADS SOUTH", "Search the clearing below Farmhouse HQ", 5200);
+            } else {
+              showBeatBanner("READING NOTED", opt.label, 3800);
+            }
+          } else {
+            showBeatBanner("SEARCH AREA UPDATED", opt.resultNote, 4200);
+          }
+        });
+        applyTouchUi();
+        return;
       }
       applyPhase3Flags(flagsToSet);
       if (d.unlockJournalId) unlockEntries([d.unlockJournalId]);
@@ -2713,6 +2759,12 @@ async function bootstrap(): Promise<void> {
         );
       }
       const dawnRes = dawnScene.update(dt, elapsed, activePos, progress);
+      const decoyRes = checkEmptyDecoyArea(activePos, progress);
+      if (decoyRes) {
+        saveProgress(progress);
+        syncStoryTrackerUI();
+        showBeatBanner(decoyRes.hintTitle.toUpperCase(), decoyRes.hintBody, 5200);
+      }
       if (dawnRes.revealed && dawnRes.state) {
         saveProgress(progress);
         syncStoryTrackerUI();

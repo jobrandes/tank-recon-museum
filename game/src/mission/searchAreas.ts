@@ -1,6 +1,7 @@
 import { canFindFrye, getUnfoundLeads, getDiscoveryWorldPos } from "../data/objectiveHierarchy";
 import { UNMARKED_DISCOVERIES } from "../data/phase3Dialogue";
 import type { SavedProgress } from "../data/saveStore";
+import { getActiveDecoySearchAreas } from "./investigation";
 
 export interface ClueSearchArea {
   id: string;
@@ -34,6 +35,9 @@ export function getClueSearchAreas(
   progress: SavedProgress,
   resolvePropPos?: (id: string) => { x: number; z: number } | null
 ): ClueSearchArea[] {
+  // Wrong clue readings place the search circle in the wrong place until checked or corrected
+  const decoys = getActiveDecoySearchAreas(progress);
+  if (decoys.length > 0) return decoys;
   // The clues agree: point at the clearing only, so the map has one clear answer
   if (canFindFrye(progress)) return [FRYE_SEARCH_AREA];
   const unfound = getUnfoundLeads(progress);

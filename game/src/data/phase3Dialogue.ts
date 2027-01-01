@@ -1,9 +1,11 @@
 import rawDialogue from "../../../docs/phase3_dialogue_nodes.json";
-import { hasStoryFlag, type SavedProgress } from "./saveStore";
+import { countTrustFlags, hasStoryFlag, type SavedProgress } from "./saveStore";
 
 export interface DialogueCondition {
   all?: string[];
   none?: string[];
+  minTrust?: number;
+  maxTrust?: number;
 }
 
 export interface DialogueChoice {
@@ -126,6 +128,11 @@ export function conditionMatches(progress: SavedProgress, cond?: DialogueConditi
   if (!cond) return true;
   if (cond.all && cond.all.some((f) => !hasStoryFlag(progress, f))) return false;
   if (cond.none && cond.none.some((f) => hasStoryFlag(progress, f))) return false;
+  if (cond.minTrust !== undefined || cond.maxTrust !== undefined) {
+    const trust = countTrustFlags(progress);
+    if (cond.minTrust !== undefined && trust < cond.minTrust) return false;
+    if (cond.maxTrust !== undefined && trust > cond.maxTrust) return false;
+  }
   return true;
 }
 

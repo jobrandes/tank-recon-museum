@@ -1013,9 +1013,26 @@
    ],
    "choices": [
     {
+     "text": "Which way back to your headquarters is safest?",
+     "to": "auv_patrol",
+     "when": {
+      "minTrust": 3
+     }
+    },
+    {
      "text": "You could have told us.",
      "to": "auv_could"
     },
+    {
+     "text": "Thank you.",
+     "to": null
+    }
+   ]
+  },
+  "auv_patrol": {
+   "speaker": "Voice behind the door",
+   "text": "Keep low by the hedge north of the clearing and wait until the patrol turns back toward the crossroads. And if he starts walking too fast, hide him and bring your small car.",
+   "choices": [
     {
      "text": "Thank you.",
      "to": null
