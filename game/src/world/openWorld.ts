@@ -252,7 +252,19 @@ function getRawTerrainHeight(x: number, z: number): number {
 }
 
 /** Analytic height function shared by terrain mesh, physics, props, and minimap. */
-export function getTerrainHeight(x: number, z: number): number {
+interface BocageBankSegment {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  halfW: number;
+  crestH: number;
+}
+
+const bocageSegments: BocageBankSegment[] = [];
+
+/** Base terrain height including timber bridge deck override, before bocage embankment height. */
+function getBaseTerrainHeight(x: number, z: number): number {
   const h = getRawTerrainHeight(x, z);
 
   // Timber bridge deck surface override (flat span over stream)
@@ -266,6 +278,39 @@ export function getTerrainHeight(x: number, z: number): number {
   }
 
   return h;
+}
+
+/** Smooth height contribution of nearby Normandy bocage embankments so players/NPCs never sink inside banks. */
+function getBocageHeightOffset(x: number, z: number): number {
+  let maxOff = 0;
+  for (let i = 0; i < bocageSegments.length; i++) {
+    const s = bocageSegments[i];
+    const vx = s.bx - s.ax;
+    const vz = s.bz - s.az;
+    const lenSq = vx * vx + vz * vz;
+    if (lenSq < 0.001) continue;
+    const tRaw = ((x - s.ax) * vx + (z - s.az) * vz) / lenSq;
+    if (tRaw <= 0 || tRaw >= 1) continue;
+    const px = s.ax + tRaw * vx;
+    const pz = s.az + tRaw * vz;
+    const lat = Math.hypot(x - px, z - pz);
+    if (lat >= s.halfW) continue;
+
+    const endTaper = THREE.MathUtils.smoothstep(tRaw, 0, 0.14) * THREE.MathUtils.smoothstep(1 - tRaw, 0, 0.14);
+    const u = lat / s.halfW; // 0 at center crest, 1 at skirt
+    let cross = 1.0;
+    if (u > 0.24) {
+      const k = (u - 0.24) / 0.76;
+      cross = Math.max(0, 1 - k * k * (3 - 2 * k));
+    }
+    const off = s.crestH * cross * endTaper;
+    if (off > maxOff) maxOff = off;
+  }
+  return maxOff;
+}
+
+export function getTerrainHeight(x: number, z: number): number {
+  return getBaseTerrainHeight(x, z) + getBocageHeightOffset(x, z);
 }
 
 /** Surface label for HUD/dust tinting. */
@@ -954,71 +999,91 @@ export class OpenWorld {
     };
 
     const bankMat = new THREE.MeshStandardMaterial({
-      color: 0x736b4e,
+      color: 0xffffff,
+      vertexColors: true,
       map: loadTex("diff.jpg", true),
       roughnessMap: loadTex("rough.jpg", false),
       normalMap: loadTex("nor_gl.jpg", false),
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      roughness: 0.96,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughness: 0.97,
       metalness: 0.0,
       side: THREE.DoubleSide,
     });
 
-    // Tapered rounded-top earthen berm profile (height ~1.55m above base, buried 0.75m deep)
+    bocageSegments.length = 0;
+
+    // Soft, wide mossy-earth hedgerow bank profile clothed in dense overlapping scanned shrubs
     const makeBankSection = (ax: number, az: number, bx: number, bz: number, halfW: number, crestH: number) => {
+      bocageSegments.push({ ax, az, bx, bz, halfW, crestH });
+
       const len = Math.hypot(bx - ax, bz - az);
-      const segs = Math.max(2, Math.round(len / 3.6));
+      const segs = Math.max(3, Math.round(len / 3.0));
       const dx = (bx - ax) / len;
       const dz = (bz - az) / len;
       const nx = -dz;
       const nz = dx;
 
-      // Cross-section offsets: left skirt -> left slope -> crest L -> crest R -> right slope -> right skirt
+      // Cross-section offsets: gentle grassy/soil skirts rising smoothly to a mossy crest
       const profile: Array<[number, number, number]> = [
-        [-halfW, -0.78, 0.0],
+        [-halfW, -0.45, 0.0],
         [-halfW * 0.62, crestH * 0.56, 0.25],
         [-halfW * 0.24, crestH, 0.42],
         [halfW * 0.24, crestH, 0.58],
         [halfW * 0.62, crestH * 0.56, 0.75],
-        [halfW, -0.78, 1.0],
+        [halfW, -0.45, 1.0],
       ];
 
       const positions: number[] = [];
       const uvs: number[] = [];
+      const colors: number[] = [];
       const indices: number[] = [];
       const cols = profile.length;
+      const soilCol = new THREE.Color("#6b5f46");
+      const mossCol = new THREE.Color("#4e6234");
+      const tmpCol = new THREE.Color();
 
       for (let i = 0; i <= segs; i++) {
         const t = i / segs;
         const cx = THREE.MathUtils.lerp(ax, bx, t);
         const cz = THREE.MathUtils.lerp(az, bz, t);
-        // Smooth taper down into the ground at both ends of each bank segment
         const endTaper = THREE.MathUtils.smoothstep(t, 0, 0.14) * THREE.MathUtils.smoothstep(1 - t, 0, 0.14);
-        const jitter = (rng() - 0.5) * 0.18;
+        const jitter = (rng() - 0.5) * 0.10;
 
         for (let j = 0; j < cols; j++) {
           const [lat, hOff, vCoord] = profile[j];
           const px = cx + nx * lat;
           const pz = cz + nz * lat;
-          const gy = getTerrainHeight(px, pz);
-          const py = hOff > 0 ? gy + (hOff + jitter) * endTaper - 0.12 * (1 - endTaper) : gy + hOff;
+          // Use base terrain height (without bocage) so banks never double-stack
+          const gy = getBaseTerrainHeight(px, pz);
+          const py = hOff > 0 ? gy + (hOff + jitter) * endTaper - 0.08 * (1 - endTaper) : gy + hOff;
           positions.push(px, py, pz);
-          uvs.push(t * (len / 5.5), vCoord);
+          uvs.push(t * (len / 4.8), vCoord);
+
+          // Blend earthy soil on lower skirts into mossy green along the crest
+          const isCrest = j === 2 || j === 3;
+          const isSlope = j === 1 || j === 4;
+          const patch = 0.85 + rng() * 0.3;
+          tmpCol.copy(soilCol).lerp(mossCol, isCrest ? 0.86 : isSlope ? 0.52 : 0.16).multiplyScalar(patch);
+          colors.push(tmpCol.r, tmpCol.g, tmpCol.b);
         }
 
-        // Top the crest with dense hedgerow shrubs (pushed into shrubPlacements so scanned_shrub.glb renders them!)
+        // Clothe the bank crest & shoulders in dense overlapping scanned_shrub.glb hedge clusters
         if (i > 0 && i < segs) {
-          const crestY = getTerrainHeight(cx, cz) + crestH * endTaper - 0.30;
-          const countOnNode = 2 + (rng() > 0.35 ? 1 : 0);
+          const baseCrestY = getBaseTerrainHeight(cx, cz) + crestH * endTaper;
+          const countOnNode = 4 + (rng() > 0.45 ? 1 : 0);
           for (let k = 0; k < countOnNode; k++) {
-            const ox = nx * (rng() - 0.5) * halfW * 0.78 + dx * (rng() - 0.5) * 1.8;
-            const oz = nz * (rng() - 0.5) * halfW * 0.78 + dz * (rng() - 0.5) * 1.8;
-            const s = 1.15 + rng() * 0.72;
-            const tint = new THREE.Color().setHSL(0.22 + (rng() - 0.5) * 0.04, 0.24 + rng() * 0.12, 0.58 + rng() * 0.22);
+            const latFrac = (rng() - 0.5) * 1.15;
+            const ox = nx * latFrac * halfW * 0.65 + dx * (rng() - 0.5) * 2.4;
+            const oz = nz * latFrac * halfW * 0.65 + dz * (rng() - 0.5) * 2.4;
+            const sx = cx + ox;
+            const sz = cz + oz;
+            const s = 1.55 + rng() * 0.92;
+            const sideDrop = Math.min(1, Math.abs(latFrac)) * crestH * 0.42;
+            const tint = new THREE.Color().setHSL(0.22 + (rng() - 0.5) * 0.05, 0.25 + rng() * 0.14, 0.48 + rng() * 0.24);
             this.shrubPlacements.push({
-              x: cx + ox,
-              y: crestY - 0.14,
-              z: cz + oz,
+              x: sx,
+              y: baseCrestY - sideDrop - 0.34,
+              z: sz,
               scale: s,
               rotY: rng() * Math.PI * 2,
               tint,
@@ -1033,7 +1098,6 @@ export class OpenWorld {
           const b = a + 1;
           const c = (i + 1) * cols + j;
           const d = c + 1;
-          // Outward upward (+Y) triangle winding so embankments light naturally instead of rendering black
           indices.push(a, b, c, b, d, c);
         }
       }
@@ -1041,6 +1105,7 @@ export class OpenWorld {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
       geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
       geo.setIndex(indices);
       geo.computeVertexNormals();
 
@@ -1082,26 +1147,26 @@ export class OpenWorld {
       }
     };
 
-    // 1. Sunken lane connecting Farmhouse HQ <-> Village Crossroads
-    addFlankedLane(-30, -51, -74, -22, 9.6, [1, -1], 2.7, 1.55);
-    addFlankedLane(-78, -20, -116, 4, 9.8, [1, -1], 2.8, 1.62);
+    // 1. Sunken lane connecting Farmhouse HQ <-> Village Crossroads (lower, wider mossy banks)
+    addFlankedLane(-30, -51, -74, -22, 10.2, [1, -1], 3.3, 0.94);
+    addFlankedLane(-78, -20, -116, 4, 10.4, [1, -1], 3.4, 0.98);
 
     // 2. Village Crossroads East approach (framing village edge sightlines)
-    addFlankedLane(-114, 23, -58, 22, 9.6, [1, -1], 2.7, 1.58);
+    addFlankedLane(-114, 23, -58, 22, 10.2, [1, -1], 3.3, 0.95);
 
     // 3. Village Crossroads North Avenue (along patrol/hedge edge)
-    addFlankedLane(-146, -18, -140, -56, 9.8, [1, -1], 2.6, 1.48);
+    addFlankedLane(-146, -18, -140, -56, 10.4, [1, -1], 3.2, 0.90);
 
     // 4. Village Crossroads South Edge framing
-    addFlankedLane(-148, 56, -147, 94, 9.8, [1, -1], 2.6, 1.50);
+    addFlankedLane(-148, 56, -147, 94, 10.4, [1, -1], 3.2, 0.92);
 
     // 5. Farmhouse HQ South entry lane (open towards spawn for clean title sightline)
-    addFlankedLane(-18, -42, -13, -16, 10.2, [1], 2.5, 1.38);
-    addFlankedLane(10, -40, 12, -14, 10.5, [-1], 2.5, 1.38);
+    addFlankedLane(-18, -42, -13, -16, 10.6, [1], 3.1, 0.85);
+    addFlankedLane(10, -40, 12, -14, 10.8, [-1], 3.1, 0.85);
 
     // 6. Central valley approach leading toward the East timber bridge
-    addFlankedLane(-44, 19, -16, 14, 9.8, [1], 2.6, 1.45);
-    addFlankedLane(18, -5, 40, -24, 9.8, [-1], 2.5, 1.40);
+    addFlankedLane(-44, 19, -16, 14, 10.4, [1], 3.2, 0.90);
+    addFlankedLane(18, -5, 40, -24, 10.4, [-1], 3.1, 0.86);
 
     this.group.add(bocageGroup);
   }
