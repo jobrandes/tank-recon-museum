@@ -905,4 +905,62 @@ export class StealthPatrolSystem {
       concealedInCover: playerCrouching && maxGainRate === 0 && this.alertState === "unseen",
     };
   }
+
+  /** Direct Patrol Bravo to sweep toward a clearing coordinate (second half trigger). */
+  triggerClearingSweep(targetX: number, targetZ: number): void {
+    const p = this.patrols[1] ?? this.patrols[0];
+    if (!p) return;
+    p.waypoints = [
+      [targetX - 10, targetZ - 14],
+      [targetX + 4, targetZ - 2],
+      [targetX + 12, targetZ + 12],
+      [targetX - 12, targetZ + 8],
+    ];
+    p.wpIndex = 0;
+    p.waitTimer = 0;
+    p.speed = Math.max(p.speed, 2.35);
+  }
+
+  /** Number of active patrols currently deployed. */
+  getPatrolCount(): number {
+    return this.patrols.length;
+  }
+
+  /** Deploy an extra patrol reusing the first patrol's model when alarm escalates. */
+  spawnAlarmPatrol(waypoints: Array<[number, number]>): boolean {
+    if (this.patrols.length >= 3 || waypoints.length < 2) return false;
+    const template = this.patrols[0];
+    if (!template) return false;
+    const [sx, sz] = waypoints[0];
+    const sy = getTerrainHeight(sx, sz);
+    const root = template.root.clone(true);
+    root.name = "patrol-alarm";
+    root.position.set(sx, sy, sz);
+    const coneMat = template.coneMat.clone();
+    coneMat.color.setHex(0xd9534f);
+    coneMat.opacity = 0.24;
+    let coneMesh = template.coneMesh;
+    root.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.geometry === template.coneMesh.geometry) {
+        obj.material = coneMat;
+        coneMesh = obj;
+      }
+    });
+    this.group.add(root);
+    this.patrols.push({
+      id: "patrol-alarm",
+      label: "Alarm Patrol",
+      waypoints,
+      wpIndex: 1,
+      waitTimer: 0,
+      speed: 2.35,
+      pos: new THREE.Vector3(sx, sy, sz),
+      yaw: 0,
+      root,
+      coneMesh,
+      coneMat,
+      activeState: "walk",
+    });
+    return true;
+  }
 }

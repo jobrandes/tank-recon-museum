@@ -48,12 +48,19 @@ export async function tryLoadOptionalAsset(entry: CatalogEntry): Promise<LoadedC
   try {
     const probe = await fetch(entry.glbUrl, { method: "HEAD" });
     if (!probe.ok) return null;
+    const ct = probe.headers.get("content-type") ?? "";
+    if (ct.includes("text/html")) return null;
   } catch {
     return null;
   }
 
-  const loader = new GLTFLoader();
-  const gltf = await loader.loadAsync(entry.glbUrl);
+  let gltf;
+  try {
+    const loader = new GLTFLoader();
+    gltf = await loader.loadAsync(entry.glbUrl);
+  } catch {
+    return null;
+  }
   const root = gltf.scene;
   root.traverse((obj) => {
     if (obj instanceof THREE.Mesh) {

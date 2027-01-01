@@ -3,6 +3,7 @@ import type { ManagedVehicle, VehicleId } from "../vehicles/vehicleManager";
 
 export interface MinimapMissionGuidance {
   activeTarget: { x: number; z: number } | null;
+  searchAreas?: Array<{ x: number; z: number; radius: number }>;
   completedLeads?: Array<{ x: number; z: number }>;
   elapsed?: number;
 }
@@ -54,6 +55,25 @@ export class Minimap {
       ctx.beginPath();
       ctx.arc(r, r, r * frac, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    // Broad clue search areas (default non-guided mode)
+    if (guidance?.searchAreas && guidance.searchAreas.length > 0) {
+      const pxPerMeter = (this.size * 0.5) / MINIMAP_EXTENT;
+      for (const area of guidance.searchAreas) {
+        const [ax, ay] = this.worldToMap(area.x, area.z);
+        const areaR = Math.max(10, area.radius * pxPerMeter);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(ax, ay, areaR, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 207, 92, 0.16)";
+        ctx.fill();
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "rgba(255, 207, 92, 0.78)";
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // Completed mission leads (dimmed emerald markers so players see what's done)

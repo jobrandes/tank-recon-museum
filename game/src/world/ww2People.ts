@@ -282,6 +282,11 @@ export class WW2PeopleManager {
     return out;
   }
 
+  getNpcRoot(id: string): THREE.Object3D | null {
+    const found = this.npcs.find((n) => n.spec.id === id);
+    return found ? found.root : null;
+  }
+
   /** Hide floating NPC diamonds on the cinematic Title Screen. */
   setPinsVisible(visible: boolean): void {
     this.pinsVisible = visible;

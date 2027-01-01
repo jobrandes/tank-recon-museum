@@ -50,6 +50,17 @@ import {
   type ReconHudContext,
 } from "./data/objectiveHierarchy";
 import { SoundEngine } from "./audio/soundEngine";
+import {
+  applyDevOnlyUnlockButton,
+  createBinoLesson,
+  createOverheadNpcLabel,
+} from "./mission/openingPolish";
+import { createBinoLosChecker } from "./mission/binoLos";
+import { getClueSearchAreas, isClueWaypoint } from "./mission/searchAreas";
+import { createFryeEscortController } from "./mission/fryeEscort";
+import { createAlarmHudIndicator, handlePlayerSpotted } from "./mission/alarmEscalation";
+import { createReportScreen } from "./mission/reportScreen";
+import { createDawnSceneController, EAST_TIMBER_BRIDGE_POS } from "./mission/dawnScene";
 
 type AppMode = "title" | "play" | "archive" | "mission";
 
@@ -104,6 +115,7 @@ async function bootstrap(): Promise<void> {
   const settingReducedMotion = document.getElementById("setting-reduced-motion")!;
   const settingSubtitles = document.getElementById("setting-subtitles")!;
   const settingTouchToggle = document.getElementById("setting-touch-toggle")!;
+  const settingGuidedObjectives = document.getElementById("setting-guided-objectives")!;
   const settingsIngameActions = document.getElementById("settings-ingame-actions")!;
   const btnSettingsResume = document.getElementById("btn-settings-resume")!;
   const btnSettingsInspect = document.getElementById("btn-settings-inspect")!;
@@ -361,6 +373,7 @@ async function bootstrap(): Promise<void> {
   const manualSummaryText = document.getElementById("manual-summary-text")!;
   const manualBadgeChip = document.getElementById("manual-badge-chip")!;
   const manualUnlockAllBtn = document.getElementById("manual-unlock-all")!;
+  applyDevOnlyUnlockButton(manualUnlockAllBtn);
   const mdStatusStrip = document.getElementById("md-status-strip")!;
   const mdStripChapter = document.getElementById("md-strip-chapter")!;
   const mdStripCount = document.getElementById("md-strip-count")!;
@@ -503,11 +516,17 @@ async function bootstrap(): Promise<void> {
   };
   foot.onAutoDoorTransition = triggerHqDoorTransition;
 
-  // Spawn player at Crossroads/Farmhouse facing the parked Willys Jeep, Sherman & Farmhouse HQ
+  // Spawn player at Crossroads/Farmhouse facing the stone farmhouse with Lt. Miller squarely in view
   const SPAWN_X = -6.2;
   const SPAWN_Z = -56.5;
-  const SPAWN_YAW = 2.65; // looking gently NNW toward Jeep, Farmhouse & road bend
-  foot.spawnAt(SPAWN_X, SPAWN_Z, SPAWN_YAW, 0.08);
+  const SPAWN_YAW = Math.atan2(-10.8 - SPAWN_X, -68.8 - SPAWN_Z);
+  foot.spawnAt(SPAWN_X, SPAWN_Z, SPAWN_YAW, 0.03);
+  const millerLabel = createOverheadNpcLabel("Lt. Arthur Miller", "HQ Officer");
+  const fryeEscort = createFryeEscortController();
+  const alarmHud = createAlarmHudIndicator();
+  const reportScreen = createReportScreen();
+  let dawnScene: ReturnType<typeof createDawnSceneController> | null = null;
+  let binoLesson: ReturnType<typeof createBinoLesson> | null = null;
 
   // Optional plug-and-play assets from catalog
   const optionalActors: LoadedCatalogObject[] = [];
@@ -695,6 +714,9 @@ async function bootstrap(): Promise<void> {
         z: fryePos ? fryePos.z : FRYE_CLEARING_POS.z,
         label: "T/5 FRYE",
       };
+    }
+    if (stage === 5 && hasStoryFlag(progress, "md.report.signed") && !hasStoryFlag(progress, "md.dawn.seen")) {
+      return { x: EAST_TIMBER_BRIDGE_POS.x, z: EAST_TIMBER_BRIDGE_POS.z, label: "EAST BRIDGE" };
     }
     return null;
   }
@@ -890,6 +912,8 @@ async function bootstrap(): Promise<void> {
     document.body.classList.toggle("touch-ui", settings.touchUi);
     settingTouchToggle.classList.toggle("on", settings.touchUi);
     settingTouchToggle.setAttribute("aria-checked", String(settings.touchUi));
+    settingGuidedObjectives.classList.toggle("on", settings.guidedObjectives);
+    settingGuidedObjectives.setAttribute("aria-checked", String(settings.guidedObjectives));
     const showTouch =
       settings.touchUi &&
       mode === "play" &&
@@ -908,6 +932,7 @@ async function bootstrap(): Promise<void> {
       thumbstick.reset();
     }
     syncDialogueOverlayState();
+    binoLesson?.syncTouchMode(settings.touchUi);
     syncPortraitGuard();
   };
 
@@ -1014,6 +1039,12 @@ async function bootstrap(): Promise<void> {
     saveSettings(settings);
     syncSettingsUI();
   });
+  settingGuidedObjectives.addEventListener("click", () => {
+    sound.click();
+    settings.guidedObjectives = !settings.guidedObjectives;
+    saveSettings(settings);
+    syncSettingsUI();
+  });
 
   function isAnyModalOpen(): boolean {
     return (
@@ -1023,6 +1054,7 @@ async function bootstrap(): Promise<void> {
       !radioModal.classList.contains("hidden") ||
       !badgeModal.classList.contains("hidden") ||
       !spottedModal.classList.contains("hidden") ||
+      reportScreen.isOpen() ||
       !debriefModal.classList.contains("hidden") ||
       !dialogueModal.classList.contains("hidden") ||
       !afterActionModal.classList.contains("hidden")
@@ -1257,6 +1289,7 @@ async function bootstrap(): Promise<void> {
     binoTargetsLayer.appendChild(el);
     binoPinMap.set(bt.id, el);
   }
+  const binoLos = createBinoLosChecker(openWorld.group);
   binoSnapBtn.addEventListener("click", () => {
     sound.shutter();
     shutterFlash.classList.remove("hidden");
@@ -1265,7 +1298,9 @@ async function bootstrap(): Promise<void> {
     let bestDist = Infinity;
     for (const bt of binoTargets) {
       if (bt.isStealth !== binoFieldMode) continue;
-      const p = bt.getPos().project(manager.camera);
+      const worldPos = bt.getPos();
+      if (!binoLos.hasClearLineOfSight(manager.camera.position, worldPos)) continue;
+      const p = worldPos.project(manager.camera);
       if (p.z < -1 || p.z > 1) continue;
       const d = Math.hypot(p.x, p.y);
       if (d < 0.72 && d < bestDist) {
@@ -1289,6 +1324,7 @@ async function bootstrap(): Promise<void> {
   });
 
   function enterBinoculars(forceOp4 = false): void {
+    binoLesson?.markUsed();
     const distToOp4 = Math.hypot(foot.pos.x - 16, foot.pos.z + 99);
     binoFieldMode = !forceOp4 && distToOp4 > 28;
     binoActive = true;
@@ -1319,6 +1355,7 @@ async function bootstrap(): Promise<void> {
     sound.click();
     applyTouchUi();
   }
+  binoLesson = createBinoLesson(touchBinoBtn);
   binoExitBtn.addEventListener("click", exitBinoculars);
   touchCrouchBtn.addEventListener("click", () => {
     if (!fleet.activeId && !binoActive) toggleFootCrouch();
@@ -1591,6 +1628,13 @@ async function bootstrap(): Promise<void> {
           } else {
             dialogueModal.classList.add("hidden");
             applyTouchUi();
+            if (
+              nodeId === "mil_prologue_brief" ||
+              nodeId === "mil_prologue_detail" ||
+              nodeId === "mil_prologue_route"
+            ) {
+              binoLesson?.startLesson(settings.touchUi);
+            }
           }
         });
         dialogueChoicesEl.appendChild(btn);
@@ -1865,10 +1909,18 @@ async function bootstrap(): Promise<void> {
           openNarrativeNode("mil_prologue_brief");
           return;
         }
-        // 1b. In Stage 4 (courier found / dispatch read), go straight to Lt. Miller's report/ending dialogue
-        if (getActiveMissionStage() === 4) {
+        // 1b. In Stage 4 (courier found / dispatch read / dispatch lost), open structured Lt. Miller report screen
+        if (getActiveMissionStage() === 4 || hasStoryFlag(progress, "md.dispatch.lost")) {
           applyPhase3Flags(["md.started"]);
-          if (openNarrativeDialogue("npc-farmhouse-lt")) return;
+          reportScreen.open(progress, () => {
+            saveProgress(progress);
+            syncStoryTrackerUI();
+            applyTouchUi();
+            sound.click();
+            showBeatBanner("REPORT SIGNED", "Walk to East Timber Bridge at dawn", 4400);
+          });
+          applyTouchUi();
+          return;
         }
         // 1c. After all 3 Crossroads recon targets are tagged, deliver the seamless handoff into Missing Dispatch
         if (stealth.taggedCount >= stealth.targets.length && !hasStoryFlag(progress, "md.prologue.complete")) {
@@ -1890,8 +1942,19 @@ async function bootstrap(): Promise<void> {
         // Ensure md.started + md.frye.found are persisted even if the player reached Frye before prologue end
         const newlyFound = !hasStoryFlag(progress, "md.frye.found");
         applyPhase3Flags(["md.started", "md.frye.found"]);
-        if (newlyFound && getActiveMissionStage() !== 4) {
-          showBeatBanner("COURIER FOUND", "Return to Lt. Miller at HQ", 3400);
+        const fryeRoot = people.getNpcRoot("npc-frye");
+        if (fryeEscort.startSecondHalf(fryeRoot)) {
+          stealth.triggerClearingSweep(FRYE_CLEARING_POS.x, FRYE_CLEARING_POS.z);
+          showBeatBanner("SECOND HALF", "Patrol sweeping clearing — escort Frye or hide him for the Jeep", 4200);
+        } else if (!newlyFound && fryeEscort.getMode() !== "safe_hq") {
+          const nextMode = fryeEscort.toggleFollowOrHide();
+          showBeatBanner(
+            nextMode === "hidden" ? "FRYE HIDDEN" : "FRYE FOLLOWING",
+            nextMode === "hidden" ? "Bring the Willys Jeep to pick him up" : "Move slowly or crouch toward HQ",
+            3200
+          );
+          syncStoryTrackerUI();
+          return;
         }
         syncStoryTrackerUI();
         if (openNarrativeDialogue("npc-frye")) return;
@@ -2513,9 +2576,64 @@ async function bootstrap(): Promise<void> {
       const activePos = activeVehicle ? activeVehicle.pos : foot.pos;
       const modalOpen = isAnyModalOpen();
 
+      // Initialize permanent dawn tableau once models exist
+      if (!dawnScene) {
+        dawnScene = createDawnSceneController(
+          openWorld.group,
+          fleet.getVehicle("truck").group,
+          fleet.getVehicle("sherman").group,
+          people.getNpcRoot("npc-farmhouse-guard")
+        );
+      }
+      const dawnRes = dawnScene.update(dt, elapsed, activePos, progress);
+      if (dawnRes.revealed && dawnRes.state) {
+        saveProgress(progress);
+        sound.badgeUnlock();
+        if (dawnRes.state === "trucks_wait") {
+          showBeatBanner(
+            "DAWN — EAST TIMBER BRIDGE",
+            "Trucks crossing while the Shermans wait for engineers",
+            5200
+          );
+        } else {
+          showBeatBanner(
+            "DAWN — EAST TIMBER BRIDGE",
+            "Sherman nose-down in the creek — crew safe on the bank",
+            5200
+          );
+        }
+      }
+
       openWorld.update(dt, elapsed);
       livingWorld.update(dt, elapsed, activePos);
       people.update(dt, elapsed, !foot.insideHq ? activePos : orbitTarget);
+      if (hasStoryFlag(progress, "md.frye.found")) {
+        const escortRes = fryeEscort.update(
+          dt,
+          activePos,
+          !activeVehicle && foot.crouching,
+          activeVehicle?.profile.id === "jeep",
+          MILLER_POS,
+          people.getNpcRoot("npc-frye")
+        );
+        if (escortRes.pickedUpByJeep) {
+          sound.success();
+          showBeatBanner("FRYE ABOARD", "Drive back to Farmhouse HQ", 3200);
+        }
+        if (escortRes.arrivedHq) {
+          sound.badgeUnlock();
+          applyPhase3Flags(["md.frye.at_hq"]);
+          showBeatBanner("FRYE SAFE AT HQ", "Report to Lt. Arthur Miller", 3800);
+          syncStoryTrackerUI();
+        }
+      }
+      millerLabel.update(
+        manager.camera,
+        people.getNpcWorldPos("npc-farmhouse-lt"),
+        mode === "play" && !foot.insideHq && !binoActive && !isAnyModalOpen(),
+        window.innerWidth,
+        window.innerHeight
+      );
       trackMarks.update(dt);
 
       // Update optional catalog actors
@@ -2567,7 +2685,8 @@ async function bootstrap(): Promise<void> {
         },
       ];
       const storyWp = getActiveStoryWaypoint();
-      if (storyWp) {
+      const hideExactClueMarker = isClueWaypoint(storyWp) && !settings.guidedObjectives;
+      if (storyWp && !hideExactClueMarker) {
         const wpDist = Math.round(Math.hypot(storyWp.x - activePos.x, storyWp.z - activePos.z));
         items.push({
           icon: "★",
@@ -2578,8 +2697,8 @@ async function bootstrap(): Promise<void> {
         });
       }
 
-      // Update diegetic 3D active mission beacon (hidden while inside HQ)
-      if (storyWp && !foot.insideHq) {
+      // Update diegetic 3D active mission beacon (hidden for clues unless Guided objectives is on, and while inside HQ)
+      if (storyWp && !hideExactClueMarker && !foot.insideHq) {
         const by = getTerrainHeight(storyWp.x, storyWp.z);
         missionBeaconGroup.position.set(storyWp.x, by, storyWp.z);
         missionBeaconGroup.visible = true;
@@ -2592,7 +2711,8 @@ async function bootstrap(): Promise<void> {
       }
 
       const minimapGuidance = {
-        activeTarget: storyWp ? { x: storyWp.x, z: storyWp.z } : null,
+        activeTarget: storyWp && !hideExactClueMarker ? { x: storyWp.x, z: storyWp.z } : null,
+        searchAreas: hideExactClueMarker ? getClueSearchAreas(progress, resolveLeadPropPos) : undefined,
         completedLeads: getCompletedLeadPositions(),
         elapsed,
       };
@@ -2735,9 +2855,10 @@ async function bootstrap(): Promise<void> {
             continue;
           }
           const worldPt = bt.getPos();
+          const hasLos = binoLos.hasClearLineOfSight(manager.camera.position, worldPt);
           const distM = Math.round(manager.camera.position.distanceTo(worldPt));
           worldPt.project(manager.camera);
-          const vis = worldPt.z >= -1 && worldPt.z <= 1;
+          const vis = hasLos && worldPt.z >= -1 && worldPt.z <= 1;
           el.style.display = vis ? "inline-flex" : "none";
           if (vis) {
             el.style.left = `${(worldPt.x * 0.5 + 0.5) * rect.width}px`;
@@ -2784,10 +2905,21 @@ async function bootstrap(): Promise<void> {
         if (binoStealth.justSpotted) {
           progress.everSpotted = true;
           progress.timesSpotted += 1;
+          const esc = handlePlayerSpotted(progress, stealth);
           saveProgress(progress);
+          alarmHud.sync(progress);
           exitBinoculars();
           sound.click();
-          openInfoToast("SPOTTED!", "Break line of sight", "Slip behind hedgerow cover or crouch (C) until the patrol loses you.", "", 2600);
+          if (esc.escapePos) {
+            foot.spawnAt(esc.escapePos.x, esc.escapePos.z, esc.escapePos.yaw, 0.04);
+          }
+          showBeatBanner(
+            esc.lostUnreadDispatch ? "ESCAPED — DISPATCH LOST" : "ALARM RAISED",
+            esc.secondPatrolDeployed
+              ? "North Lane closed — extra patrol deployed"
+              : "North Lane closed — slip back into cover",
+            4200
+          );
         }
         // Hide desktop keybind bar while on title/archive/bino/modal or on touch UI
         if (!keybindBar.classList.contains("hidden")) keybindBar.classList.add("hidden");
@@ -3022,8 +3154,20 @@ async function bootstrap(): Promise<void> {
         if (stealthRes.justSpotted) {
           progress.everSpotted = true;
           progress.timesSpotted += 1;
+          const esc = handlePlayerSpotted(progress, stealth);
           saveProgress(progress);
+          alarmHud.sync(progress);
           sound.click();
+          if (esc.escapePos) {
+            foot.spawnAt(esc.escapePos.x, esc.escapePos.z, esc.escapePos.yaw, 0.04);
+          }
+          showBeatBanner(
+            esc.lostUnreadDispatch ? "ESCAPED — DISPATCH LOST" : "ALARM RAISED",
+            esc.secondPatrolDeployed
+              ? "North Lane closed — extra patrol deployed"
+              : "North Lane closed — slip back into cover",
+            4200
+          );
         }
         if (stealthRes.recoveredFromSpotted) {
           sound.success();

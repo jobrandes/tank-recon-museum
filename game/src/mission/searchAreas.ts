@@ -1,0 +1,50 @@
+import { getUnfoundLeads, getDiscoveryWorldPos } from "../data/objectiveHierarchy";
+import { UNMARKED_DISCOVERIES } from "../data/phase3Dialogue";
+import type { SavedProgress } from "../data/saveStore";
+
+export interface ClueSearchArea {
+  id: string;
+  label: string;
+  x: number;
+  z: number;
+  radius: number;
+}
+
+/** Deterministic slight offsets so clues sit inside the search ring, not dead center. */
+const AREA_OFFSETS: Record<string, { dx: number; dz: number; radius: number }> = {
+  "disc-depot-swallow": { dx: -7, dz: 6, radius: 34 },
+  "disc-bridge-jeep": { dx: 8, dz: -6, radius: 36 },
+  "disc-north-wire": { dx: -6, dz: -8, radius: 34 },
+};
+
+/**
+ * Returns broad map search zones for unfound Missing Dispatch clues.
+ * Shown when the "Guided objectives" setting is off (the default).
+ */
+export function getClueSearchAreas(
+  progress: SavedProgress,
+  resolvePropPos?: (id: string) => { x: number; z: number } | null
+): ClueSearchArea[] {
+  const unfound = getUnfoundLeads(progress);
+  const out: ClueSearchArea[] = [];
+  for (const lead of unfound) {
+    const disc = UNMARKED_DISCOVERIES.find((d) => d.id === lead.discoveryId);
+    if (!disc) continue;
+    const pos = getDiscoveryWorldPos(disc.id, disc, resolvePropPos);
+    const offset = AREA_OFFSETS[disc.id] ?? { dx: 0, dz: 0, radius: 34 };
+    out.push({
+      id: disc.id,
+      label: lead.beatLabel,
+      x: pos.x + offset.dx,
+      z: pos.z + offset.dz,
+      radius: offset.radius,
+    });
+  }
+  return out;
+}
+
+/** Waypoints representing Missing Dispatch clue leads (hidden from beam/compass unless guided). */
+export function isClueWaypoint(wp: { label: string } | null): boolean {
+  if (!wp) return false;
+  return wp.label === "TRAIL" || wp.label === "CHALK MARK" || wp.label === "STALLED JEEP" || wp.label === "CUT WIRE";
+}
