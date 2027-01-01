@@ -921,6 +921,32 @@ export class StealthPatrolSystem {
     p.speed = Math.max(p.speed, 2.35);
   }
 
+  /** Check whether any active patrol currently has a clear line of sight on a world point (e.g., Frye). */
+  isPointSeenByPatrol(x: number, z: number, rangeFactor = 0.78): boolean {
+    const effRange = this.sightRangeBase * rangeFactor;
+    for (const p of this.patrols) {
+      const pdx = x - p.pos.x;
+      const pdz = z - p.pos.z;
+      const pDist = Math.hypot(pdx, pdz);
+      if (pDist > effRange) continue;
+      const fx = Math.sin(p.yaw);
+      const fz = Math.cos(p.yaw);
+      const dot = (pdx * fx + pdz * fz) / Math.max(0.001, pDist);
+      if (dot >= this.sightHalfAngleCos && this.hasLineOfSight(p.pos.x, p.pos.z, x, z)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Remove the dynamically spawned alarm patrol (used when starting a new recon run). */
+  removeAlarmPatrol(): void {
+    const idx = this.patrols.findIndex((p) => p.id === "patrol-alarm");
+    if (idx === -1) return;
+    const [removed] = this.patrols.splice(idx, 1);
+    this.group.remove(removed.root);
+  }
+
   /** Number of active patrols currently deployed. */
   getPatrolCount(): number {
     return this.patrols.length;

@@ -20,9 +20,13 @@ export const ALARM_PATROL_WAYPOINTS: Array<[number, number]> = [
 ];
 
 const NORTH_LANE_BARRIER_SPOTS: Array<{ x: number; z: number; rotY: number }> = [
+  { x: -105.9, z: -18.3, rotY: 0.42 },
+  { x: -108.7, z: -16.4, rotY: 0.42 },
   { x: -111.5, z: -14.5, rotY: 0.42 },
   { x: -114.2, z: -12.6, rotY: 0.36 },
   { x: -117.0, z: -10.8, rotY: 0.48 },
+  { x: -119.8, z: -9.0, rotY: 0.46 },
+  { x: -122.6, z: -7.2, rotY: 0.44 },
 ];
 
 const SAFE_ESCAPE_POS = { x: -74, z: -46, yaw: -0.6 };
@@ -64,6 +68,7 @@ function makeBarrierSawhorse(): THREE.Group {
 
 export interface NorthLaneClosureController {
   sync: (progress: SavedProgress, stealth: StealthPatrolSystem) => void;
+  clear: () => void;
 }
 
 export function createNorthLaneClosure(
@@ -76,6 +81,7 @@ export function createNorthLaneClosure(
   worldRoot.add(group);
 
   let deployed = false;
+  const addedColliders: CircleCollider[] = [];
 
   const deploy = () => {
     if (deployed) return;
@@ -86,8 +92,24 @@ export function createNorthLaneClosure(
       sh.position.set(spot.x, getTerrainHeight(spot.x, spot.z) - 0.02, spot.z);
       sh.rotation.y = spot.rotY;
       group.add(sh);
-      colliders.push({ x: spot.x, z: spot.z, radius: 1.45, kind: "prop" });
+      const col: CircleCollider = { x: spot.x, z: spot.z, radius: 1.55, kind: "prop" };
+      colliders.push(col);
+      addedColliders.push(col);
     }
+  };
+
+  const clear = () => {
+    if (!deployed) return;
+    deployed = false;
+    group.visible = false;
+    while (group.children.length > 0) {
+      group.remove(group.children[0]);
+    }
+    for (const col of addedColliders) {
+      const idx = colliders.indexOf(col);
+      if (idx !== -1) colliders.splice(idx, 1);
+    }
+    addedColliders.length = 0;
   };
 
   return {
@@ -97,6 +119,7 @@ export function createNorthLaneClosure(
         stealth.spawnAlarmPatrol(ALARM_PATROL_WAYPOINTS);
       }
     },
+    clear,
   };
 }
 

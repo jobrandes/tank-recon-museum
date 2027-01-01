@@ -531,6 +531,7 @@ async function bootstrap(): Promise<void> {
   foot.spawnAt(SPAWN_X, SPAWN_Z, SPAWN_YAW, 0.03);
   const millerLabel = createOverheadNpcLabel("Lt. Arthur Miller", "HQ Officer");
   const fryeEscort = createFryeEscortController();
+  let fryeSpotCooldown = 0;
   const alarmHud = createAlarmHudIndicator();
   const northLaneClosure = createNorthLaneClosure(openWorld.group, openWorld.colliders);
   const reportScreen = createReportScreen();
@@ -1539,6 +1540,12 @@ async function bootstrap(): Promise<void> {
     progress.fryeMode = undefined;
     progress.fryePos = undefined;
     fryeEscort.reset();
+    fryeSpotCooldown = 0;
+    northLaneClosure.clear();
+    stealth.removeAlarmPatrol();
+    alarmHud.sync(progress);
+    dawnScene?.clear();
+    manager.applyPreset(settings.lighting);
     saveProgress(progress);
     resetStealthRun(false);
     spottedVignette.classList.add("hidden");
@@ -1965,19 +1972,20 @@ async function bootstrap(): Promise<void> {
   }
 
   function canFindFrye(): boolean {
-    return (
+    if (hasStoryFlag(progress, "md.frye.found")) return true;
+    const leadCount =
+      (hasStoryFlag(progress, "md.lead.mark") ? 1 : 0) +
+      (hasStoryFlag(progress, "md.lead.jeep") ? 1 : 0) +
+      (hasStoryFlag(progress, "md.lead.wire") ? 1 : 0);
+    const hasWitness =
       hasStoryFlag(progress, "md.frye.known") ||
-      hasStoryFlag(progress, "md.frye.found") ||
-      hasStoryFlag(progress, "md.lead.mark") ||
-      hasStoryFlag(progress, "md.lead.jeep") ||
-      hasStoryFlag(progress, "md.lead.wire") ||
-      hasStoryFlag(progress, "md.kow.talked")
-    );
+      hasStoryFlag(progress, "md.kow.talked");
+    return leadCount >= 2 || (leadCount >= 1 && hasWitness);
   }
 
   function interactWithFrye(): void {
     if (!canFindFrye()) {
-      showBeatBanner("NO TRAIL YET", "Find a clue or ask a witness before searching the clearing", 3200);
+      showBeatBanner("NO TRAIL YET", "Find two clues, or one clue and a witness, before searching the clearing", 3400);
       return;
     }
     const newlyFound = !hasStoryFlag(progress, "md.frye.found");
@@ -2735,6 +2743,39 @@ async function bootstrap(): Promise<void> {
           MILLER_POS,
           people.getNpcRoot("npc-frye")
         );
+        if (fryeSpotCooldown > 0) fryeSpotCooldown -= dt;
+        const fryeMode = fryeEscort.getMode();
+        if (
+          !modalOpen &&
+          fryeSpotCooldown <= 0 &&
+          (fryeMode === "following" || fryeMode === "hidden")
+        ) {
+          const fPos = fryeEscort.getState().pos;
+          const rangeFactor = fryeMode === "hidden" ? 0.45 : 0.78;
+          if (stealth.isPointSeenByPatrol(fPos.x, fPos.z, rangeFactor)) {
+            fryeSpotCooldown = 6.0;
+            progress.everSpotted = true;
+            progress.timesSpotted += 1;
+            const esc = handlePlayerSpotted(progress, stealth);
+            saveProgress(progress);
+            alarmHud.sync(progress);
+            northLaneClosure.sync(progress, stealth);
+            sound.click();
+            showBeatBanner(
+              esc.lostUnreadDispatch ? "FRYE SPOTTED — DISPATCH LOST" : "FRYE SPOTTED",
+              esc.secondPatrolDeployed
+                ? "North Lane closed — extra patrol deployed"
+                : "Patrol saw Frye — get him moving to cover",
+              4200
+            );
+          }
+        }
+        if (escortRes.fellBehind) {
+          fryeEscort.writeToSave(progress);
+          saveProgress(progress);
+          showBeatBanner("FRYE STOPPED", "You got too far ahead — he is hiding behind cover", 3600);
+          syncStoryTrackerUI();
+        }
         if (escortRes.pickedUpByJeep) {
           fryeEscort.writeToSave(progress);
           saveProgress(progress);

@@ -180,24 +180,13 @@ export function createReportScreen(): ReportScreenController {
         dawnState = "column_hold";
       }
     } else if (selectedBridge === "hold") {
-      if (selectedStatus === "CONFIRMED") {
-        endingFlag = "md.ending.hold";
-        dawnState = "column_hold";
-      } else {
-        // Command overrides an unconfirmed hold and rolls on yesterday's map
-        endingFlag = "md.ending.yesterday";
-        dawnState = "sherman_creek";
-      }
+      // Both CONFIRMED and UNCONFIRMED holds keep the column safely west of the bridge
+      endingFlag = "md.ending.hold";
+      dawnState = "column_hold";
     } else {
-      // "fine"
-      if (selectedStatus === "CONFIRMED") {
-        endingFlag = "md.ending.yesterday";
-        dawnState = "sherman_creek";
-      } else {
-        // Miller holds an unconfirmed "clear" rather than risking armor
-        endingFlag = "md.ending.hold";
-        dawnState = "column_hold";
-      }
+      // "fine" — rolling on yesterday's map puts the Sherman in the creek (even if UNCONFIRMED)
+      endingFlag = "md.ending.yesterday";
+      dawnState = "sherman_creek";
     }
 
     clearStoryFlags(activeProgress, [
