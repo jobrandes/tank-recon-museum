@@ -1,0 +1,349 @@
+{
+ "checked": "2026-12-31",
+ "materials": [
+  {
+   "id": "white_sandstone_blocks_02",
+   "slot": "stone_caen",
+   "name": "White Sandstone Blocks 02",
+   "author": "Rob Tuytel",
+   "rank": "pick",
+   "tile_m": 2.0,
+   "source": "Poly Haven",
+   "license": "CC0 1.0",
+   "page": "https://polyhaven.com/a/white_sandstone_blocks_02",
+   "resolution": "1K (1024x1024) JPG",
+   "max_resolution": "8K",
+   "files": [
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_sandstone_blocks_02/white_sandstone_blocks_02_diff_1k.jpg",
+     "out": "diff.jpg",
+     "bytes": 910262,
+     "md5": "5a31e6268c764ffccc358420e3aa3fb5"
+    },
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_sandstone_blocks_02/white_sandstone_blocks_02_rough_1k.jpg",
+     "out": "rough.jpg",
+     "bytes": 635846,
+     "md5": "f156d297d94d0e327ec3cecdf9d80f96"
+    },
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_sandstone_blocks_02/white_sandstone_blocks_02_nor_gl_1k.jpg",
+     "out": "nor_gl.jpg",
+     "bytes": 826220,
+     "md5": "0de5ad6426e1415bc36d5d31c3a0f179"
+    }
+   ]
+  },
+  {
+   "id": "castle_wall_varriation",
+   "slot": "stone_rubble",
+   "name": "Castle Wall Variation",
+   "author": "Rob Tuytel",
+   "rank": "pick",
+   "tile_m": 2.0,
+   "source": "Poly Haven",
+   "license": "CC0 1.0",
+   "page": "https://polyhaven.com/a/castle_wall_varriation",
+   "resolution": "1K (1024x1024) JPG",
+   "max_resolution": "8K",
+   "files": [
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/castle_wall_varriation/castle_wall_varriation_diff_1k.jpg",
+     "out": "diff.jpg",
+     "bytes": 619014,
+     "md5": "1c02942823ee45f6fe7fd030f52ecde2"
+    },
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/castle_wall_varriation/castle_wall_varriation_rough_1k.jpg",
+     "out": "rough.jpg",
+     "bytes": 419820,
+     "md5": "55f2b863142e8f336d838efbf0934031"
+    },
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/castle_wall_varriation/castle_wall_varriation_nor_gl_1k.jpg",
+     "out": "nor_gl.jpg",
+     "bytes": 970942,
+     "md5": "45d5fee27cf3b2884c56a7a5b3c46c6d"
+    }
+   ]
+  },
+  {
+   "id": "white_rough_plaster",
+   "slot": "plaster_limewash",
+   "name": "White Rough Plaster",
+   "author": "Rob Tuytel",
+   "rank": "pick",
+   "tile_m": 1.0,
+   "source": "Poly Haven",
+   "license": "CC0 1.0",
+   "page": "https://polyhaven.com/a/white_rough_plaster",
+   "resolution": "1K (1024x1024) JPG",
+   "max_resolution": "8K",
+   "files": [
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_rough_plaster/white_rough_plaster_diff_1k.jpg",
+     "out": "diff.jpg",
+     "bytes": 726568,
+     "md5": "a64b86b48c25fb2247142a177d82df98"
+    },
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_rough_plaster/white_rough_plaster_rough_1k.jpg",
+     "out": "rough.jpg",
+     "bytes": 249222,
+     "md5": "5119b8fc9bb66c36e5369358f37f786f"
+    },
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_rough_plaster/white_rough_plaster_nor_gl_1k.jpg",
+     "out": "nor_gl.jpg",
+     "bytes": 814762,
+     "md5": "3908cf07f28f942983c12d36bda1792a"
+    }
+   ]
+  },
+  {
+   "id": "roof_slates_03",
+   "slot": "roof_slate",
+   "name": "Roof Slates 03",
+   "author": "Rob Tuytel",
+   "rank": "pick",
+   "tile_m": 3.0,
+   "source": "Poly Haven",
+   "license": "CC0 1.0",
+   "page": "https://polyhaven.com/a/roof_slates_03",
+   "resolution": "1K (1024x1024) JPG",
+   "max_resolution": "8K",
+   "files": [
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/roof_slates_03/roof_slates_03_diff_1k.jpg",
+     "out": "diff.jpg",
+     "bytes": 654296,
+     "md5": "b416c53d9720ff8b057631ccc6331bf3"
+    },
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/roof_slates_03/roof_slates_03_rough_1k.jpg",
+     "out": "rough.jpg",
+     "bytes": 12644,
+     "md5": "a9d3cec6ba6480e9aa18817d391a53d4"
+    },
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/roof_slates_03/roof_slates_03_nor_gl_1k.jpg",
+     "out": "nor_gl.jpg",
+     "bytes": 788841,
+     "md5": "bc28f302d4f9345ba462e19436aed93a"
+    }
+   ]
+  },
+  {
+   "id": "brown_mud_03",
+   "slot": "mud_damp",
+   "name": "Brown Mud 03",
+   "author": "Rob Tuytel",
+   "rank": "pick",
+   "tile_m": 1.3,
+   "source": "Poly Haven",
+   "license": "CC0 1.0",
+   "page": "https://polyhaven.com/a/brown_mud_03",
+   "resolution": "1K (1024x1024) JPG",
+   "max_resolution": "8K",
+   "files": [
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_03/brown_mud_03_diff_1k.jpg",
+     "out": "diff.jpg",
+     "bytes": 526262,
+     "md5": "b99d14c26debf660457b9497f2facec6"
+    },
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_03/brown_mud_03_rough_1k.jpg",
+     "out": "rough.jpg",
+     "bytes": 287221,
+     "md5": "856d543a9dc18df23cf1239a54025411"
+    },
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_03/brown_mud_03_nor_gl_1k.jpg",
+     "out": "nor_gl.jpg",
+     "bytes": 1229474,
+     "md5": "97e4449786551a25c69587a864be6eb3"
+    }
+   ]
+  },
+  {
+   "id": "muddy_tracks",
+   "slot": "mud_rutted",
+   "name": "Muddy Tracks",
+   "author": "Amal Kumar",
+   "rank": "pick",
+   "tile_m": 2.25,
+   "source": "Poly Haven",
+   "license": "CC0 1.0",
+   "page": "https://polyhaven.com/a/muddy_tracks",
+   "resolution": "1K (1024x1024) JPG",
+   "max_resolution": "8K",
+   "files": [
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/muddy_tracks/muddy_tracks_diff_1k.jpg",
+     "out": "diff.jpg",
+     "bytes": 717431,
+     "md5": "a0d904939720504810f60377c6463deb"
+    },
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/muddy_tracks/muddy_tracks_rough_1k.jpg",
+     "out": "rough.jpg",
+     "bytes": 741337,
+     "md5": "cb1f5d65864892760bf6c8668d2427fc"
+    },
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/muddy_tracks/muddy_tracks_nor_gl_1k.jpg",
+     "out": "nor_gl.jpg",
+     "bytes": 1311155,
+     "md5": "73598ec70cab540080a0521ac839435d"
+    }
+   ]
+  },
+  {
+   "id": "white_sandstone_bricks_03",
+   "slot": "stone_caen_alt",
+   "name": "White Sandstone Bricks 03",
+   "author": "Rob Tuytel",
+   "rank": "backup",
+   "tile_m": 2.0,
+   "source": "Poly Haven",
+   "license": "CC0 1.0",
+   "page": "https://polyhaven.com/a/white_sandstone_bricks_03",
+   "resolution": "1K (1024x1024) JPG",
+   "max_resolution": "8K",
+   "files": [
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_sandstone_bricks_03/white_sandstone_bricks_03_diff_1k.jpg",
+     "out": "diff.jpg",
+     "bytes": 572227,
+     "md5": "66a5b590dd1a7786219ac3de31958577"
+    },
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_sandstone_bricks_03/white_sandstone_bricks_03_rough_1k.jpg",
+     "out": "rough.jpg",
+     "bytes": 252020,
+     "md5": "f9f133042671e024d640f7ceb539691f"
+    },
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_sandstone_bricks_03/white_sandstone_bricks_03_nor_gl_1k.jpg",
+     "out": "nor_gl.jpg",
+     "bytes": 610903,
+     "md5": "630b80240908aeda36ba1a6f269bd284"
+    }
+   ]
+  },
+  {
+   "id": "RoofingTiles003",
+   "slot": "roof_slate_alt",
+   "name": "Roofing Tiles 003",
+   "author": "ambientCG",
+   "rank": "backup",
+   "source": "ambientCG",
+   "method": "procedural",
+   "license": "CC0 1.0",
+   "page": "https://ambientcg.com/a/RoofingTiles003",
+   "resolution": "1K JPG (zip)",
+   "files": [
+    {
+     "url": "https://ambientcg.com/get?file=RoofingTiles003_1K-JPG.zip",
+     "out": "RoofingTiles003_1K-JPG.zip",
+     "bytes": 7675939
+    }
+   ]
+  },
+  {
+   "id": "Plaster007",
+   "slot": "plaster_limewash_alt",
+   "name": "Plaster 007",
+   "author": "ambientCG",
+   "rank": "backup",
+   "source": "ambientCG",
+   "method": "photogrammetry",
+   "license": "CC0 1.0",
+   "page": "https://ambientcg.com/a/Plaster007",
+   "resolution": "1K JPG (zip)",
+   "files": [
+    {
+     "url": "https://ambientcg.com/get?file=Plaster007_1K-JPG.zip",
+     "out": "Plaster007_1K-JPG.zip",
+     "bytes": 8071422
+    }
+   ]
+  },
+  {
+   "id": "PaintedPlaster016",
+   "slot": "plaster_damaged_alt",
+   "name": "Painted Plaster 016",
+   "author": "ambientCG",
+   "rank": "backup",
+   "source": "ambientCG",
+   "method": "procedural",
+   "license": "CC0 1.0",
+   "page": "https://ambientcg.com/a/PaintedPlaster016",
+   "resolution": "1K JPG (zip)",
+   "files": [
+    {
+     "url": "https://ambientcg.com/get?file=PaintedPlaster016_1K-JPG.zip",
+     "out": "PaintedPlaster016_1K-JPG.zip",
+     "bytes": 9361420
+    }
+   ]
+  }
+ ],
+ "hdris": [
+  {
+   "id": "kloppenheim_07_puresky",
+   "name": "Kloppenheim 07 (Pure Sky)",
+   "author": "Greg Zaal, Jarod Guest",
+   "rank": "pick",
+   "source": "Poly Haven",
+   "license": "CC0 1.0",
+   "page": "https://polyhaven.com/a/kloppenheim_07_puresky",
+   "resolution": "1K HDR",
+   "files": [
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloppenheim_07_puresky_1k.hdr",
+     "out": "kloppenheim_07_puresky_1k.hdr",
+     "bytes": 1282823,
+     "md5": "63a735ad768ed8564fa19a19368ae2f4"
+    }
+   ]
+  },
+  {
+   "id": "kloofendal_overcast_puresky",
+   "name": "Kloofendal Overcast (Pure Sky)",
+   "author": "Greg Zaal",
+   "rank": "backup",
+   "source": "Poly Haven",
+   "license": "CC0 1.0",
+   "page": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+   "resolution": "1K HDR",
+   "files": [
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_overcast_puresky_1k.hdr",
+     "out": "kloofendal_overcast_puresky_1k.hdr",
+     "bytes": 1174053,
+     "md5": "d5c53f6432193893e7dc17eb65e67409"
+    }
+   ]
+  },
+  {
+   "id": "mud_road_puresky",
+   "name": "Mud Road (Pure Sky)",
+   "author": "Sergey Rudavin, Jarod Guest",
+   "rank": "backup",
+   "source": "Poly Haven",
+   "license": "CC0 1.0",
+   "page": "https://polyhaven.com/a/mud_road_puresky",
+   "resolution": "1K HDR",
+   "files": [
+    {
+     "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/mud_road_puresky_1k.hdr",
+     "out": "mud_road_puresky_1k.hdr",
+     "bytes": 1109840,
+     "md5": "297b64450baca1b573b20ed88b6b9a7d"
+    }
+   ]
+  }
+ ]
+}

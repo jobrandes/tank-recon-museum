@@ -1,0 +1,5 @@
+# Third-party downloads & processed candidates stay local until reviewed.
+audio/raw/*
+audio/ready/
+materials/
+!audio/raw/.gitkeep
