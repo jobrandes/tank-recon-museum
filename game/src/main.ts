@@ -38,9 +38,17 @@ import {
   FRYE_CLEARING_POS,
   PHASE3_ENDING_FLAGS,
   PHASE3_LEAD_FLAGS,
-  SEQUENTIAL_LEAD_ORDER,
   type UnmarkedDiscovery,
 } from "./data/phase3Dialogue";
+import {
+  getActiveMissionStage as resolveMissionStage,
+  getJournalBriefCopy,
+  getLeadWorldPositions,
+  getLeadsFoundCount as countLeadsFound,
+  getNearestUnfoundLead,
+  getObjectiveHudState,
+  type ReconHudContext,
+} from "./data/objectiveHierarchy";
 import { SoundEngine } from "./audio/soundEngine";
 
 type AppMode = "title" | "play" | "archive" | "mission";
@@ -78,6 +86,7 @@ async function bootstrap(): Promise<void> {
   const storyTracker = document.getElementById("story-tracker")!;
   const storyTag = document.getElementById("story-tag")!;
   const storyStepText = document.getElementById("story-step-text")!;
+  const storySupportText = document.getElementById("story-support-text")!;
   const spottedVignette = document.getElementById("spotted-vignette")!;
   const beatBanner = document.getElementById("beat-banner")!;
   const beatBannerKicker = document.getElementById("beat-banner-kicker")!;
@@ -577,81 +586,51 @@ async function bootstrap(): Promise<void> {
   }
 
   function getLeadsFoundCount(): number {
-    return PHASE3_LEAD_FLAGS.filter((f) => hasStoryFlag(progress, f)).length;
+    return countLeadsFound(progress);
   }
 
-  function getNextSequentialLead() {
-    for (const lead of SEQUENTIAL_LEAD_ORDER) {
-      if (!hasStoryFlag(progress, lead.flag)) {
-        const disc = UNMARKED_DISCOVERIES.find((d) => d.id === lead.discoveryId);
-        if (disc) {
-          const propPos = leadProps.getLeadWorldPos(disc.id);
-          return { ...lead, x: propPos ? propPos.x : disc.x, z: propPos ? propPos.z : disc.z };
-        }
-      }
-    }
-    return null;
+  function resolveLeadPropPos(discoveryId: string): { x: number; z: number } | null {
+    const propPos = leadProps.getLeadWorldPos(discoveryId);
+    return propPos ? { x: propPos.x, z: propPos.z } : null;
   }
 
   function getCompletedLeadPositions(): Array<{ x: number; z: number }> {
-    const out: Array<{ x: number; z: number }> = [];
-    for (const lead of SEQUENTIAL_LEAD_ORDER) {
-      if (hasStoryFlag(progress, lead.flag)) {
-        const disc = UNMARKED_DISCOVERIES.find((d) => d.id === lead.discoveryId);
-        if (disc) {
-          const propPos = leadProps.getLeadWorldPos(disc.id);
-          out.push({ x: propPos ? propPos.x : disc.x, z: propPos ? propPos.z : disc.z });
-        }
-      }
-    }
-    return out;
+    return getLeadWorldPositions(progress, true, resolveLeadPropPos).map((lead) => ({
+      x: lead.x,
+      z: lead.z,
+    }));
+  }
+
+  function getReconHudContext(): ReconHudContext {
+    const nextTarget = stealth.targets.find((t) => !t.tagged);
+    return {
+      taggedCount: stealth.taggedCount,
+      targetCount: stealth.targets.length,
+      nextTargetLabel: nextTarget ? nextTarget.shortLabel : null,
+      bridgeTagged: binoSpotted.has("bino-bridge"),
+    };
   }
 
   function getActiveMissionStage(): 1 | 2 | 3 | 4 | 5 {
-    const endingFlag = PHASE3_ENDING_FLAGS.find((f) => hasStoryFlag(progress, f));
-    if (endingFlag) return 5; // complete
-    if (storyStep === 0 && !hasStoryFlag(progress, "md.started")) return 1;
-    const leadsFound = getLeadsFoundCount();
-    const readyForExfil =
-      hasStoryFlag(progress, "md.dispatch.read") ||
-      (leadsFound >= PHASE3_LEAD_FLAGS.length && hasStoryFlag(progress, "md.frye.found"));
-    if (readyForExfil) return 4;
-    if (hasStoryFlag(progress, "md.started") || storyStep >= 3 || stealth.taggedCount >= stealth.targets.length) {
-      return 3;
-    }
-    return 2;
+    return resolveMissionStage(
+      progress,
+      storyStep,
+      stealth.taggedCount,
+      stealth.targets.length
+    );
+  }
+
+  function getPlayerWorldXZ(): { x: number; z: number } {
+    if (fleet.active) return { x: fleet.active.pos.x, z: fleet.active.pos.z };
+    return { x: foot.pos.x, z: foot.pos.z };
   }
 
   function syncStoryTrackerUI(): void {
-    const stage = getActiveMissionStage();
-    storyTracker.classList.toggle("complete", stage === 5);
-    if (stage === 1) {
-      storyTag.textContent = "STAGE 1/4";
-      storyStepText.textContent = "Report to Lt. Miller at Farmhouse HQ";
-    } else if (stage === 2) {
-      storyTag.textContent = "STAGE 2/4";
-      if (!binoSpotted.has("bino-bridge")) {
-        storyStepText.textContent = `OP-4: Tag bridge & patrols (${stealth.taggedCount}/${stealth.targets.length})`;
-      } else {
-        const nextTarget = stealth.targets.find((t) => !t.tagged);
-        storyStepText.textContent = nextTarget
-          ? `Tag ${nextTarget.shortLabel} (${stealth.taggedCount}/${stealth.targets.length})`
-          : `Recon East Timber Bridge (${stealth.taggedCount}/${stealth.targets.length})`;
-      }
-    } else if (stage === 3) {
-      const leadsFound = getLeadsFoundCount();
-      const nextLead = getNextSequentialLead();
-      storyTag.textContent = "STAGE 3/4";
-      storyStepText.textContent = nextLead
-        ? `Lead ${leadsFound + 1}/3: ${nextLead.beatLabel} (${leadsFound}/3)`
-        : `Locate T/5 Frye (${leadsFound}/${PHASE3_LEAD_FLAGS.length} leads)`;
-    } else if (stage === 4) {
-      storyTag.textContent = "STAGE 4/4";
-      storyStepText.textContent = "Exfiltrate to Lt. Miller & file your report";
-    } else {
-      storyTag.textContent = "COMPLETE";
-      storyStepText.textContent = "Recon report filed — Normandy open to explore";
-    }
+    const hud = getObjectiveHudState(progress, storyStep, getReconHudContext());
+    storyTracker.classList.toggle("complete", hud.complete);
+    storyTag.textContent = hud.tag;
+    storyStepText.textContent = hud.primary;
+    storySupportText.textContent = hud.support;
   }
 
   function advanceStoryStep(nextStep: number): void {
@@ -665,7 +644,7 @@ async function bootstrap(): Promise<void> {
       openInfoToast(
         "RECON UPDATE",
         "Bridge & Valley Logged",
-        "Check in at Motor Pool No. 2 or follow the 3 leads across Normandy to track down T/5 Frye."
+        "Check in at Motor Pool No. 2, then follow any trail you find to T/5 Frye. Leads can be taken in any order, or skipped."
       );
     } else if (storyStep === 3) {
       sound.badgeUnlock();
@@ -695,9 +674,20 @@ async function bootstrap(): Promise<void> {
       return { x: MOTOR_POOL_POS.x, z: MOTOR_POOL_POS.z, label: "MOTOR POOL" };
     }
     if (stage === 3) {
-      const nextLead = getNextSequentialLead();
-      if (nextLead) {
-        return { x: nextLead.x, z: nextLead.z, label: nextLead.compassLabel };
+      if (storyStep < 3 && !hasStoryFlag(progress, "md.started")) {
+        return { x: MOTOR_POOL_POS.x, z: MOTOR_POOL_POS.z, label: "MOTOR POOL" };
+      }
+      if (hasStoryFlag(progress, "md.frye.known")) {
+        const fryePos = people.getNpcWorldPos("npc-frye");
+        return {
+          x: fryePos ? fryePos.x : FRYE_CLEARING_POS.x,
+          z: fryePos ? fryePos.z : FRYE_CLEARING_POS.z,
+          label: "T/5 FRYE",
+        };
+      }
+      const nearestLead = getNearestUnfoundLead(progress, getPlayerWorldXZ(), resolveLeadPropPos);
+      if (nearestLead) {
+        return { x: nearestLead.x, z: nearestLead.z, label: "TRAIL" };
       }
       const fryePos = people.getNpcWorldPos("npc-frye");
       return {
@@ -785,21 +775,10 @@ async function bootstrap(): Promise<void> {
     });
 
     // Show Active Operation Brief in Lt. Miller's voice on the Current tab
-    const stage = getActiveMissionStage();
     if (activeJournalTab === "current") {
       journalCurrentBrief.classList.remove("hidden");
-      if (stage === 1) {
-        journalCurrentBrief.innerHTML = `<span class="brief-kicker">ACTIVE BRIEF • LT. ARTHUR MILLER</span><h3>Operation Crossroads</h3><p>“Command wants a clean picture of the village crossroads and the two approaches before dusk. Report to Farmhouse HQ for orders.”</p>`;
-      } else if (stage === 2) {
-        journalCurrentBrief.innerHTML = `<span class="brief-kicker">ACTIVE BRIEF • OP CROSSROADS (${stealth.taggedCount}/${stealth.targets.length} TAGGED)</span><h3>Village Edge Reconnaissance</h3><p>“North Lane roadblock, the hedge line south of the village, and the radio relay near the supply dump. Tag them from cover if you can.”</p>`;
-      } else if (stage === 3) {
-        const nextLead = getNextSequentialLead();
-        journalCurrentBrief.innerHTML = `<span class="brief-kicker">ACTIVE BRIEF • THE MISSING DISPATCH (${getLeadsFoundCount()}/3 LEADS)</span><h3>${nextLead ? `Next Lead: ${nextLead.beatLabel}` : "Locate T/5 Daniel Frye"}</h3><p>“T/5 Daniel Frye signed out at 2140 last night with a sealed pouch for the motor pool. Column moves at dusk on yesterday's map unless we find it.”</p>`;
-      } else if (stage === 4) {
-        journalCurrentBrief.innerHTML = `<span class="brief-kicker">ACTIVE BRIEF • EXFILTRATION</span><h3>Return to Farmhouse HQ</h3><p>“Bring what you found back to Lt. Arthur Miller. Tell him what you know, not what you'd like to be true.”</p>`;
-      } else {
-        journalCurrentBrief.innerHTML = `<span class="brief-kicker">OPERATION CLOSED</span><h3>${mdStatus.endingLabel}</h3><p>“Road's moving, more or less. There's still plenty out there nobody's written down, if you feel like walking.”</p>`;
-      }
+      const brief = getJournalBriefCopy(progress, storyStep, getReconHudContext());
+      journalCurrentBrief.innerHTML = `<span class="brief-kicker">${brief.kicker}</span><h3>${brief.title}</h3><p>${brief.body}</p>`;
     } else {
       journalCurrentBrief.classList.add("hidden");
     }
@@ -1979,12 +1958,8 @@ async function bootstrap(): Promise<void> {
       applyPhase3Flags(flagsToSet);
       if (d.unlockJournalId) unlockEntries([d.unlockJournalId]);
       if (isNewLead) {
-        const count = getLeadsFoundCount();
         const leadName = d.shortLabel ?? d.label;
-        showBeatBanner(
-          count >= PHASE3_LEAD_FLAGS.length ? "ALL 3 LEADS FOUND" : `LEAD ${count}/3 COMPLETE`,
-          count >= PHASE3_LEAD_FLAGS.length ? "Locate T/5 Frye" : leadName
-        );
+        showBeatBanner("TRAIL FOUND", leadName);
       }
       const tagLabel = d.flag ? `LEAD DISCOVERED • ${d.zone}` : `FIELD DISCOVERY • ${d.zone}`;
       openInfoToast(tagLabel, d.label, d.text, "", 7200);

@@ -2287,9 +2287,9 @@ body.portrait-blocked #prompt-stack {
   flex-direction: column;
   align-items: flex-start;
   gap: 0.16rem;
-  width: min(276px, calc(50vw - 185px));
-  min-width: 190px;
-  max-width: 296px;
+  width: min(312px, calc(50vw - 185px));
+  min-width: 210px;
+  max-width: 328px;
   height: auto;
   padding: 0.44rem 0.72rem 0.48rem 0.68rem;
   border-radius: 6px;
@@ -2346,6 +2346,19 @@ body.portrait-blocked #prompt-stack {
   color: rgba(243, 239, 230, 0.96);
   white-space: normal;
   overflow-wrap: break-word;
+}
+
+.story-support {
+  font-size: 0.64rem;
+  font-weight: 600;
+  line-height: 1.28;
+  color: rgba(216, 180, 108, 0.88);
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.story-tracker.complete .story-support {
+  color: rgba(140, 224, 163, 0.9);
 }
 
 /* Chapter Completion Banner (sleek, non-blocking) */
@@ -2722,7 +2735,7 @@ body.touch-ui .world-hud {
 body.touch-ui .world-hud .minimap-wrap {
   position: fixed;
   left: max(12px, env(safe-area-inset-left));
-  top: max(56px, calc(env(safe-area-inset-top) + 46px));
+  top: max(78px, calc(env(safe-area-inset-top) + 68px));
   padding: 3px;
 }
 
@@ -3212,8 +3225,12 @@ body.reduced-motion *::after {
     font-size: 0.68rem;
     line-height: 1.24;
   }
+  .story-support {
+    font-size: 0.58rem;
+    line-height: 1.22;
+  }
   .compass-bar {
-    top: max(70px, calc(env(safe-area-inset-top) + 62px)) !important;
+    top: max(86px, calc(env(safe-area-inset-top) + 78px)) !important;
     width: calc(100vw - 24px);
     height: 28px;
   }

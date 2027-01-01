@@ -46,7 +46,8 @@ export const PHASE3_LEAD_FLAGS = [
   "md.lead.wire",
 ] as const;
 
-export const SEQUENTIAL_LEAD_ORDER = [
+/** Missing Dispatch leads. Order is catalog-only; any lead may be found first or skipped. */
+export const PHASE3_LEADS = [
   {
     flag: "md.lead.mark",
     discoveryId: "disc-depot-swallow",
@@ -95,17 +96,13 @@ export function getMissingDispatchStatus(progress: SavedProgress): MissingDispat
   const leadsFound = PHASE3_LEAD_FLAGS.filter((f) => hasStoryFlag(progress, f)).length;
   const endingFlag = PHASE3_ENDING_FLAGS.find((f) => hasStoryFlag(progress, f)) ?? null;
 
-  let chapterLabel = "Prologue: Op Crossroads";
+  let chapterLabel = "Scout the sector";
   if (endingFlag) {
     chapterLabel = "Case Closed";
-  } else if (hasStoryFlag(progress, "md.complete")) {
-    chapterLabel = "Ch. 3: Return to Lt. Miller";
-  } else if (hasStoryFlag(progress, "md.frye.known") || hasStoryFlag(progress, "md.auvray.contact")) {
-    chapterLabel = "Ch. 2: Trace the Dispatch";
-  } else if (hasStoryFlag(progress, "md.started")) {
-    chapterLabel = "Ch. 1: Missing Dispatch";
-  } else if (progress.storyStep >= 3) {
-    chapterLabel = "Free Roam: Signals Open";
+  } else if (hasStoryFlag(progress, "md.complete") || hasStoryFlag(progress, "md.frye.found") || hasStoryFlag(progress, "md.dispatch.read")) {
+    chapterLabel = "Report to Lt. Miller";
+  } else if (hasStoryFlag(progress, "md.started") || progress.storyStep >= 3) {
+    chapterLabel = "Follow the trail";
   }
 
   return {

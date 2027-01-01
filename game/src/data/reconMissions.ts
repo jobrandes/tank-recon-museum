@@ -579,7 +579,7 @@ export const FIELD_MANUAL_ENTRIES: FieldManualEntry[] = [
     title: "The Chalk Swallow",
     period: "August 1944 (personal note)",
     location: "Old Supply Depot",
-    specLine: "Lead 1/3 • Depot Crate",
+    specLine: "Trail lead • Depot Crate",
     summary:
       "One fuel can missing from the stack by the depot wall. Drawn cleanly in white chalk on the corner plank is a small swallow — neat, unhurried, like a receipt left for someone who knows how to read it.",
     deeperReading:
@@ -598,7 +598,7 @@ export const FIELD_MANUAL_ENTRIES: FieldManualEntry[] = [
     title: "Low Road",
     period: "August 1944 (personal note)",
     location: "East Creek Bank",
-    specLine: "Lead 2/3 • Overturned Jeep",
+    specLine: "Trail lead • Overturned Jeep",
     summary:
       "Found the jeep rolled onto its side below the east bridge. Driver's seat empty, wool blanket missing. Someone got him out. The question is who, and why they didn't bring him the rest of the way to the motor pool.",
     deeperReading:
@@ -617,7 +617,7 @@ export const FIELD_MANUAL_ENTRIES: FieldManualEntry[] = [
     title: "Clean Cut on the North Lane",
     period: "August 1944 (personal note)",
     location: "North Lane Fence Line",
-    specLine: "Lead 3/3 • Cut Field Wire",
+    specLine: "Trail lead • Cut Field Wire",
     summary:
       "Field telephone wire trimmed clean with nippers, both ends tucked neatly beneath a flat stone. Shellfire chews a line; it doesn't fold it away. Somebody wanted that lane quiet before dusk.",
     deeperReading:
