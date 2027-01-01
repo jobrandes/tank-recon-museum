@@ -3226,7 +3226,7 @@ body.reduced-motion *::after {
 .frye-escort-pill {
   position: fixed;
   left: 50%;
-  top: max(68px, calc(env(safe-area-inset-top) + 58px));
+  bottom: max(50px, calc(env(safe-area-inset-bottom) + 46px));
   transform: translateX(-50%);
   z-index: 38;
   padding: 5px 14px;
@@ -3246,7 +3246,7 @@ body.reduced-motion *::after {
 .alarm-status-pill {
   position: fixed;
   left: 50%;
-  top: max(98px, calc(env(safe-area-inset-top) + 88px));
+  bottom: max(18px, calc(env(safe-area-inset-bottom) + 14px));
   transform: translateX(-50%);
   z-index: 38;
   padding: 4px 12px;
@@ -3349,6 +3349,12 @@ body.reduced-motion *::after {
   background: rgba(212, 168, 83, 0.24);
   border-color: #d4a853;
   color: #fff3d1;
+}
+
+.report-stamp-btn:disabled,
+#report-sign-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .report-footer {

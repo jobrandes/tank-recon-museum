@@ -95,10 +95,11 @@ export function createFryeEscortController(): FryeEscortController {
     }
     fryeObj.visible = true;
     state.pos.y = getTerrainHeight(state.pos.x, state.pos.z);
-    fryeObj.position.copy(state.pos);
-    // Crouch visual feedback without needing a separate animation clip
-    const targetScaleY = state.crouched || state.mode === "hidden" ? 0.64 : 1.0;
-    fryeObj.scale.y = THREE.MathUtils.lerp(fryeObj.scale.y || 1.0, targetScaleY, 0.22);
+    // Keep uniform scale (never squash the model); lower slightly into low cover when crouched/hidden
+    const isLow = state.crouched || state.mode === "hidden";
+    const targetYOffset = isLow ? -0.24 : 0;
+    fryeObj.position.set(state.pos.x, state.pos.y + targetYOffset, state.pos.z);
+    fryeObj.scale.set(1, 1, 1);
   };
 
   return {

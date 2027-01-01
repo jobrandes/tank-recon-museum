@@ -42,6 +42,14 @@ export function createBinoLesson(touchBinoBtn: HTMLElement | null): BinoLessonCo
   let active = false;
   let completed = false;
   let currentTouch = false;
+  let dismissTimer: number | null = null;
+
+  const clearTimer = () => {
+    if (dismissTimer !== null) {
+      window.clearTimeout(dismissTimer);
+      dismissTimer = null;
+    }
+  };
 
   const banner = document.createElement("div");
   banner.id = "bino-lesson-hint";
@@ -76,9 +84,18 @@ export function createBinoLesson(touchBinoBtn: HTMLElement | null): BinoLessonCo
       currentTouch = touchUi;
       active = true;
       render();
+      clearTimer();
+      // Drop the binocular hint automatically after 20 seconds if ignored
+      dismissTimer = window.setTimeout(() => {
+        completed = true;
+        active = false;
+        dismissTimer = null;
+        render();
+      }, 20_000);
     },
     markUsed() {
       if (completed && !active) return;
+      clearTimer();
       completed = true;
       active = false;
       render();
@@ -91,6 +108,7 @@ export function createBinoLesson(touchBinoBtn: HTMLElement | null): BinoLessonCo
       render();
     },
     destroy() {
+      clearTimer();
       banner.remove();
       touchBinoBtn?.classList.remove("bino-lesson-pulse");
     },
