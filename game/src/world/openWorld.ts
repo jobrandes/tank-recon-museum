@@ -344,7 +344,6 @@ export class OpenWorld {
   private lodSets: LodInstances[] = [];
   private treePlacements: InstancePlacement[] = [];
   private shrubPlacements: InstancePlacement[] = [];
-  private bocageHedgePlacements: InstancePlacement[] = [];
   private boulderPlacements: InstancePlacement[] = [];
   private grassPlacements: InstancePlacement[] = [];
 
@@ -1068,62 +1067,47 @@ export class OpenWorld {
           colors.push(tmpCol.r, tmpCol.g, tmpCol.b);
         }
 
-        // Wild August 1944 Normandy bocage mix: sparse dark-olive foliage pockets + airy scrub + real hedgerow trees!
+        // Sprint 21.5: Pure wild Normandy hedgerow mix — airy scanned_shrub understory + real deciduous trees
+        // (`ww2_hedge_bush.glb` spherical topiary completely removed).
         if (i > 0 && i < segs) {
-          const baseCrestY = getBaseTerrainHeight(cx, cz) + crestH * endTaper;
-
-          // 1) Sparse low foliage pocket (0–1 per node, heavily varied scale & dark olive tint — NO suburban topiary row!)
-          if (rng() > 0.48) {
-            const latFrac = (rng() - 0.5) * 1.1;
-            const ox = nx * latFrac * halfW * 0.58 + dx * (rng() - 0.5) * 2.8;
-            const oz = nz * latFrac * halfW * 0.58 + dz * (rng() - 0.5) * 2.8;
-            const s = 0.52 + rng() * 0.56;
-            const tint = new THREE.Color().setHSL(0.23 + (rng() - 0.5) * 0.04, 0.16 + rng() * 0.10, 0.30 + rng() * 0.14);
-            this.bocageHedgePlacements.push({
-              x: cx + ox,
-              y: baseCrestY - 0.36 - rng() * 0.18,
-              z: cz + oz,
-              scale: s,
-              rotY: rng() * Math.PI * 2,
-              tint,
-            });
-          }
-
-          // 2) Airy wild woody brush understory (`scanned_shrub.glb`) tucked along flanks
-          const scrubCount = 1 + (rng() > 0.45 ? 1 : 0);
+          // 1) Airy wild woody brush understory (`scanned_shrub.glb`), 2–3 per node along both flanks (1.3–2.2×)
+          const scrubCount = 2 + (rng() > 0.45 ? 1 : 0);
           for (let k = 0; k < scrubCount; k++) {
-            const latFrac = (rng() - 0.5) * 1.25;
-            const ox = nx * latFrac * halfW * 0.68 + dx * (rng() - 0.5) * 2.6;
-            const oz = nz * latFrac * halfW * 0.68 + dz * (rng() - 0.5) * 2.6;
-            const s = 0.95 + rng() * 0.85;
-            const tint = new THREE.Color().setHSL(0.22 + (rng() - 0.5) * 0.05, 0.18 + rng() * 0.12, 0.42 + rng() * 0.22);
+            const side = k % 2 === 0 ? -1 : 1;
+            const latFrac = side * (0.18 + rng() * 0.72);
+            const ox = nx * latFrac * halfW * 0.74 + dx * (rng() - 0.5) * 2.8;
+            const oz = nz * latFrac * halfW * 0.74 + dz * (rng() - 0.5) * 2.8;
+            const sx = cx + ox;
+            const sz = cz + oz;
+            const s = 1.3 + rng() * 0.9;
+            const tint = new THREE.Color().setHSL(0.22 + (rng() - 0.5) * 0.05, 0.20 + rng() * 0.12, 0.44 + rng() * 0.22);
             this.shrubPlacements.push({
-              x: cx + ox,
-              y: baseCrestY - 0.28 - Math.abs(latFrac) * 0.18,
-              z: cz + oz,
+              x: sx,
+              y: getTerrainHeight(sx, sz) - 0.16,
+              z: sz,
               scale: s,
               rotY: rng() * Math.PI * 2,
               tint,
             });
           }
 
-          // 3) Interleaved real deciduous hedgerow trees (`scanned_tree.glb`) breaking up the skyline organically
-          if (rng() > 0.72) {
-            const tx = cx + nx * (rng() - 0.5) * halfW * 0.48 + dx * (rng() - 0.5) * 2.2;
-            const tz = cz + nz * (rng() - 0.5) * halfW * 0.48 + dz * (rng() - 0.5) * 2.2;
+          // 2) Expanded real deciduous hedgerow trees (~1.5× denser, scale 0.75–1.35×, anchored cleanly into bank)
+          if (rng() > 0.54) {
+            const tx = cx + nx * (rng() - 0.5) * halfW * 0.55 + dx * (rng() - 0.5) * 2.4;
+            const tz = cz + nz * (rng() - 0.5) * halfW * 0.55 + dz * (rng() - 0.5) * 2.4;
             if (
               Math.hypot(tx + 14, tz + 76) > 16 &&
               Math.hypot(tx + 6.2, tz + 56.5) > 14 &&
-              !this.treePlacements.some((tp) => Math.hypot(tp.x - tx, tp.z - tz) < 6.8)
+              !this.treePlacements.some((tp) => Math.hypot(tp.x - tx, tp.z - tz) < 5.6)
             ) {
-              const s = 0.68 + rng() * 0.52;
+              const s = 0.75 + rng() * 0.60;
               const autumn = rng() > 0.86;
               const tTint = autumn
                 ? new THREE.Color().setHSL(0.11 + rng() * 0.03, 0.28, 0.58)
                 : new THREE.Color().setHSL(0.24 + (rng() - 0.5) * 0.05, 0.16 + rng() * 0.10, 0.58 + rng() * 0.24);
               this.treePlacements.push({
                 x: tx,
-                y: baseCrestY - 0.22,
+                y: getTerrainHeight(tx, tz) - 0.12,
                 z: tz,
                 scale: s,
                 rotY: rng() * Math.PI * 2,
@@ -1189,26 +1173,26 @@ export class OpenWorld {
       }
     };
 
-    // 1. Sunken lane connecting Farmhouse HQ <-> Village Crossroads (soft, feathered grassy banks)
-    addFlankedLane(-30, -51, -74, -22, 10.4, [1, -1], 3.8, 0.68);
-    addFlankedLane(-78, -20, -116, 4, 10.6, [1, -1], 3.9, 0.70);
+    // 1. Sunken lane connecting Farmhouse HQ <-> Village Crossroads (low, wide feathered earth banks)
+    addFlankedLane(-30, -51, -74, -22, 10.6, [1, -1], 4.6, 0.42);
+    addFlankedLane(-78, -20, -116, 4, 10.8, [1, -1], 4.8, 0.45);
 
     // 2. Village Crossroads East approach (framing village edge sightlines)
-    addFlankedLane(-114, 23, -58, 22, 10.4, [1, -1], 3.8, 0.66);
+    addFlankedLane(-114, 23, -58, 22, 10.6, [1, -1], 4.6, 0.42);
 
     // 3. Village Crossroads North Avenue (along patrol/hedge edge)
-    addFlankedLane(-146, -18, -140, -56, 10.6, [1, -1], 3.6, 0.62);
+    addFlankedLane(-146, -18, -140, -56, 10.8, [1, -1], 4.4, 0.38);
 
     // 4. Village Crossroads South Edge framing
-    addFlankedLane(-148, 56, -147, 94, 10.6, [1, -1], 3.6, 0.64);
+    addFlankedLane(-148, 56, -147, 94, 10.8, [1, -1], 4.4, 0.40);
 
     // 5. Farmhouse HQ South entry lane (open towards spawn for clean title sightline)
-    addFlankedLane(-18, -42, -13, -16, 10.8, [1], 3.5, 0.58);
-    addFlankedLane(10, -40, 12, -14, 11.0, [-1], 3.5, 0.58);
+    addFlankedLane(-18, -42, -13, -16, 11.0, [1], 4.2, 0.34);
+    addFlankedLane(10, -40, 12, -14, 11.2, [-1], 4.2, 0.34);
 
     // 6. Central valley approach leading toward the East timber bridge
-    addFlankedLane(-44, 19, -16, 14, 10.6, [1], 3.6, 0.62);
-    addFlankedLane(18, -5, 40, -24, 10.6, [-1], 3.5, 0.58);
+    addFlankedLane(-44, 19, -16, 14, 10.8, [1], 4.4, 0.38);
+    addFlankedLane(18, -5, 40, -24, 10.8, [-1], 4.2, 0.32);
 
     this.group.add(bocageGroup);
   }
@@ -1566,7 +1550,6 @@ export class OpenWorld {
       windUniform: this.windUniform,
       trees: this.treePlacements,
       shrubs: this.shrubPlacements,
-      bocageHedges: this.bocageHedgePlacements,
       boulders: this.boulderPlacements,
       grass: this.grassPlacements,
       bunkerPos: { x: 16, y: getTerrainHeight(16, -104) - 0.15, z: -104, rotY: 0.25 },
