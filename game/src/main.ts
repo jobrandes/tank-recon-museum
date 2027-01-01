@@ -76,7 +76,6 @@ async function bootstrap(): Promise<void> {
   const storyTracker = document.getElementById("story-tracker")!;
   const storyTag = document.getElementById("story-tag")!;
   const storyStepText = document.getElementById("story-step-text")!;
-  const storyWpMeta = document.getElementById("story-wp-meta")!;
   const spottedVignette = document.getElementById("spotted-vignette")!;
   const missionCompleteBanner = document.getElementById("mission-complete-banner")!;
 
@@ -564,7 +563,6 @@ async function bootstrap(): Promise<void> {
     } else {
       storyTag.textContent = "COMPLETE";
       storyStepText.textContent = "Recon report filed — Normandy open to explore";
-      storyWpMeta.textContent = "";
     }
   }
 
@@ -591,13 +589,6 @@ async function bootstrap(): Promise<void> {
         completeBannerTimer = null;
       }, 6500);
     }
-  }
-
-  function getBearingCardinal(fromX: number, fromZ: number, toX: number, toZ: number): string {
-    const bearingRad = Math.atan2(toX - fromX, toZ - fromZ);
-    const deg = ((Math.round(THREE.MathUtils.radToDeg(Math.PI - bearingRad)) % 360) + 360) % 360;
-    const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-    return dirs[Math.round(deg / 45) % 8];
   }
 
   function getActiveStoryWaypoint(fromX?: number, fromZ?: number): { x: number; z: number; label: string } | null {
@@ -2375,8 +2366,6 @@ async function bootstrap(): Promise<void> {
       const storyWp = getActiveStoryWaypoint(activePos.x, activePos.z);
       if (storyWp) {
         const wpDist = Math.round(Math.hypot(storyWp.x - activePos.x, storyWp.z - activePos.z));
-        const wpCard = getBearingCardinal(activePos.x, activePos.z, storyWp.x, storyWp.z);
-        storyWpMeta.textContent = `${wpDist}m ${wpCard}`;
         items.push({
           icon: "★",
           label: `${storyWp.label} ${wpDist}m`,
@@ -2384,8 +2373,6 @@ async function bootstrap(): Promise<void> {
           cls: "mission",
           priority: 100,
         });
-      } else {
-        storyWpMeta.textContent = "";
       }
       if (!activeVehicle && !foot.insideHq) {
         for (const v of fleet.all) {
