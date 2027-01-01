@@ -48,6 +48,7 @@ export function createReportScreen(): ReportScreenController {
         <button id="report-close-btn" class="icon-btn large" title="Close">✕</button>
       </div>
       <p class="report-lead">Record what you are willing to sign your name to. Once filed, the column acts on it at dawn.</p>
+      <p id="report-miller-note" class="report-lead hidden" style="color:#f1c764;border-left:3px solid #d4a853;padding-left:0.65rem;">“Where is Frye? I can't stamp anything CONFIRMED without the courier here at HQ.”</p>
 
       <div class="report-section">
         <span class="report-label">1. East Timber Bridge</span>
@@ -99,6 +100,7 @@ export function createReportScreen(): ReportScreenController {
 
   const closeBtn = backdrop.querySelector("#report-close-btn") as HTMLButtonElement;
   const signBtn = backdrop.querySelector("#report-sign-btn") as HTMLButtonElement;
+  const millerNoteEl = backdrop.querySelector("#report-miller-note") as HTMLParagraphElement;
   const bridgeBtns = Array.from(backdrop.querySelectorAll<HTMLButtonElement>("[data-bridge]"));
   const statusBtns = Array.from(backdrop.querySelectorAll<HTMLButtonElement>("[data-status]"));
   const auvrayBtns = Array.from(backdrop.querySelectorAll<HTMLButtonElement>("[data-auvray]"));
@@ -130,6 +132,7 @@ export function createReportScreen(): ReportScreenController {
   }
   for (const s of statusBtns) {
     s.addEventListener("click", () => {
+      if (s.disabled) return;
       selectedStatus = s.dataset.status as BridgeConfirmation;
       syncSelectionUI();
     });
@@ -183,6 +186,9 @@ export function createReportScreen(): ReportScreenController {
     if (selectedAuvray === "name") {
       setStoryFlag(activeProgress, "md.auvray.exposed");
     }
+    if (!hasStoryFlag(activeProgress, "md.frye.at_hq")) {
+      setStoryFlag(activeProgress, "md.frye.abandoned");
+    }
 
     const cb = activeCallback;
     close();
@@ -200,7 +206,14 @@ export function createReportScreen(): ReportScreenController {
       activeProgress = progress;
       activeCallback = onSigned;
 
+      const fryeAtHq = hasStoryFlag(progress, "md.frye.at_hq");
       const hasDispatch = hasStoryFlag(progress, "md.dispatch.read");
+      millerNoteEl.classList.toggle("hidden", fryeAtHq);
+      const confirmedBtn = statusBtns.find((s) => s.dataset.status === "CONFIRMED");
+      if (confirmedBtn) {
+        confirmedBtn.disabled = !fryeAtHq;
+        confirmedBtn.classList.toggle("disabled", !fryeAtHq);
+      }
       const class24Btn = bridgeBtns.find((b) => b.dataset.bridge === "class24");
       if (class24Btn) {
         class24Btn.disabled = !hasDispatch;
@@ -208,7 +221,7 @@ export function createReportScreen(): ReportScreenController {
       }
 
       selectedBridge = hasDispatch ? "class24" : "hold";
-      selectedStatus = hasDispatch ? "CONFIRMED" : "UNCONFIRMED";
+      selectedStatus = hasDispatch && fryeAtHq ? "CONFIRMED" : "UNCONFIRMED";
       selectedAuvray = hasStoryFlag(progress, "md.auvray.exposed") ? "name" : "omit";
       syncSelectionUI();
 

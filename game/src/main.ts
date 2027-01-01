@@ -680,7 +680,19 @@ async function bootstrap(): Promise<void> {
   function getActiveStoryWaypoint(): { x: number; z: number; label: string } | null {
     const stage = getActiveMissionStage();
     if (stage === 1 || stage === 4) {
-      return { x: MILLER_POS.x, z: MILLER_POS.z, label: "LT. MILLER" };
+      if (stage === 4 && !hasStoryFlag(progress, "md.frye.at_hq") && fryeEscort.getMode() === "hidden") {
+        const fryePos = people.getNpcWorldPos("npc-frye");
+        return {
+          x: fryePos ? fryePos.x : FRYE_CLEARING_POS.x,
+          z: fryePos ? fryePos.z : FRYE_CLEARING_POS.z,
+          label: "T/5 FRYE",
+        };
+      }
+      return {
+        x: MILLER_POS.x,
+        z: MILLER_POS.z,
+        label: stage === 4 && !hasStoryFlag(progress, "md.frye.at_hq") ? "FARMHOUSE HQ" : "LT. MILLER",
+      };
     }
     if (stage === 2) {
       if (!binoSpotted.has("bino-bridge")) {
@@ -1568,7 +1580,11 @@ async function bootstrap(): Promise<void> {
       syncStoryTrackerUI();
     }
     if (!hadFryeFound && nowFryeFound && getActiveMissionStage() === 4) {
-      showBeatBanner("COURIER FOUND", "Return to Lt. Miller at HQ", 3400);
+      showBeatBanner(
+        "COURIER FOUND",
+        hasStoryFlag(progress, "md.frye.at_hq") ? "Report to Lt. Miller at HQ" : "Get Frye to HQ",
+        3400
+      );
     }
   }
 
