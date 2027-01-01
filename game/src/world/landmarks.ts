@@ -1121,12 +1121,224 @@ export function buildVillageCrossroads(
     .then((gltf) => {
       const realBarn = gltf.scene;
       realBarn.name = "NormandyRuralBarn";
+
+      // Procedural PBR weathered Normandy brick texture (zero stretching via box-projected UVs)
+      const makeBrickTextures = () => {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext("2d")!;
+        const b = document.createElement("canvas");
+        b.width = 512;
+        b.height = 512;
+        const bctx = b.getContext("2d")!;
+
+        // Mortar bed
+        ctx.fillStyle = "#8a8272";
+        ctx.fillRect(0, 0, 512, 512);
+        bctx.fillStyle = "#2d2d2d";
+        bctx.fillRect(0, 0, 512, 512);
+
+        const rows = 16;
+        const cols = 6;
+        const rowH = 512 / rows;
+        const colW = 512 / cols;
+        const palette = ["#8d553f", "#7e4c3a", "#995e45", "#764838", "#855240", "#6f4437"];
+        let seed = 1944;
+        const rand = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+
+        for (let r = 0; r < rows; r++) {
+          const offset = (r % 2) * (colW * 0.5);
+          for (let col = -1; col <= cols; col++) {
+            const x = col * colW + offset + 3;
+            const y = r * rowH + 3;
+            const w = colW - 6;
+            const h = rowH - 6;
+            const base = palette[Math.floor(rand() * palette.length)];
+            ctx.fillStyle = base;
+            ctx.fillRect(x, y, w, h);
+
+            // Subtle dampness / weathering mottling per brick
+            const shade = rand();
+            ctx.fillStyle = shade > 0.55 ? "rgba(38,30,24,0.18)" : "rgba(210,185,155,0.09)";
+            ctx.fillRect(x, y, w, h);
+
+            // Faint upper edge highlight
+            ctx.fillStyle = "rgba(235,212,188,0.08)";
+            ctx.fillRect(x, y, w, 3);
+
+            // Bump height per brick
+            const bv = 165 + Math.floor(rand() * 55);
+            bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+            bctx.fillRect(x, y, w, h);
+          }
+        }
+
+        // Subtle vertical rain-stain streaks
+        for (let i = 0; i < 18; i++) {
+          const sx = rand() * 512;
+          const sw = 12 + rand() * 28;
+          const grad = ctx.createLinearGradient(0, 0, 0, 512);
+          grad.addColorStop(0, "rgba(32,28,24,0.16)");
+          grad.addColorStop(0.5, "rgba(32,28,24,0.04)");
+          grad.addColorStop(1, "rgba(32,28,24,0.22)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(sx, 0, sw, 512);
+        }
+
+        const map = new THREE.CanvasTexture(c);
+        map.wrapS = map.wrapT = THREE.RepeatWrapping;
+        map.colorSpace = THREE.SRGBColorSpace;
+        const bumpMap = new THREE.CanvasTexture(b);
+        bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+        return { map, bumpMap };
+      };
+
+      // Procedural weathered Normandy plaster texture (adjacent walls / trim)
+      const makePlasterTexture = () => {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext("2d")!;
+        ctx.fillStyle = "#8a7863";
+        ctx.fillRect(0, 0, 512, 512);
+        let seed = 4408;
+        const rand = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        for (let i = 0; i < 240; i++) {
+          const px = rand() * 512;
+          const py = rand() * 512;
+          const pr = 10 + rand() * 44;
+          ctx.fillStyle =
+            rand() > 0.45 ? "rgba(58,48,38,0.06)" : "rgba(215,200,176,0.06)";
+          ctx.beginPath();
+          ctx.arc(px, py, pr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Subtle ground-dampness band at bottom
+        const damp = ctx.createLinearGradient(0, 320, 0, 512);
+        damp.addColorStop(0, "rgba(32,28,22,0)");
+        damp.addColorStop(1, "rgba(28,24,18,0.34)");
+        ctx.fillStyle = damp;
+        ctx.fillRect(0, 320, 512, 192);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      };
+
+      // World-scale box UV projection eliminates stretched bricks & pinched top frieze strips
+      const applyBoxUv = (mesh: THREE.Mesh, metersPerTile: number) => {
+        const geo = mesh.geometry;
+        const pos = geo.getAttribute("position");
+        if (!pos) return;
+        let norm = geo.getAttribute("normal");
+        if (!norm) {
+          geo.computeVertexNormals();
+          norm = geo.getAttribute("normal");
+        }
+        const uvArr = new Float32Array(pos.count * 2);
+        const s = 1 / Math.max(0.25, metersPerTile);
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const y = pos.getY(i);
+          const z = pos.getZ(i);
+          const ax = Math.abs(norm.getX(i));
+          const ay = Math.abs(norm.getY(i));
+          const az = Math.abs(norm.getZ(i));
+          if (ax >= ay && ax >= az) {
+            uvArr[i * 2] = z * s;
+            uvArr[i * 2 + 1] = y * s;
+          } else if (az >= ax && az >= ay) {
+            uvArr[i * 2] = x * s;
+            uvArr[i * 2 + 1] = y * s;
+          } else {
+            uvArr[i * 2] = x * s;
+            uvArr[i * 2 + 1] = z * s;
+          }
+        }
+        geo.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+      };
+
+      const { map: brickMap, bumpMap: brickBump } = makeBrickTextures();
+      const outpostBrickMat = new THREE.MeshStandardMaterial({
+        map: brickMap,
+        bumpMap: brickBump,
+        bumpScale: 0.035,
+        roughness: 0.88,
+        metalness: 0.02,
+      });
+      const outpostPlasterMat = new THREE.MeshStandardMaterial({
+        map: makePlasterTexture(),
+        roughness: 0.9,
+        metalness: 0.01,
+      });
+      const outpostSlateRoofMat = new THREE.MeshStandardMaterial({
+        color: 0x3b3d3e,
+        roughness: 0.86,
+        metalness: 0.06,
+      });
+      const outpostSlabMat = new THREE.MeshStandardMaterial({
+        color: 0x7a766c,
+        roughness: 0.92,
+        metalness: 0.02,
+      });
+      const outpostTimberMat = new THREE.MeshStandardMaterial({
+        color: 0x4b3b2b,
+        roughness: 0.86,
+        metalness: 0.02,
+      });
+      const outpostShutterMat = new THREE.MeshStandardMaterial({
+        color: 0x3d4638,
+        roughness: 0.84,
+        metalness: 0.04,
+      });
+      const outpostRecessMat = new THREE.MeshStandardMaterial({
+        color: 0x1c1814,
+        roughness: 0.96,
+      });
+
+      const hasParentNamed = (obj: THREE.Object3D, prefix: string): boolean => {
+        let cur: THREE.Object3D | null = obj;
+        while (cur) {
+          if (cur.name && cur.name.startsWith(prefix)) return true;
+          cur = cur.parent;
+        }
+        return false;
+      };
+
       realBarn.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
           obj.castShadow = true;
           obj.receiveShadow = true;
+
+          // Override stretched GLB wall/frieze/roof materials with calibrated PBR textures
+          if (hasParentNamed(obj, "barn_76")) {
+            applyBoxUv(obj, 1.55);
+            obj.material = outpostBrickMat;
+          } else if (hasParentNamed(obj, "Base_73")) {
+            obj.material = outpostSlabMat;
+          } else if (
+            hasParentNamed(obj, "roof_74") ||
+            hasParentNamed(obj, "roof 2_75") ||
+            hasParentNamed(obj, "roof 3_77")
+          ) {
+            obj.material = outpostSlateRoofMat;
+          } else if (hasParentNamed(obj, "Plane.")) {
+            applyBoxUv(obj, 2.2);
+            obj.material = outpostPlasterMat;
+          } else if (obj.material instanceof THREE.MeshStandardMaterial) {
+            obj.material.roughness = Math.max(obj.material.roughness, 0.78);
+          }
         }
       });
+
       realBarn.position.set(17.5, barnGroundY - 0.52, -14.5);
       realBarn.rotation.y = -0.35;
       realBarn.updateMatrixWorld(true);
@@ -1167,13 +1379,103 @@ export function buildVillageCrossroads(
       const skirtH = Math.max(2.6, skirtTopY - skirtBottomY);
       const foundationSkirt = new THREE.Mesh(
         new THREE.BoxGeometry(skirtW, skirtH, skirtD),
-        concreteMat
+        outpostSlabMat
       );
       foundationSkirt.position.set(skirtCX, skirtBottomY + skirtH * 0.5, skirtCZ);
       foundationSkirt.rotation.y = -0.35;
       foundationSkirt.castShadow = true;
       foundationSkirt.receiveShadow = true;
       root.add(foundationSkirt);
+
+      // Subtle ground-level AO dampness collar where the wall meets the Base_73 concrete slab
+      const aoCollar = new THREE.Mesh(
+        new THREE.BoxGeometry(skirtW * 0.96, 0.36, skirtD * 0.96),
+        new THREE.MeshBasicMaterial({
+          color: 0x181511,
+          transparent: true,
+          opacity: 0.22,
+          depthWrite: false,
+        })
+      );
+      aoCollar.position.set(skirtCX, slabTopY + 0.14, skirtCZ);
+      aoCollar.rotation.y = -0.35;
+      root.add(aoCollar);
+
+      // Clean recessed timber doorway & shuttered upper loft window trim on the main barn wall
+      const barnShellNode = realBarn.getObjectByName("barn_76");
+      if (barnShellNode) {
+        const localBox = new THREE.Box3().setFromObject(barnShellNode);
+        const sSize = localBox.getSize(new THREE.Vector3());
+        const sCenter = localBox.getCenter(new THREE.Vector3());
+        const trimGroup = new THREE.Group();
+        trimGroup.name = "OutpostArchitecturalTrim";
+        trimGroup.position.set(sCenter.x, localBox.min.y, localBox.max.z + 0.04);
+        trimGroup.rotation.y = -0.35;
+
+        // Recessed doorway frame + timber lintel
+        const doorW = Math.min(1.45, sSize.x * 0.2);
+        const doorH = Math.min(2.28, sSize.y * 0.42);
+        const doorRecess = new THREE.Mesh(
+          new THREE.BoxGeometry(doorW, doorH, 0.12),
+          outpostRecessMat
+        );
+        doorRecess.position.set(0, doorH * 0.5 + 0.04, -0.02);
+        trimGroup.add(doorRecess);
+
+        const doorPanel = new THREE.Mesh(
+          new THREE.BoxGeometry(doorW - 0.16, doorH - 0.12, 0.06),
+          outpostTimberMat
+        );
+        doorPanel.position.set(0, doorH * 0.5 + 0.04, 0.02);
+        doorPanel.castShadow = true;
+        trimGroup.add(doorPanel);
+
+        // Side jambs + top lintel
+        for (const sx of [-doorW * 0.5, doorW * 0.5]) {
+          const jamb = new THREE.Mesh(
+            new THREE.BoxGeometry(0.14, doorH + 0.14, 0.18),
+            outpostTimberMat
+          );
+          jamb.position.set(sx, doorH * 0.5 + 0.07, 0.05);
+          jamb.castShadow = true;
+          trimGroup.add(jamb);
+        }
+        const lintel = new THREE.Mesh(
+          new THREE.BoxGeometry(doorW + 0.36, 0.18, 0.22),
+          outpostTimberMat
+        );
+        lintel.position.set(0, doorH + 0.16, 0.06);
+        lintel.castShadow = true;
+        trimGroup.add(lintel);
+
+        // Inset upper loft window + weathered dark-olive shutters
+        const winY = doorH + Math.min(1.65, sSize.y * 0.3);
+        const winW = 1.05;
+        const winH = 1.1;
+        const winBack = new THREE.Mesh(
+          new THREE.BoxGeometry(winW, winH, 0.1),
+          outpostRecessMat
+        );
+        winBack.position.set(0, winY, 0.0);
+        trimGroup.add(winBack);
+        const winSill = new THREE.Mesh(
+          new THREE.BoxGeometry(winW + 0.24, 0.12, 0.22),
+          outpostSlabMat
+        );
+        winSill.position.set(0, winY - winH * 0.5 - 0.04, 0.06);
+        trimGroup.add(winSill);
+        for (const side of [-1, 1]) {
+          const shutter = new THREE.Mesh(
+            new THREE.BoxGeometry(0.42, winH, 0.06),
+            outpostShutterMat
+          );
+          shutter.position.set(side * (winW * 0.5 + 0.24), winY, 0.08);
+          shutter.castShadow = true;
+          trimGroup.add(shutter);
+        }
+
+        root.add(trimGroup);
+      }
 
       // Seat any wooden lookout ladder nodes flush onto the concrete porch/slab surface (slabTopY)
       const porchY = Math.max(minCornerY, baseNode ? baseBox.min.y + 0.08 : slabTopY);
