@@ -50,6 +50,11 @@ import {
   type ReconHudContext,
 } from "./data/objectiveHierarchy";
 import { SoundEngine } from "./audio/soundEngine";
+import {
+  applyDevOnlyUnlockButton,
+  createBinoLesson,
+  createOverheadNpcLabel,
+} from "./mission/openingPolish";
 
 type AppMode = "title" | "play" | "archive" | "mission";
 
@@ -361,6 +366,7 @@ async function bootstrap(): Promise<void> {
   const manualSummaryText = document.getElementById("manual-summary-text")!;
   const manualBadgeChip = document.getElementById("manual-badge-chip")!;
   const manualUnlockAllBtn = document.getElementById("manual-unlock-all")!;
+  applyDevOnlyUnlockButton(manualUnlockAllBtn);
   const mdStatusStrip = document.getElementById("md-status-strip")!;
   const mdStripChapter = document.getElementById("md-strip-chapter")!;
   const mdStripCount = document.getElementById("md-strip-count")!;
@@ -503,11 +509,13 @@ async function bootstrap(): Promise<void> {
   };
   foot.onAutoDoorTransition = triggerHqDoorTransition;
 
-  // Spawn player at Crossroads/Farmhouse facing the parked Willys Jeep, Sherman & Farmhouse HQ
+  // Spawn player at Crossroads/Farmhouse facing the stone farmhouse with Lt. Miller squarely in view
   const SPAWN_X = -6.2;
   const SPAWN_Z = -56.5;
-  const SPAWN_YAW = 2.65; // looking gently NNW toward Jeep, Farmhouse & road bend
-  foot.spawnAt(SPAWN_X, SPAWN_Z, SPAWN_YAW, 0.08);
+  const SPAWN_YAW = Math.atan2(-10.8 - SPAWN_X, -68.8 - SPAWN_Z);
+  foot.spawnAt(SPAWN_X, SPAWN_Z, SPAWN_YAW, 0.03);
+  const millerLabel = createOverheadNpcLabel("Lt. Arthur Miller", "HQ Officer");
+  let binoLesson: ReturnType<typeof createBinoLesson> | null = null;
 
   // Optional plug-and-play assets from catalog
   const optionalActors: LoadedCatalogObject[] = [];
@@ -908,6 +916,7 @@ async function bootstrap(): Promise<void> {
       thumbstick.reset();
     }
     syncDialogueOverlayState();
+    binoLesson?.syncTouchMode(settings.touchUi);
     syncPortraitGuard();
   };
 
@@ -1289,6 +1298,7 @@ async function bootstrap(): Promise<void> {
   });
 
   function enterBinoculars(forceOp4 = false): void {
+    binoLesson?.markUsed();
     const distToOp4 = Math.hypot(foot.pos.x - 16, foot.pos.z + 99);
     binoFieldMode = !forceOp4 && distToOp4 > 28;
     binoActive = true;
@@ -1319,6 +1329,7 @@ async function bootstrap(): Promise<void> {
     sound.click();
     applyTouchUi();
   }
+  binoLesson = createBinoLesson(touchBinoBtn);
   binoExitBtn.addEventListener("click", exitBinoculars);
   touchCrouchBtn.addEventListener("click", () => {
     if (!fleet.activeId && !binoActive) toggleFootCrouch();
@@ -1591,6 +1602,13 @@ async function bootstrap(): Promise<void> {
           } else {
             dialogueModal.classList.add("hidden");
             applyTouchUi();
+            if (
+              nodeId === "mil_prologue_brief" ||
+              nodeId === "mil_prologue_detail" ||
+              nodeId === "mil_prologue_route"
+            ) {
+              binoLesson?.startLesson(settings.touchUi);
+            }
           }
         });
         dialogueChoicesEl.appendChild(btn);
@@ -2516,6 +2534,13 @@ async function bootstrap(): Promise<void> {
       openWorld.update(dt, elapsed);
       livingWorld.update(dt, elapsed, activePos);
       people.update(dt, elapsed, !foot.insideHq ? activePos : orbitTarget);
+      millerLabel.update(
+        manager.camera,
+        people.getNpcWorldPos("npc-farmhouse-lt"),
+        mode === "play" && !foot.insideHq && !binoActive && !isAnyModalOpen(),
+        window.innerWidth,
+        window.innerHeight
+      );
       trackMarks.update(dt);
 
       // Update optional catalog actors
