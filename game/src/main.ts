@@ -17,94 +17,13 @@ import { Minimap } from "./ui/minimap";
 import { SHERMAN_HOTSPOTS, type HotspotSpec } from "./data/shermanData";
 import { initCreditsModal } from "./ui/creditsModal";
 import { RECON_MISSIONS, FIELD_MANUAL_ENTRIES, type ReconMission } from "./data/reconMissions";
+import {
+  loadProgress,
+  saveProgress,
+  loadSettings,
+  saveSettings,
+} from "./data/saveStore";
 import { SoundEngine } from "./audio/soundEngine";
-
-const STORAGE_KEY = "sherman_recon_progress_v1";
-const SETTINGS_KEY = "recon_1944_settings_v1";
-
-interface SavedProgress {
-  unlockedIds: string[];
-  badgeEarned: boolean;
-  bestScore: number;
-  discoveredLandmarks: string[];
-  discoveredHqItems: string[];
-  storyStep: number;
-}
-
-interface SavedSettings {
-  volume: number;
-  quality: GraphicsQuality;
-  lighting: LightingPreset;
-  touchUi: boolean;
-}
-
-function loadProgress(): SavedProgress {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<SavedProgress>;
-      return {
-        unlockedIds: parsed.unlockedIds ?? [],
-        badgeEarned: Boolean(parsed.badgeEarned),
-        bestScore: parsed.bestScore ?? 0,
-        discoveredLandmarks: parsed.discoveredLandmarks ?? [],
-        discoveredHqItems: parsed.discoveredHqItems ?? [],
-        storyStep: typeof parsed.storyStep === "number" ? parsed.storyStep : 0,
-      };
-    }
-  } catch {
-    // Ignore storage issues
-  }
-  return {
-    unlockedIds: [],
-    badgeEarned: false,
-    bestScore: 0,
-    discoveredLandmarks: [],
-    discoveredHqItems: [],
-    storyStep: 0,
-  };
-}
-
-function saveProgress(p: SavedProgress): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
-  } catch {
-    // Ignore storage issues
-  }
-}
-
-function loadSettings(): SavedSettings {
-  const isIosTouch =
-    /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const defaultTouch =
-    isIosTouch ||
-    window.matchMedia("(pointer: coarse)").matches ||
-    navigator.maxTouchPoints > 0;
-  try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<SavedSettings>;
-      return {
-        volume: typeof parsed.volume === "number" ? parsed.volume : 0.8,
-        quality: parsed.quality ?? "high",
-        lighting: parsed.lighting ?? "golden",
-        touchUi: typeof parsed.touchUi === "boolean" ? parsed.touchUi : defaultTouch,
-      };
-    }
-  } catch {
-    // Ignore storage issues
-  }
-  return { volume: 0.8, quality: "high", lighting: "golden", touchUi: defaultTouch };
-}
-
-function saveSettings(s: SavedSettings): void {
-  try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
-  } catch {
-    // Ignore storage issues
-  }
-}
 
 type AppMode = "title" | "play" | "archive" | "mission";
 
@@ -572,7 +491,7 @@ async function bootstrap(): Promise<void> {
       openInfoToast(
         "OP CROSSROADS • 2/3 DONE",
         "Targets Tagged",
-        "Take the Sherman, Willys Jeep, or Supply Truck to Motor Pool No. 2 at Village Crossroads."
+        "Take the Willys MB Jeep (primary transport) parked by HQ — or the Sherman / CCKW — to Motor Pool No. 2."
       );
     } else if (storyStep === 3) {
       sound.badgeUnlock();
@@ -622,18 +541,39 @@ async function bootstrap(): Promise<void> {
   }
 
   function renderFieldManual(): void {
+    const classLabel: Record<string, string> = {
+      historical_fact: "Historical Fact",
+      inspired_by_history: "Inspired by History",
+      fictional_narrative: "Fictional Narrative",
+    };
     manualGrid.innerHTML = "";
     for (const entry of FIELD_MANUAL_ENTRIES) {
       const unlocked = unlockedSet.has(entry.id);
       const card = document.createElement("article");
       card.className = `manual-entry ${unlocked ? "unlocked" : "locked"}`;
       if (unlocked) {
+        const badge = classLabel[entry.classification] ?? entry.classification;
+        const sourceLinks =
+          entry.sourceUrls.length > 0
+            ? `<ul class="manual-sources">${entry.sourceUrls
+                .map(
+                  (url) =>
+                    `<li><a href="${url}" target="_blank" rel="noopener noreferrer">${url.replace(/^https?:\/\//, "")}</a></li>`
+                )
+                .join("")}</ul>`
+            : "";
         card.innerHTML = `
-          <span class="card-kicker">${entry.category}</span>
+          <span class="card-kicker">${entry.category} • ${badge}</span>
           <h3>${entry.title}</h3>
+          <p class="manual-spec">${entry.period} • ${entry.location}</p>
           <p class="manual-spec">${entry.specLine}</p>
           <p>${entry.summary}</p>
           <div class="manual-fact"><strong>Did you know?</strong> ${entry.funFact}</div>
+          <details class="manual-details">
+            <summary>Deeper reading &amp; sources (optional)</summary>
+            <p>${entry.deeperReading}</p>
+            ${sourceLinks}
+          </details>
         `;
       } else {
         card.innerHTML = `
