@@ -29,6 +29,115 @@ export class SoundEngine {
   private muted = false;
   private masterVolume = 0.8;
 
+  // Sprint 22 real CC0 Freesound audio buffers (synth stays as automatic fallback!)
+  private buffers = new Map<string, AudioBuffer>();
+  private loopMeta = new Map<string, { start: number; seconds: number }>();
+  private loadingStarted = false;
+  private lastStepTake = new Map<string, number>();
+  private sampleWindGain: GainNode | null = null;
+  private sampleArtilleryFarGain: GainNode | null = null;
+  private sampleLanternGain: GainNode | null = null;
+  private artilleryTimer: number | null = null;
+
+  private ensureSamplesLoaded(ctx: AudioContext): void {
+    if (this.loadingStarted) return;
+    this.loadingStarted = true;
+    fetch("/assets/audio/manifest.json")
+      .then((r) => (r.ok ? r.json() : []))
+      .then(async (entries: Array<{ id: string; file: string; loop_start?: number; loop_seconds?: number; status?: string }>) => {
+        for (const e of entries) {
+          if (e.loop_start !== undefined && e.loop_seconds !== undefined) {
+            this.loopMeta.set(e.id, { start: e.loop_start, seconds: e.loop_seconds });
+          }
+          // Skip unapproved draft synth cues unless explicitly opted in
+          if (e.status === "draft_synth") continue;
+          try {
+            const resp = await fetch(`/assets/audio/${e.file}`);
+            if (!resp.ok) continue;
+            const arr = await resp.arrayBuffer();
+            const buf = await ctx.decodeAudioData(arr);
+            this.buffers.set(e.id, buf);
+          } catch {
+            // Keep procedural fallback silently if decode fails
+          }
+        }
+        this.startLoadedAmbience();
+      })
+      .catch(() => {});
+  }
+
+  private startSampleLoop(ctx: AudioContext, id: string, initialGain: number): GainNode | null {
+    const buf = this.buffers.get(id);
+    if (!buf || !this.masterGain) return null;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const meta = this.loopMeta.get(id);
+    if (meta) {
+      src.loopStart = meta.start;
+      src.loopEnd = Math.min(buf.duration, meta.start + meta.seconds);
+      src.start(0, meta.start);
+    } else {
+      src.start(0);
+    }
+    const gain = ctx.createGain();
+    gain.gain.value = initialGain;
+    src.connect(gain);
+    gain.connect(this.masterGain);
+    return gain;
+  }
+
+  private startLoadedAmbience(): void {
+    if (!this.ctx || !this.masterGain) return;
+    if (!this.sampleWindGain && this.buffers.has("amb_wind_leaves")) {
+      this.sampleWindGain = this.startSampleLoop(
+        this.ctx,
+        "amb_wind_leaves",
+        this.windActive && !this.hqActive ? 0.24 : 0.0001
+      );
+      if (this.windGain && this.windActive) {
+        // Crossfade synth wind down once real Brittany wind recording is live
+        this.windGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.5);
+      }
+    }
+    if (!this.sampleArtilleryFarGain && this.buffers.has("amb_artillery_far")) {
+      this.sampleArtilleryFarGain = this.startSampleLoop(
+        this.ctx,
+        "amb_artillery_far",
+        this.windActive && !this.hqActive ? 0.14 : 0.0001
+      );
+    }
+    if (!this.sampleLanternGain && this.buffers.has("hq_lantern_hiss")) {
+      this.sampleLanternGain = this.startSampleLoop(
+        this.ctx,
+        "hq_lantern_hiss",
+        this.hqActive ? 0.024 : 0.0001
+      );
+    }
+    if (this.artilleryTimer === null && this.buffers.has("amb_artillery_mid")) {
+      const schedule = () => {
+        const delay = (40 + Math.random() * 50) * 1000;
+        this.artilleryTimer = window.setTimeout(() => {
+          this.artilleryTimer = null;
+          if (!this.hqActive && !this.muted && this.ctx && this.masterGain) {
+            const b = this.buffers.get("amb_artillery_mid");
+            if (b) {
+              const s = this.ctx.createBufferSource();
+              s.buffer = b;
+              const g = this.ctx.createGain();
+              g.gain.value = 0.095;
+              s.connect(g);
+              g.connect(this.masterGain);
+              s.start();
+            }
+          }
+          schedule();
+        }, delay);
+      };
+      schedule();
+    }
+  }
+
   private ensureContext(): AudioContext | null {
     if (this.muted) return null;
     if (!this.ctx) {
@@ -59,14 +168,39 @@ export class SoundEngine {
 
   /** Unlock audio cleanly after first user interaction (used by title screen ambience). */
   unlock(): void {
-    this.ensureContext();
+    const ctx = this.ensureContext();
+    if (ctx) this.ensureSamplesLoaded(ctx);
   }
 
-  /** Soft realistic footstep crunch/thud synced to walking cadence. */
+  /** Soft realistic footstep crunch/thud synced to walking cadence (real CC0 Freesound takes w/ synth fallback). */
   footstep(surface: "wood" | "gravel" | "grass" = "grass"): void {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
+    this.ensureSamplesLoaded(ctx);
     const now = ctx.currentTime;
+
+    // Prefer real normalized Freesound footsteps when loaded (never repeat same take back-to-back)
+    const prefix = surface === "wood" ? "step_oak" : surface === "gravel" ? "step_gravel" : "step_mud";
+    const available: number[] = [];
+    for (let i = 1; i <= 6; i++) {
+      if (this.buffers.has(`${prefix}_0${i}`)) available.push(i);
+    }
+    if (available.length > 0) {
+      const last = this.lastStepTake.get(prefix) ?? -1;
+      const pool = available.length > 1 ? available.filter((n) => n !== last) : available;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      this.lastStepTake.set(prefix, pick);
+      const buf = this.buffers.get(`${prefix}_0${pick}`)!;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = 0.95 + Math.random() * 0.1;
+      const g = ctx.createGain();
+      g.gain.value = surface === "wood" ? 0.24 : surface === "gravel" ? 0.20 : 0.18;
+      src.connect(g);
+      g.connect(this.masterGain);
+      src.start(now);
+      return;
+    }
 
     if (surface === "wood") {
       // Warm hollow plank thud inside Farmhouse Field HQ or on bridge
@@ -543,10 +677,23 @@ export class SoundEngine {
     this.convoyFilter.frequency.setTargetAtTime(105 + prox * 115, this.ctx.currentTime, 0.2);
   }
 
-  /** Cozy indoor Farmhouse HQ ambience: subtle wooden wall-clock tick & outdoor fade. */
+  /** Cozy indoor Farmhouse HQ ambience: subtle lantern hiss + wooden wall-clock tick & outdoor fade. */
   setIndoorAmbience(inside: boolean): void {
     if (this.hqActive === inside) return;
     this.hqActive = inside;
+
+    if (this.ctx) {
+      const t = this.ctx.currentTime;
+      if (this.sampleLanternGain) {
+        this.sampleLanternGain.gain.setTargetAtTime(inside ? 0.024 : 0.0001, t, 0.35);
+      }
+      if (this.sampleWindGain) {
+        this.sampleWindGain.gain.setTargetAtTime(inside ? 0.045 : this.windActive ? 0.24 : 0.0001, t, 0.45);
+      }
+      if (this.sampleArtilleryFarGain) {
+        this.sampleArtilleryFarGain.gain.setTargetAtTime(inside ? 0.032 : this.windActive ? 0.14 : 0.0001, t, 0.45);
+      }
+    }
 
     if (this.clockTimer !== null) {
       window.clearInterval(this.clockTimer);
@@ -613,10 +760,20 @@ export class SoundEngine {
     if (on) {
       const ctx = this.ensureContext();
       if (!ctx) return;
-      this.setupWind(ctx);
-      this.windGain?.gain.setTargetAtTime(0.11, ctx.currentTime, 0.35);
-    } else if (this.ctx && this.windGain) {
-      this.windGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.25);
+      this.ensureSamplesLoaded(ctx);
+      if (this.sampleWindGain) {
+        this.sampleWindGain.gain.setTargetAtTime(this.hqActive ? 0.045 : 0.24, ctx.currentTime, 0.35);
+      } else {
+        this.setupWind(ctx);
+        this.windGain?.gain.setTargetAtTime(0.11, ctx.currentTime, 0.35);
+      }
+      if (this.sampleArtilleryFarGain) {
+        this.sampleArtilleryFarGain.gain.setTargetAtTime(this.hqActive ? 0.032 : 0.14, ctx.currentTime, 0.45);
+      }
+    } else if (this.ctx) {
+      this.windGain?.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.25);
+      this.sampleWindGain?.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.25);
+      this.sampleArtilleryFarGain?.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.25);
     }
   }
 

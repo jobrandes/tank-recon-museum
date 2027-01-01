@@ -126,6 +126,15 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 ---
 
+## Sprint 22 — Stage Freesound CC0 Audio & Wire Soundscape
+
+- [x] Consumed staging docs & scripts selectively from `origin/staging/sprint22-assets` without overwriting Sprint 21.5 / 21.6 world & collision changes (`docs/audio_sourcing_sprint22.md`, `docs/asset_staging_sprint22.md`, `scripts/staging/*`)
+- [x] Staged & normalized all 9 downloaded Freesound CC0 **Pick** audio files via `scripts/staging/process_audio_macos.py` (Blender `numpy` + macOS `afconvert`, `1.72 MB` total across 26 files in `game/public/assets/audio/` + `manifest.json`), keeping the 2 repo-original synth cues flagged as `draft_synth` pending review
+- [x] Wired real CC0 wind (`amb_wind_leaves`), distant/mid artillery (`amb_artillery_far`, `amb_artillery_mid`), quiet HQ lantern hiss (`hq_lantern_hiss`), and randomized non-repeating mud/gravel/oak boot footsteps into `game/src/audio/soundEngine.ts` (procedural synth stays active as seamless fallback)
+- [x] Carried forward Claude's Sprint 22 licence & provenance audit notes into `docs/asset_credits.md`
+
+---
+
 ## Paused Scenery Sprints (On Hold per PO Decision)
 
 - [ ] *(Paused)* Terrain Elevation & Road Network (hills, dirt piles, berms, shell craters, expanded roads)

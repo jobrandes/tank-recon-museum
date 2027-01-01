@@ -1,0 +1,212 @@
+[
+  {
+    "id": "amb_wind_leaves",
+    "file": "amb_wind_leaves.m4a",
+    "kb": 471.2,
+    "loop_start": 0.1,
+    "loop_seconds": 38.0,
+    "source": "https://freesound.org/people/bruno.auzet/sounds/714265/",
+    "author": "bruno.auzet",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "amb_artillery_far",
+    "file": "amb_artillery_far.m4a",
+    "kb": 401.2,
+    "loop_start": 0.1,
+    "loop_seconds": 58.0,
+    "source": "https://freesound.org/people/craigsmith/sounds/438693/",
+    "author": "craigsmith",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "amb_artillery_mid",
+    "file": "amb_artillery_mid.m4a",
+    "kb": 159.8,
+    "source": "https://freesound.org/people/craigsmith/sounds/486027/",
+    "author": "craigsmith",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "air_p47_far",
+    "file": "air_p47_far.m4a",
+    "kb": 234.9,
+    "source": "https://freesound.org/people/craigsmith/sounds/437795/",
+    "author": "craigsmith",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "air_p51_far",
+    "file": "air_p51_far.m4a",
+    "kb": 159.8,
+    "source": "https://freesound.org/people/craigsmith/sounds/437787/",
+    "author": "craigsmith",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_mud_01",
+    "file": "step_mud_01.m4a",
+    "kb": 8.1,
+    "source": "https://freesound.org/people/Nox_Sound/sounds/548384/",
+    "author": "Nox_Sound",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_mud_02",
+    "file": "step_mud_02.m4a",
+    "kb": 8.0,
+    "source": "https://freesound.org/people/Nox_Sound/sounds/548384/",
+    "author": "Nox_Sound",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_mud_03",
+    "file": "step_mud_03.m4a",
+    "kb": 7.8,
+    "source": "https://freesound.org/people/Nox_Sound/sounds/548384/",
+    "author": "Nox_Sound",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_mud_04",
+    "file": "step_mud_04.m4a",
+    "kb": 7.6,
+    "source": "https://freesound.org/people/Nox_Sound/sounds/548384/",
+    "author": "Nox_Sound",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_mud_05",
+    "file": "step_mud_05.m4a",
+    "kb": 7.6,
+    "source": "https://freesound.org/people/Nox_Sound/sounds/548384/",
+    "author": "Nox_Sound",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_mud_06",
+    "file": "step_mud_06.m4a",
+    "kb": 7.2,
+    "source": "https://freesound.org/people/Nox_Sound/sounds/548384/",
+    "author": "Nox_Sound",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_gravel_01",
+    "file": "step_gravel_01.m4a",
+    "kb": 7.8,
+    "source": "https://freesound.org/people/Nox_Sound/sounds/556002/",
+    "author": "Nox_Sound",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_gravel_02",
+    "file": "step_gravel_02.m4a",
+    "kb": 8.0,
+    "source": "https://freesound.org/people/Nox_Sound/sounds/556002/",
+    "author": "Nox_Sound",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_gravel_03",
+    "file": "step_gravel_03.m4a",
+    "kb": 8.3,
+    "source": "https://freesound.org/people/Nox_Sound/sounds/556002/",
+    "author": "Nox_Sound",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_gravel_04",
+    "file": "step_gravel_04.m4a",
+    "kb": 7.0,
+    "source": "https://freesound.org/people/Nox_Sound/sounds/556002/",
+    "author": "Nox_Sound",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_gravel_05",
+    "file": "step_gravel_05.m4a",
+    "kb": 8.2,
+    "source": "https://freesound.org/people/Nox_Sound/sounds/556002/",
+    "author": "Nox_Sound",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_gravel_06",
+    "file": "step_gravel_06.m4a",
+    "kb": 7.9,
+    "source": "https://freesound.org/people/Nox_Sound/sounds/556002/",
+    "author": "Nox_Sound",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_oak_01",
+    "file": "step_oak_01.m4a",
+    "kb": 7.7,
+    "source": "https://freesound.org/people/jb_stems/sounds/614291/",
+    "author": "jb_stems",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_oak_02",
+    "file": "step_oak_02.m4a",
+    "kb": 7.6,
+    "source": "https://freesound.org/people/jb_stems/sounds/614291/",
+    "author": "jb_stems",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_oak_03",
+    "file": "step_oak_03.m4a",
+    "kb": 7.6,
+    "source": "https://freesound.org/people/jb_stems/sounds/614291/",
+    "author": "jb_stems",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_oak_04",
+    "file": "step_oak_04.m4a",
+    "kb": 7.8,
+    "source": "https://freesound.org/people/jb_stems/sounds/614291/",
+    "author": "jb_stems",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_oak_05",
+    "file": "step_oak_05.m4a",
+    "kb": 7.7,
+    "source": "https://freesound.org/people/jb_stems/sounds/614291/",
+    "author": "jb_stems",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "step_oak_06",
+    "file": "step_oak_06.m4a",
+    "kb": 7.8,
+    "source": "https://freesound.org/people/jb_stems/sounds/614291/",
+    "author": "jb_stems",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "hq_lantern_hiss",
+    "file": "hq_lantern_hiss.m4a",
+    "kb": 114.3,
+    "loop_start": 0.1,
+    "loop_seconds": 13.0,
+    "source": "https://freesound.org/people/clairinski/sounds/159386/",
+    "author": "clairinski",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "hq_lantern_hum_synth",
+    "file": "hq_lantern_hum_synth.mp3",
+    "kb": 64.5,
+    "status": "draft_synth"
+  },
+  {
+    "id": "cue_suspicious_pulse_synth",
+    "file": "cue_suspicious_pulse_synth.mp3",
+    "kb": 14.5,
+    "status": "draft_synth"
+  }
+]
