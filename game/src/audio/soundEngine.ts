@@ -87,13 +87,21 @@ export class SoundEngine {
     return gain;
   }
 
+  // Sprint 22.1 tuned ambient bed levels (wind attenuated ~-8 dB relative to footsteps)
+  private readonly windOutdoorGain = 0.095;
+  private readonly windDuckGain = 0.065;
+  private readonly windIndoorGain = 0.028;
+  private readonly artilleryOutdoorGain = 0.11;
+  private readonly artilleryIndoorGain = 0.024;
+  private readonly lanternIndoorGain = 0.020;
+
   private startLoadedAmbience(): void {
     if (!this.ctx || !this.masterGain) return;
     if (!this.sampleWindGain && this.buffers.has("amb_wind_leaves")) {
       this.sampleWindGain = this.startSampleLoop(
         this.ctx,
         "amb_wind_leaves",
-        this.windActive && !this.hqActive ? 0.24 : 0.0001
+        this.windActive && !this.hqActive ? this.windOutdoorGain : this.windActive ? this.windIndoorGain : 0.0001
       );
       if (this.windGain && this.windActive) {
         // Crossfade synth wind down once real Brittany wind recording is live
@@ -104,14 +112,14 @@ export class SoundEngine {
       this.sampleArtilleryFarGain = this.startSampleLoop(
         this.ctx,
         "amb_artillery_far",
-        this.windActive && !this.hqActive ? 0.14 : 0.0001
+        this.windActive && !this.hqActive ? this.artilleryOutdoorGain : this.windActive ? this.artilleryIndoorGain : 0.0001
       );
     }
     if (!this.sampleLanternGain && this.buffers.has("hq_lantern_hiss")) {
       this.sampleLanternGain = this.startSampleLoop(
         this.ctx,
         "hq_lantern_hiss",
-        this.hqActive ? 0.024 : 0.0001
+        this.hqActive ? this.lanternIndoorGain : 0.0001
       );
     }
     if (this.artilleryTimer === null && this.buffers.has("amb_artillery_mid")) {
@@ -195,10 +203,16 @@ export class SoundEngine {
       src.buffer = buf;
       src.playbackRate.value = 0.95 + Math.random() * 0.1;
       const g = ctx.createGain();
-      g.gain.value = surface === "wood" ? 0.24 : surface === "gravel" ? 0.20 : 0.18;
+      g.gain.value = surface === "wood" ? 0.27 : surface === "gravel" ? 0.26 : 0.24;
       src.connect(g);
       g.connect(this.masterGain);
       src.start(now);
+
+      // Gently duck outdoor wind bed briefly on each step so boots stay crisp while moving/jogging
+      if (!this.hqActive && this.windActive && this.sampleWindGain) {
+        this.sampleWindGain.gain.setTargetAtTime(this.windDuckGain, now, 0.04);
+        this.sampleWindGain.gain.setTargetAtTime(this.windOutdoorGain, now + 0.32, 0.28);
+      }
       return;
     }
 
@@ -685,13 +699,21 @@ export class SoundEngine {
     if (this.ctx) {
       const t = this.ctx.currentTime;
       if (this.sampleLanternGain) {
-        this.sampleLanternGain.gain.setTargetAtTime(inside ? 0.024 : 0.0001, t, 0.35);
+        this.sampleLanternGain.gain.setTargetAtTime(inside ? this.lanternIndoorGain : 0.0001, t, 0.35);
       }
       if (this.sampleWindGain) {
-        this.sampleWindGain.gain.setTargetAtTime(inside ? 0.045 : this.windActive ? 0.24 : 0.0001, t, 0.45);
+        this.sampleWindGain.gain.setTargetAtTime(
+          inside ? this.windIndoorGain : this.windActive ? this.windOutdoorGain : 0.0001,
+          t,
+          0.45
+        );
       }
       if (this.sampleArtilleryFarGain) {
-        this.sampleArtilleryFarGain.gain.setTargetAtTime(inside ? 0.032 : this.windActive ? 0.14 : 0.0001, t, 0.45);
+        this.sampleArtilleryFarGain.gain.setTargetAtTime(
+          inside ? this.artilleryIndoorGain : this.windActive ? this.artilleryOutdoorGain : 0.0001,
+          t,
+          0.45
+        );
       }
     }
 
@@ -762,13 +784,17 @@ export class SoundEngine {
       if (!ctx) return;
       this.ensureSamplesLoaded(ctx);
       if (this.sampleWindGain) {
-        this.sampleWindGain.gain.setTargetAtTime(this.hqActive ? 0.045 : 0.24, ctx.currentTime, 0.35);
+        this.sampleWindGain.gain.setTargetAtTime(this.hqActive ? this.windIndoorGain : this.windOutdoorGain, ctx.currentTime, 0.35);
       } else {
         this.setupWind(ctx);
-        this.windGain?.gain.setTargetAtTime(0.11, ctx.currentTime, 0.35);
+        this.windGain?.gain.setTargetAtTime(0.06, ctx.currentTime, 0.35);
       }
       if (this.sampleArtilleryFarGain) {
-        this.sampleArtilleryFarGain.gain.setTargetAtTime(this.hqActive ? 0.032 : 0.14, ctx.currentTime, 0.45);
+        this.sampleArtilleryFarGain.gain.setTargetAtTime(
+          this.hqActive ? this.artilleryIndoorGain : this.artilleryOutdoorGain,
+          ctx.currentTime,
+          0.45
+        );
       }
     } else if (this.ctx) {
       this.windGain?.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.25);

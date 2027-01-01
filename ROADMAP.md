@@ -132,6 +132,7 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 - [x] Staged & normalized all 9 downloaded Freesound CC0 **Pick** audio files via `scripts/staging/process_audio_macos.py` (Blender `numpy` + macOS `afconvert`, `1.72 MB` total across 26 files in `game/public/assets/audio/` + `manifest.json`), keeping the 2 repo-original synth cues flagged as `draft_synth` pending review
 - [x] Wired real CC0 wind (`amb_wind_leaves`), distant/mid artillery (`amb_artillery_far`, `amb_artillery_mid`), quiet HQ lantern hiss (`hq_lantern_hiss`), and randomized non-repeating mud/gravel/oak boot footsteps into `game/src/audio/soundEngine.ts` (procedural synth stays active as seamless fallback)
 - [x] Carried forward Claude's Sprint 22 licence & provenance audit notes into `docs/asset_credits.md`
+- [x] **Sprint 22.1 — Wind vs. Footsteps Mix Polish:** Attenuated outdoor `amb_wind_leaves.m4a` bed ~`-8 dB` (`0.24` → `0.095`, ducking to `0.065` during outdoor steps), lifted mud/gravel/oak boot footsteps (`0.24` / `0.26` / `0.27`), and kept `hq_lantern_hiss.m4a` subtle (`0.020`) with `draft_synth` cues disabled (`soundEngine.ts`)
 
 ---
 
