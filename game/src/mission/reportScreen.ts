@@ -15,7 +15,7 @@ export interface ReportSubmission {
   status: BridgeConfirmation;
   auvray: AuvrayDecision;
   endingFlag: string;
-  dawnState: "trucks_wait" | "sherman_creek";
+  dawnState: "trucks_wait" | "column_hold" | "sherman_creek";
 }
 
 export interface ReportScreenController {
@@ -48,6 +48,7 @@ export function createReportScreen(): ReportScreenController {
         <button id="report-close-btn" class="icon-btn large" title="Close">✕</button>
       </div>
       <p class="report-lead">Record what you are willing to sign your name to. Once filed, the column acts on it at dawn.</p>
+      <p id="report-miller-note" class="report-lead hidden" style="color:#f1c764;border-left:3px solid #d4a853;padding-left:0.65rem;">“Where is Frye? I can't stamp anything CONFIRMED without the courier here at HQ.”</p>
 
       <div class="report-section">
         <span class="report-label">1. East Timber Bridge</span>
@@ -75,7 +76,7 @@ export function createReportScreen(): ReportScreenController {
         </div>
       </div>
 
-      <div class="report-section">
+      <div id="report-auvray-section" class="report-section">
         <span class="report-label">3. Village Source (Auvray)</span>
         <div class="report-options" data-group="auvray">
           <button type="button" class="report-opt" data-auvray="omit">
@@ -90,7 +91,7 @@ export function createReportScreen(): ReportScreenController {
       </div>
 
       <div class="report-footer">
-        <button type="button" id="report-sign-btn" class="action-btn">Sign &amp; File Report</button>
+        <button type="button" id="report-sign-btn" class="action-btn" disabled>Sign &amp; File Report</button>
       </div>
     </div>
   `;
@@ -99,13 +100,16 @@ export function createReportScreen(): ReportScreenController {
 
   const closeBtn = backdrop.querySelector("#report-close-btn") as HTMLButtonElement;
   const signBtn = backdrop.querySelector("#report-sign-btn") as HTMLButtonElement;
+  const millerNoteEl = backdrop.querySelector("#report-miller-note") as HTMLParagraphElement;
+  const auvraySection = backdrop.querySelector("#report-auvray-section") as HTMLDivElement;
   const bridgeBtns = Array.from(backdrop.querySelectorAll<HTMLButtonElement>("[data-bridge]"));
   const statusBtns = Array.from(backdrop.querySelectorAll<HTMLButtonElement>("[data-status]"));
   const auvrayBtns = Array.from(backdrop.querySelectorAll<HTMLButtonElement>("[data-auvray]"));
 
-  let selectedBridge: BridgeStatement = "hold";
-  let selectedStatus: BridgeConfirmation = "UNCONFIRMED";
-  let selectedAuvray: AuvrayDecision = "omit";
+  let selectedBridge: BridgeStatement | null = null;
+  let selectedStatus: BridgeConfirmation | null = null;
+  let selectedAuvray: AuvrayDecision | null = null;
+  let auvrayRequired = false;
   let activeProgress: SavedProgress | null = null;
   let activeCallback: ((result: ReportSubmission) => void) | null = null;
 
@@ -119,6 +123,11 @@ export function createReportScreen(): ReportScreenController {
     for (const a of auvrayBtns) {
       a.classList.toggle("selected", a.dataset.auvray === selectedAuvray);
     }
+    const ready =
+      selectedBridge !== null &&
+      selectedStatus !== null &&
+      (!auvrayRequired || selectedAuvray !== null);
+    signBtn.disabled = !ready;
   };
 
   for (const b of bridgeBtns) {
@@ -130,6 +139,7 @@ export function createReportScreen(): ReportScreenController {
   }
   for (const s of statusBtns) {
     s.addEventListener("click", () => {
+      if (s.disabled) return;
       selectedStatus = s.dataset.status as BridgeConfirmation;
       syncSelectionUI();
     });
@@ -152,36 +162,59 @@ export function createReportScreen(): ReportScreenController {
       close();
       return;
     }
+    if (selectedBridge === null || selectedStatus === null) return;
+    if (auvrayRequired && selectedAuvray === null) return;
 
-    // Determine ending & permanent dawn state (never revealed on this screen!)
+    const finalAuvray: AuvrayDecision = auvrayRequired ? (selectedAuvray ?? "omit") : "omit";
+
+    // Determine ending & permanent dawn state (CONFIRMED vs UNCONFIRMED changes EVERY answer!)
     let endingFlag = "md.ending.hold";
-    let dawnState: "trucks_wait" | "sherman_creek" = "trucks_wait";
+    let dawnState: "trucks_wait" | "column_hold" | "sherman_creek" = "column_hold";
 
     if (selectedBridge === "class24") {
-      endingFlag = selectedAuvray === "name" ? "md.ending.name" : "md.ending.whole";
-      dawnState = "trucks_wait";
-    } else if (selectedBridge === "fine" && selectedStatus === "CONFIRMED") {
-      endingFlag = "md.ending.yesterday";
-      dawnState = "sherman_creek";
+      if (selectedStatus === "CONFIRMED") {
+        endingFlag = finalAuvray === "name" ? "md.ending.name" : "md.ending.whole";
+        dawnState = "trucks_wait";
+      } else {
+        endingFlag = "md.ending.hold";
+        dawnState = "column_hold";
+      }
+    } else if (selectedBridge === "hold") {
+      if (selectedStatus === "CONFIRMED") {
+        endingFlag = "md.ending.hold";
+        dawnState = "column_hold";
+      } else {
+        // Command overrides an unconfirmed hold and rolls on yesterday's map
+        endingFlag = "md.ending.yesterday";
+        dawnState = "sherman_creek";
+      }
     } else {
-      endingFlag = "md.ending.hold";
-      dawnState = "trucks_wait";
+      // "fine"
+      if (selectedStatus === "CONFIRMED") {
+        endingFlag = "md.ending.yesterday";
+        dawnState = "sherman_creek";
+      } else {
+        // Miller holds an unconfirmed "clear" rather than risking armor
+        endingFlag = "md.ending.hold";
+        dawnState = "column_hold";
+      }
     }
 
     clearStoryFlags(activeProgress, [
       ...PHASE3_ENDING_FLAGS,
       "md.dawn.trucks_wait",
+      "md.dawn.column_hold",
       "md.dawn.sherman_creek",
     ]);
     setStoryFlag(activeProgress, "md.complete");
     setStoryFlag(activeProgress, "md.report.signed");
     setStoryFlag(activeProgress, endingFlag);
-    setStoryFlag(
-      activeProgress,
-      dawnState === "sherman_creek" ? "md.dawn.sherman_creek" : "md.dawn.trucks_wait"
-    );
-    if (selectedAuvray === "name") {
+    setStoryFlag(activeProgress, `md.dawn.${dawnState}`);
+    if (finalAuvray === "name") {
       setStoryFlag(activeProgress, "md.auvray.exposed");
+    }
+    if (!hasStoryFlag(activeProgress, "md.frye.at_hq")) {
+      setStoryFlag(activeProgress, "md.frye.abandoned");
     }
 
     const cb = activeCallback;
@@ -189,7 +222,7 @@ export function createReportScreen(): ReportScreenController {
     cb({
       bridge: selectedBridge,
       status: selectedStatus,
-      auvray: selectedAuvray,
+      auvray: finalAuvray,
       endingFlag,
       dawnState,
     });
@@ -200,16 +233,26 @@ export function createReportScreen(): ReportScreenController {
       activeProgress = progress;
       activeCallback = onSigned;
 
+      const fryeAtHq = hasStoryFlag(progress, "md.frye.at_hq");
       const hasDispatch = hasStoryFlag(progress, "md.dispatch.read");
+      auvrayRequired = hasStoryFlag(progress, "md.auvray.contact");
+      auvraySection.classList.toggle("hidden", !auvrayRequired);
+      millerNoteEl.classList.toggle("hidden", fryeAtHq);
+      const confirmedBtn = statusBtns.find((s) => s.dataset.status === "CONFIRMED");
+      if (confirmedBtn) {
+        confirmedBtn.disabled = !fryeAtHq;
+        confirmedBtn.classList.toggle("disabled", !fryeAtHq);
+      }
       const class24Btn = bridgeBtns.find((b) => b.dataset.bridge === "class24");
       if (class24Btn) {
         class24Btn.disabled = !hasDispatch;
         class24Btn.classList.toggle("disabled", !hasDispatch);
       }
 
-      selectedBridge = hasDispatch ? "class24" : "hold";
-      selectedStatus = hasDispatch ? "CONFIRMED" : "UNCONFIRMED";
-      selectedAuvray = hasStoryFlag(progress, "md.auvray.exposed") ? "name" : "omit";
+      // Nothing is pre-selected; Sign stays disabled until every answer is chosen.
+      selectedBridge = null;
+      selectedStatus = null;
+      selectedAuvray = null;
       syncSelectionUI();
 
       backdrop.classList.remove("hidden");

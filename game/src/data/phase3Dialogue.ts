@@ -99,8 +99,10 @@ export function getMissingDispatchStatus(progress: SavedProgress): MissingDispat
   let chapterLabel = "Scout the sector";
   if (endingFlag) {
     chapterLabel = "Case Closed";
-  } else if (hasStoryFlag(progress, "md.complete") || hasStoryFlag(progress, "md.frye.found") || hasStoryFlag(progress, "md.dispatch.read")) {
+  } else if (hasStoryFlag(progress, "md.complete") || hasStoryFlag(progress, "md.frye.at_hq")) {
     chapterLabel = "Report to Lt. Miller";
+  } else if (hasStoryFlag(progress, "md.frye.found") || hasStoryFlag(progress, "md.dispatch.read")) {
+    chapterLabel = "Get Frye to HQ";
   } else if (hasStoryFlag(progress, "md.started") || progress.storyStep >= 3) {
     chapterLabel = "Follow the trail";
   }

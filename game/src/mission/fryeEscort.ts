@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { getTerrainHeight } from "../world/openWorld";
 import { FRYE_CLEARING_POS } from "../data/phase3Dialogue";
+import { hasStoryFlag, type SavedProgress } from "../data/saveStore";
 
 export type FryeEscortMode = "waiting" | "following" | "hidden" | "in_jeep" | "safe_hq";
 
@@ -19,6 +20,8 @@ export interface FryeEscortController {
   toggleFollowOrHide: () => FryeEscortMode;
   isPlayerNearFrye: (playerPos: THREE.Vector3, radius?: number) => boolean;
   isJeepNearFrye: (jeepPos: THREE.Vector3, radius?: number) => boolean;
+  restoreFromSave: (progress: SavedProgress, hqPos: { x: number; z: number }) => void;
+  writeToSave: (progress: SavedProgress) => void;
   update: (
     dt: number,
     playerPos: THREE.Vector3,
@@ -92,10 +95,11 @@ export function createFryeEscortController(): FryeEscortController {
     }
     fryeObj.visible = true;
     state.pos.y = getTerrainHeight(state.pos.x, state.pos.z);
-    fryeObj.position.copy(state.pos);
-    // Crouch visual feedback without needing a separate animation clip
-    const targetScaleY = state.crouched || state.mode === "hidden" ? 0.64 : 1.0;
-    fryeObj.scale.y = THREE.MathUtils.lerp(fryeObj.scale.y || 1.0, targetScaleY, 0.22);
+    // Keep uniform scale (never squash the model); lower slightly into low cover when crouched/hidden
+    const isLow = state.crouched || state.mode === "hidden";
+    const targetYOffset = isLow ? -0.24 : 0;
+    fryeObj.position.set(state.pos.x, state.pos.y + targetYOffset, state.pos.z);
+    fryeObj.scale.set(1, 1, 1);
   };
 
   return {
@@ -139,6 +143,45 @@ export function createFryeEscortController(): FryeEscortController {
     isJeepNearFrye(jeepPos, radius = 9.5) {
       if (state.mode === "in_jeep" || state.mode === "safe_hq") return false;
       return Math.hypot(jeepPos.x - state.pos.x, jeepPos.z - state.pos.z) <= radius;
+    },
+
+    restoreFromSave(progress, hqPos) {
+      if (hasStoryFlag(progress, "md.frye.at_hq") || progress.fryeMode === "safe_hq") {
+        state.mode = "safe_hq";
+        state.crouched = false;
+        state.sweepTriggered = true;
+        const hx = hqPos.x + 2.8;
+        const hz = hqPos.z + 1.4;
+        state.pos.set(hx, getTerrainHeight(hx, hz), hz);
+        syncHudPill();
+        return;
+      }
+      if (progress.fryePos) {
+        state.pos.set(
+          progress.fryePos.x,
+          getTerrainHeight(progress.fryePos.x, progress.fryePos.z),
+          progress.fryePos.z
+        );
+      }
+      if (progress.fryeMode === "hidden" || progress.fryeMode === "following" || progress.fryeMode === "in_jeep") {
+        state.mode = progress.fryeMode === "in_jeep" ? "following" : progress.fryeMode;
+        state.crouched = state.mode === "hidden";
+        state.sweepTriggered = true;
+        syncHudPill();
+      } else if (hasStoryFlag(progress, "md.frye.found")) {
+        state.mode = "following";
+        state.crouched = false;
+        state.sweepTriggered = true;
+        syncHudPill();
+      }
+    },
+
+    writeToSave(progress) {
+      progress.fryeMode = state.mode;
+      progress.fryePos = {
+        x: Math.round(state.pos.x * 100) / 100,
+        z: Math.round(state.pos.z * 100) / 100,
+      };
     },
 
     update(dt, playerPos, playerCrouching, inJeep, hqPos, fryeObj) {

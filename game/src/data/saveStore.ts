@@ -21,6 +21,8 @@ export interface SavedProgress {
   everSpotted: boolean;
   timesSpotted: number;
   seenJournalIds: string[];
+  fryeMode?: "waiting" | "following" | "hidden" | "in_jeep" | "safe_hq";
+  fryePos?: { x: number; z: number };
 }
 
 export interface SavedSettings {
@@ -125,6 +127,24 @@ export function migrateProgress(raw: unknown): SavedProgress {
       ? Math.floor(timesSpottedRaw)
       : 0;
 
+  const VALID_FRYE_MODES = new Set(["waiting", "following", "hidden", "in_jeep", "safe_hq"]);
+  const fryeMode =
+    typeof obj.fryeMode === "string" && VALID_FRYE_MODES.has(obj.fryeMode)
+      ? (obj.fryeMode as SavedProgress["fryeMode"])
+      : undefined;
+  let fryePos: SavedProgress["fryePos"];
+  if (obj.fryePos && typeof obj.fryePos === "object" && !Array.isArray(obj.fryePos)) {
+    const fp = obj.fryePos as Record<string, unknown>;
+    if (
+      typeof fp.x === "number" &&
+      Number.isFinite(fp.x) &&
+      typeof fp.z === "number" &&
+      Number.isFinite(fp.z)
+    ) {
+      fryePos = { x: fp.x, z: fp.z };
+    }
+  }
+
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
     unlockedIds: sanitizeStringList(obj.unlockedIds),
@@ -138,6 +158,8 @@ export function migrateProgress(raw: unknown): SavedProgress {
     everSpotted: Boolean(obj.everSpotted) || timesSpotted > 0,
     timesSpotted,
     seenJournalIds: sanitizeStringList(obj.seenJournalIds),
+    fryeMode,
+    fryePos,
   };
 }
 

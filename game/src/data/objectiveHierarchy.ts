@@ -134,6 +134,15 @@ export function getObjectiveHudState(
   );
 
   if (stage === 5) {
+    if (hasStoryFlag(progress, "md.report.signed") && !hasStoryFlag(progress, "md.dawn.seen")) {
+      return {
+        tag: "DAWN",
+        primary: PRIMARY_OBJECTIVE,
+        support: "See what happened at East Timber Bridge",
+        complete: false,
+        stage,
+      };
+    }
     return {
       tag: "COMPLETE",
       primary: PRIMARY_OBJECTIVE,
@@ -149,7 +158,9 @@ export function getObjectiveHudState(
   } else if (stage === 2) {
     support = reconSupport(recon);
   } else if (stage === 4) {
-    support = "Report to Lt. Miller";
+    support = hasStoryFlag(progress, "md.frye.at_hq")
+      ? "Report to Lt. Miller"
+      : "Get Frye to HQ";
   } else if (storyStep < 3 && !hasStoryFlag(progress, "md.started")) {
     support =
       recon.taggedCount >= recon.targetCount

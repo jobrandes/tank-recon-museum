@@ -891,10 +891,14 @@ export class FootController {
     const door = this.activeFarmhouseDoor;
     const nearHqThreshold = Math.hypot(this.pos.x - door.x, this.pos.z - door.z) < 3.85;
     for (const npc of this.people.npcs) {
+      // T/5 Frye is handled through a single unified narrative-npc path using his live position
+      if (npc.spec.id === "npc-frye") continue;
       // Tighten Pfc. Sam Callahan's reach and suppress near the open HQ doorway threshold
       const reach = npc.spec.id === "npc-farmhouse-guard" ? 2.1 : 4.2;
       if (nearHqThreshold && npc.spec.id === "npc-farmhouse-guard") continue;
-      consider(npc.spec.x, npc.spec.z, reach, () => ({ kind: "npc", label: `Talk to ${npc.spec.name}`, npc }));
+      const nx = npc.root.position.x;
+      const nz = npc.root.position.z;
+      consider(nx, nz, reach, () => ({ kind: "npc", label: `Talk to ${npc.spec.name}`, npc }));
     }
 
     this.promptScore = bestScore;
