@@ -46,6 +46,27 @@ export const PHASE3_LEAD_FLAGS = [
   "md.lead.wire",
 ] as const;
 
+export const SEQUENTIAL_LEAD_ORDER = [
+  {
+    flag: "md.lead.mark",
+    discoveryId: "disc-depot-swallow",
+    beatLabel: "Chalk Mark",
+    compassLabel: "CHALK MARK",
+  },
+  {
+    flag: "md.lead.jeep",
+    discoveryId: "disc-bridge-jeep",
+    beatLabel: "Stalled Jeep",
+    compassLabel: "STALLED JEEP",
+  },
+  {
+    flag: "md.lead.wire",
+    discoveryId: "disc-north-wire",
+    beatLabel: "Cut Wire",
+    compassLabel: "CUT WIRE",
+  },
+] as const;
+
 export const PHASE3_ENDING_LABELS: Record<string, string> = {
   "md.ending.whole": "Ending: Whole Truth",
   "md.ending.name": "Ending: Keep the Name",
@@ -129,6 +150,7 @@ export interface UnmarkedDiscovery {
   id: string;
   zone: string;
   label: string;
+  shortLabel?: string;
   x: number;
   z: number;
   radius: number;
@@ -170,6 +192,7 @@ export const UNMARKED_DISCOVERIES: UnmarkedDiscovery[] = [
     id: "disc-depot-swallow",
     zone: "Supply Depot",
     label: "Inspect Chalk Mark on Crate",
+    shortLabel: "Chalk Mark",
     x: 62,
     z: -37,
     radius: 3.8,
@@ -182,6 +205,7 @@ export const UNMARKED_DISCOVERIES: UnmarkedDiscovery[] = [
     id: "disc-bridge-jeep",
     zone: "Bridge & Creek",
     label: "Inspect Overturned Jeep Site",
+    shortLabel: "Stalled Jeep",
     x: 87,
     z: 33,
     radius: 4.2,
@@ -234,6 +258,7 @@ export const UNMARKED_DISCOVERIES: UnmarkedDiscovery[] = [
     id: "disc-north-wire",
     zone: "North Lane",
     label: "Inspect Cut Phone Wire",
+    shortLabel: "Cut Wire",
     x: -110,
     z: -20,
     radius: 3.8,

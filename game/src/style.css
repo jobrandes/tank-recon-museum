@@ -3053,6 +3053,48 @@ body.reduced-motion *::after {
   background: #ef6f6c;
 }
 
+/* Crisp non-blocking mission beat banner */
+.beat-banner {
+  position: fixed;
+  top: max(58px, calc(env(safe-area-inset-top) + 46px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 29;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.36rem 0.92rem;
+  border-radius: 6px;
+  background: rgba(12, 18, 13, 0.86);
+  border: 1px solid rgba(106, 212, 139, 0.48);
+  border-left: 3px solid #6ad48b;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  animation: beatSlideIn 0.24s ease-out;
+}
+
+@keyframes beatSlideIn {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.beat-banner-kicker {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #8ce0a3;
+  white-space: nowrap;
+}
+
+.beat-banner-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #f3efe6;
+  white-space: nowrap;
+}
+
 /* High-tension SPOTTED alert pulse & recovery bar */
 .spotted-vignette {
   position: fixed;

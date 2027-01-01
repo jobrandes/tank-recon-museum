@@ -37,6 +37,7 @@ import {
   FRYE_CLEARING_POS,
   PHASE3_ENDING_FLAGS,
   PHASE3_LEAD_FLAGS,
+  SEQUENTIAL_LEAD_ORDER,
   type UnmarkedDiscovery,
 } from "./data/phase3Dialogue";
 import { SoundEngine } from "./audio/soundEngine";
@@ -77,6 +78,9 @@ async function bootstrap(): Promise<void> {
   const storyTag = document.getElementById("story-tag")!;
   const storyStepText = document.getElementById("story-step-text")!;
   const spottedVignette = document.getElementById("spotted-vignette")!;
+  const beatBanner = document.getElementById("beat-banner")!;
+  const beatBannerKicker = document.getElementById("beat-banner-kicker")!;
+  const beatBannerTitle = document.getElementById("beat-banner-title")!;
   const missionCompleteBanner = document.getElementById("mission-complete-banner")!;
 
   // Settings Modal
@@ -399,6 +403,34 @@ async function bootstrap(): Promise<void> {
   openWorld.group.add(livingWorld.group);
   livingWorld.load();
 
+  // Subtle diegetic 3D beacon over the active mission target (ground ring + faint light shaft)
+  const missionBeaconGroup = new THREE.Group();
+  missionBeaconGroup.name = "ActiveMissionBeacon";
+  const beaconRingMat = new THREE.MeshBasicMaterial({
+    color: 0xffcf5c,
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const beaconRingMesh = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.48, 28), beaconRingMat);
+  beaconRingMesh.rotation.x = -Math.PI * 0.5;
+  beaconRingMesh.position.y = 0.22;
+  missionBeaconGroup.add(beaconRingMesh);
+
+  const beaconShaftMat = new THREE.MeshBasicMaterial({
+    color: 0xffcf5c,
+    transparent: true,
+    opacity: 0.14,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const beaconShaftMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.55, 18, 12, 1, true), beaconShaftMat);
+  beaconShaftMesh.position.y = 9.0;
+  missionBeaconGroup.add(beaconShaftMesh);
+  missionBeaconGroup.visible = false;
+  openWorld.group.add(missionBeaconGroup);
+
   const stealth = new StealthPatrolSystem(openWorld.colliders);
   openWorld.group.add(stealth.group);
 
@@ -525,9 +557,42 @@ async function bootstrap(): Promise<void> {
   const MILLER_POS = { x: -10.8, z: -68.8 };
   let storyStep = Math.max(0, Math.min(3, progress.storyStep));
   let completeBannerTimer: number | null = null;
+  let beatBannerTimer: number | null = null;
+
+  function showBeatBanner(kicker: string, title: string, durationMs = 2800): void {
+    beatBannerKicker.textContent = kicker;
+    beatBannerTitle.textContent = title;
+    beatBanner.classList.remove("hidden");
+    if (beatBannerTimer !== null) window.clearTimeout(beatBannerTimer);
+    beatBannerTimer = window.setTimeout(() => {
+      beatBanner.classList.add("hidden");
+      beatBannerTimer = null;
+    }, durationMs);
+  }
 
   function getLeadsFoundCount(): number {
     return PHASE3_LEAD_FLAGS.filter((f) => hasStoryFlag(progress, f)).length;
+  }
+
+  function getNextSequentialLead() {
+    for (const lead of SEQUENTIAL_LEAD_ORDER) {
+      if (!hasStoryFlag(progress, lead.flag)) {
+        const disc = UNMARKED_DISCOVERIES.find((d) => d.id === lead.discoveryId);
+        if (disc) return { ...lead, x: disc.x, z: disc.z };
+      }
+    }
+    return null;
+  }
+
+  function getCompletedLeadPositions(): Array<{ x: number; z: number }> {
+    const out: Array<{ x: number; z: number }> = [];
+    for (const lead of SEQUENTIAL_LEAD_ORDER) {
+      if (hasStoryFlag(progress, lead.flag)) {
+        const disc = UNMARKED_DISCOVERIES.find((d) => d.id === lead.discoveryId);
+        if (disc) out.push({ x: disc.x, z: disc.z });
+      }
+    }
+    return out;
   }
 
   function getActiveMissionStage(): 1 | 2 | 3 | 4 | 5 {
@@ -553,10 +618,21 @@ async function bootstrap(): Promise<void> {
       storyStepText.textContent = "Report to Lt. Miller at Farmhouse HQ";
     } else if (stage === 2) {
       storyTag.textContent = "STAGE 2/4";
-      storyStepText.textContent = `Recon East Timber Bridge & patrols from OP-4 (${stealth.taggedCount}/${stealth.targets.length} tagged)`;
+      if (!binoSpotted.has("bino-bridge")) {
+        storyStepText.textContent = `OP-4: Tag bridge & patrols (${stealth.taggedCount}/${stealth.targets.length})`;
+      } else {
+        const nextTarget = stealth.targets.find((t) => !t.tagged);
+        storyStepText.textContent = nextTarget
+          ? `Tag ${nextTarget.shortLabel} (${stealth.taggedCount}/${stealth.targets.length})`
+          : `Recon East Timber Bridge (${stealth.taggedCount}/${stealth.targets.length})`;
+      }
     } else if (stage === 3) {
+      const leadsFound = getLeadsFoundCount();
+      const nextLead = getNextSequentialLead();
       storyTag.textContent = "STAGE 3/4";
-      storyStepText.textContent = `Follow the 3 leads to find the missing courier (${getLeadsFoundCount()}/${PHASE3_LEAD_FLAGS.length})`;
+      storyStepText.textContent = nextLead
+        ? `Lead ${leadsFound + 1}/3: ${nextLead.beatLabel} (${leadsFound}/3)`
+        : `Locate T/5 Frye (${leadsFound}/${PHASE3_LEAD_FLAGS.length} leads)`;
     } else if (stage === 4) {
       storyTag.textContent = "STAGE 4/4";
       storyStepText.textContent = "Exfiltrate to Lt. Miller & file your report";
@@ -591,7 +667,7 @@ async function bootstrap(): Promise<void> {
     }
   }
 
-  function getActiveStoryWaypoint(fromX?: number, fromZ?: number): { x: number; z: number; label: string } | null {
+  function getActiveStoryWaypoint(): { x: number; z: number; label: string } | null {
     const stage = getActiveMissionStage();
     if (stage === 1 || stage === 4) {
       return { x: MILLER_POS.x, z: MILLER_POS.z, label: "LT. MILLER" };
@@ -607,22 +683,9 @@ async function bootstrap(): Promise<void> {
       return { x: MOTOR_POOL_POS.x, z: MOTOR_POOL_POS.z, label: "MOTOR POOL" };
     }
     if (stage === 3) {
-      const remainingLeads = UNMARKED_DISCOVERIES.filter(
-        (d) => Boolean(d.flag) && !hasStoryFlag(progress, d.flag!)
-      );
-      if (remainingLeads.length > 0) {
-        const px = fromX ?? foot.pos.x;
-        const pz = fromZ ?? foot.pos.z;
-        let nearest = remainingLeads[0];
-        let bestD = Math.hypot(nearest.x - px, nearest.z - pz);
-        for (let i = 1; i < remainingLeads.length; i++) {
-          const d = Math.hypot(remainingLeads[i].x - px, remainingLeads[i].z - pz);
-          if (d < bestD) {
-            bestD = d;
-            nearest = remainingLeads[i];
-          }
-        }
-        return { x: nearest.x, z: nearest.z, label: "LEAD" };
+      const nextLead = getNextSequentialLead();
+      if (nextLead) {
+        return { x: nextLead.x, z: nextLead.z, label: nextLead.compassLabel };
       }
       return { x: FRYE_CLEARING_POS.x, z: FRYE_CLEARING_POS.z, label: "T/5 FRYE" };
     }
@@ -1071,6 +1134,7 @@ async function bootstrap(): Promise<void> {
       if (bt.isStealth) {
         stealth.tagTarget(bt.id);
         unlockEntries(["jrn-recon-by-stealth"]);
+        showBeatBanner(`RECON ${stealth.taggedCount}/${stealth.targets.length} TAGGED`, bt.label);
       }
       sound.shutter();
       const opCount = binoTargets.filter((x) => !x.isStealth && binoSpotted.has(x.id)).length;
@@ -1569,6 +1633,8 @@ async function bootstrap(): Promise<void> {
     storyTracker.classList.add("hidden");
     stealthHud.classList.add("hidden");
     spottedVignette.classList.add("hidden");
+    beatBanner.classList.add("hidden");
+    missionBeaconGroup.visible = false;
     afterActionModal.classList.add("hidden");
     missionCompleteBanner.classList.add("hidden");
     compassBar.classList.add("hidden");
@@ -1751,6 +1817,7 @@ async function bootstrap(): Promise<void> {
     } else if (p.kind === "discovery") {
       sound.success();
       const d = p.discovery;
+      const isNewLead = Boolean(d.flag) && !hasStoryFlag(progress, d.flag!);
       const flagsToSet: string[] = [getDiscoverySeenFlag(d.id)];
       if (d.flag) {
         flagsToSet.push(d.flag);
@@ -1760,6 +1827,14 @@ async function bootstrap(): Promise<void> {
       }
       applyPhase3Flags(flagsToSet);
       if (d.unlockJournalId) unlockEntries([d.unlockJournalId]);
+      if (isNewLead) {
+        const count = getLeadsFoundCount();
+        const leadName = d.shortLabel ?? d.label;
+        showBeatBanner(
+          count >= PHASE3_LEAD_FLAGS.length ? "ALL 3 LEADS FOUND" : `LEAD ${count}/3 COMPLETE`,
+          count >= PHASE3_LEAD_FLAGS.length ? "Locate T/5 Frye" : leadName
+        );
+      }
       const tagLabel = d.flag ? `LEAD DISCOVERED • ${d.zone}` : `FIELD DISCOVERY • ${d.zone}`;
       openInfoToast(tagLabel, d.label, d.text, "", 7200);
     } else {
@@ -1804,6 +1879,8 @@ async function bootstrap(): Promise<void> {
     storyTracker.classList.add("hidden");
     stealthHud.classList.add("hidden");
     spottedVignette.classList.add("hidden");
+    beatBanner.classList.add("hidden");
+    missionBeaconGroup.visible = false;
     compassBar.classList.add("hidden");
     worldHud.classList.add("hidden");
     promptStack.classList.add("hidden");
@@ -2363,7 +2440,7 @@ async function bootstrap(): Promise<void> {
           priority: 50,
         },
       ];
-      const storyWp = getActiveStoryWaypoint(activePos.x, activePos.z);
+      const storyWp = getActiveStoryWaypoint();
       if (storyWp) {
         const wpDist = Math.round(Math.hypot(storyWp.x - activePos.x, storyWp.z - activePos.z));
         items.push({
@@ -2374,6 +2451,25 @@ async function bootstrap(): Promise<void> {
           priority: 100,
         });
       }
+
+      // Update diegetic 3D active mission beacon (hidden while inside HQ)
+      if (storyWp && !foot.insideHq) {
+        const by = getTerrainHeight(storyWp.x, storyWp.z);
+        missionBeaconGroup.position.set(storyWp.x, by, storyWp.z);
+        missionBeaconGroup.visible = true;
+        const pulse = 0.92 + Math.sin(elapsed * 2.8) * 0.14;
+        beaconRingMesh.scale.set(pulse, pulse, 1);
+        beaconRingMat.opacity = 0.32 + Math.sin(elapsed * 2.8) * 0.12;
+        beaconShaftMat.opacity = 0.1 + Math.sin(elapsed * 2.2) * 0.04;
+      } else {
+        missionBeaconGroup.visible = false;
+      }
+
+      const minimapGuidance = {
+        activeTarget: storyWp ? { x: storyWp.x, z: storyWp.z } : null,
+        completedLeads: getCompletedLeadPositions(),
+        elapsed,
+      };
       if (!activeVehicle && !foot.insideHq) {
         for (const v of fleet.all) {
           const d = Math.hypot(v.pos.x - activePos.x, v.pos.z - activePos.z);
@@ -2469,7 +2565,7 @@ async function bootstrap(): Promise<void> {
           z: foot.pos.z,
           yaw: foot.yaw,
           insideHq: false,
-        });
+        }, minimapGuidance);
         if (transitionT >= 1) transitionActive = false;
         dust.update(dt);
         manager.renderOnly();
@@ -2629,7 +2725,7 @@ async function bootstrap(): Promise<void> {
         btnVehExit.classList.remove("hidden");
         stealth.update(dt, activeVehicle.pos, 0, false, 1.0, false);
 
-        minimap.render(fleet.all, activeVehicle.profile.id);
+        minimap.render(fleet.all, activeVehicle.profile.id, undefined, minimapGuidance);
 
         // Operation Crossroads Step 3: Check in at Motor Pool No. 2 while driving any vehicle
         if (storyStep === 2) {
@@ -2677,7 +2773,7 @@ async function bootstrap(): Promise<void> {
           z: foot.pos.z,
           yaw: foot.yaw,
           insideHq: foot.insideHq,
-        });
+        }, minimapGuidance);
 
         // Compute single clean floating context prompt (nearest vehicle OR NPC/HQ/bunker)
         const nearVeh = !foot.insideHq ? fleet.findNearestInteractable(foot.pos) : null;

@@ -1,6 +1,12 @@
 import { OpenWorld, MINIMAP_EXTENT } from "../world/openWorld";
 import type { ManagedVehicle, VehicleId } from "../vehicles/vehicleManager";
 
+export interface MinimapMissionGuidance {
+  activeTarget: { x: number; z: number } | null;
+  completedLeads?: Array<{ x: number; z: number }>;
+  elapsed?: number;
+}
+
 /**
  * Circular tactical/park-ranger minimap & compass rendered on a 2D canvas.
  */
@@ -24,11 +30,13 @@ export class Minimap {
   render(
     vehicles: ManagedVehicle[],
     activeVehicleId: VehicleId | null,
-    footState?: { x: number; z: number; yaw: number; insideHq: boolean }
+    footState?: { x: number; z: number; yaw: number; insideHq: boolean },
+    guidance?: MinimapMissionGuidance
   ): void {
     const ctx = this.ctx;
     const s = this.size;
     const r = s * 0.5;
+    const t = guidance?.elapsed ?? performance.now() * 0.001;
 
     ctx.clearRect(0, 0, s, s);
     ctx.save();
@@ -46,6 +54,23 @@ export class Minimap {
       ctx.beginPath();
       ctx.arc(r, r, r * frac, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    // Completed mission leads (dimmed emerald markers so players see what's done)
+    if (guidance?.completedLeads) {
+      for (const cl of guidance.completedLeads) {
+        const [cx, cy] = this.worldToMap(cl.x, cl.z);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(106, 212, 139, 0.42)";
+        ctx.fill();
+        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = "rgba(106, 212, 139, 0.78)";
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // Discovery markers (distinct square house icon for Village Crossroads!)
@@ -105,6 +130,42 @@ export class Minimap {
       ctx.restore();
     }
 
+    // Active mission target diamond + pulsing ring (when inside minimap circle)
+    let outOfRangeAngle: number | null = null;
+    if (guidance?.activeTarget) {
+      const [tx, ty] = this.worldToMap(guidance.activeTarget.x, guidance.activeTarget.z);
+      const dx = tx - r;
+      const dy = ty - r;
+      const distPx = Math.hypot(dx, dy);
+      if (distPx <= r - 11) {
+        const pulse = (t * 1.45) % 1;
+        const ringR = 5.5 + pulse * 10.5;
+        ctx.save();
+        ctx.translate(tx, ty);
+        ctx.beginPath();
+        ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(255, 214, 102, ${(1 - pulse) * 0.85})`;
+        ctx.lineWidth = 1.9;
+        ctx.stroke();
+
+        // Crisp rotated diamond
+        ctx.beginPath();
+        ctx.moveTo(0, -6.2);
+        ctx.lineTo(5.6, 0);
+        ctx.lineTo(0, 6.2);
+        ctx.lineTo(-5.6, 0);
+        ctx.closePath();
+        ctx.fillStyle = "#ffcf5c";
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#161914";
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        outOfRangeAngle = Math.atan2(dy, dx);
+      }
+    }
+
     if (activeVehicleId) {
       const av = vehicles.find((v) => v.profile.id === activeVehicleId);
       if (av) {
@@ -162,6 +223,28 @@ export class Minimap {
     ctx.strokeStyle = activeVehicleId ? "rgba(216,180,108,0.78)" : "rgba(243,239,230,0.42)";
     ctx.lineWidth = 2.2;
     ctx.stroke();
+
+    // Edge-clamped directional chevron on the minimap rim when target is out of range
+    if (outOfRangeAngle !== null) {
+      const rimR = r - 4.5;
+      const cx = r + Math.cos(outOfRangeAngle) * rimR;
+      const cy = r + Math.sin(outOfRangeAngle) * rimR;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(outOfRangeAngle);
+      ctx.beginPath();
+      ctx.moveTo(6.5, 0);
+      ctx.lineTo(-4.8, -5.2);
+      ctx.lineTo(-2.4, 0);
+      ctx.lineTo(-4.8, 5.2);
+      ctx.closePath();
+      ctx.fillStyle = "#ffcf5c";
+      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = "#141814";
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.fillStyle = "#f3efe6";
     ctx.font = "bold 10px system-ui, sans-serif";
