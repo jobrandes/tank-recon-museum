@@ -1883,6 +1883,69 @@ async function bootstrap(): Promise<void> {
     applyTouchUi();
   }
 
+  function openFryeActionMenu(): void {
+    const mode = fryeEscort.getMode();
+    const statusLine =
+      mode === "hidden"
+        ? "He is keeping low. Bring the Willys Jeep, or tell him to move with you."
+        : mode === "following"
+          ? "He is staying on your shoulder. Keep him moving toward Farmhouse HQ or tell him to stay hidden."
+          : "He is safe behind the stone wall at Farmhouse HQ.";
+    dialogueSpeaker.textContent = "T/5 Daniel Frye";
+    dialogueText.textContent = statusLine;
+    dialogueChoicesEl.innerHTML = "";
+    const addBtn = (label: string, onClick: () => void) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dialogue-choice-btn";
+      btn.textContent = label;
+      btn.addEventListener("click", () => {
+        sound.click();
+        onClick();
+      });
+      dialogueChoicesEl.appendChild(btn);
+    };
+    addBtn("Follow me", () => {
+      fryeEscort.setMode("following");
+      dialogueModal.classList.add("hidden");
+      showBeatBanner("FRYE FOLLOWING", "Move slowly or crouch toward HQ", 3200);
+      syncStoryTrackerUI();
+      applyTouchUi();
+    });
+    addBtn("Stay hidden", () => {
+      fryeEscort.setMode("hidden");
+      dialogueModal.classList.add("hidden");
+      showBeatBanner("FRYE HIDDEN", "Bring the Willys Jeep to pick him up", 3200);
+      syncStoryTrackerUI();
+      applyTouchUi();
+    });
+    addBtn("Talk", () => {
+      openNarrativeDialogue("npc-frye");
+    });
+    dialogueModal.classList.remove("hidden");
+    applyTouchUi();
+  }
+
+  function interactWithFrye(): void {
+    const newlyFound = !hasStoryFlag(progress, "md.frye.found");
+    applyPhase3Flags(["md.started", "md.frye.found"]);
+    const fryeRoot = people.getNpcRoot("npc-frye");
+    if (fryeEscort.startSecondHalf(fryeRoot)) {
+      stealth.triggerClearingSweep(FRYE_CLEARING_POS.x, FRYE_CLEARING_POS.z);
+      showBeatBanner(
+        "SECOND HALF",
+        "Patrol sweeping clearing — escort Frye or hide him for the Jeep",
+        4200
+      );
+    }
+    syncStoryTrackerUI();
+    if (!newlyFound && fryeEscort.getMode() !== "safe_hq") {
+      openFryeActionMenu();
+      return;
+    }
+    openNarrativeDialogue("npc-frye");
+  }
+
   function executeFootAction(action: FootPromptAction): void {
     if (action.kind === "enter-hq") {
       sound.click();
@@ -1939,25 +2002,8 @@ async function bootstrap(): Promise<void> {
         }
       }
       if (spec.id === "npc-frye") {
-        // Ensure md.started + md.frye.found are persisted even if the player reached Frye before prologue end
-        const newlyFound = !hasStoryFlag(progress, "md.frye.found");
-        applyPhase3Flags(["md.started", "md.frye.found"]);
-        const fryeRoot = people.getNpcRoot("npc-frye");
-        if (fryeEscort.startSecondHalf(fryeRoot)) {
-          stealth.triggerClearingSweep(FRYE_CLEARING_POS.x, FRYE_CLEARING_POS.z);
-          showBeatBanner("SECOND HALF", "Patrol sweeping clearing — escort Frye or hide him for the Jeep", 4200);
-        } else if (!newlyFound && fryeEscort.getMode() !== "safe_hq") {
-          const nextMode = fryeEscort.toggleFollowOrHide();
-          showBeatBanner(
-            nextMode === "hidden" ? "FRYE HIDDEN" : "FRYE FOLLOWING",
-            nextMode === "hidden" ? "Bring the Willys Jeep to pick him up" : "Move slowly or crouch toward HQ",
-            3200
-          );
-          syncStoryTrackerUI();
-          return;
-        }
-        syncStoryTrackerUI();
-        if (openNarrativeDialogue("npc-frye")) return;
+        interactWithFrye();
+        return;
       }
       if (spec.id === "npc-motorpool-fuel") {
         if (storyStep === 2) {
@@ -2006,7 +2052,11 @@ async function bootstrap(): Promise<void> {
       enterVehicle(p.vehicle);
     } else if (p.kind === "narrative-npc") {
       sound.radioChirp();
-      openNarrativeDialogue(p.npcId);
+      if (p.npcId === "npc-frye") {
+        interactWithFrye();
+      } else {
+        openNarrativeDialogue(p.npcId);
+      }
     } else if (p.kind === "discovery") {
       sound.success();
       const d = p.discovery;
@@ -3050,7 +3100,11 @@ async function bootstrap(): Promise<void> {
               keycap: "E",
               npcId: "npc-auvray",
             };
-          } else if (dFrye <= FRYE_CLEARING_POS.radius && (hasStoryFlag(progress, "md.started") || hasStoryFlag(progress, "md.frye.known"))) {
+          } else if (
+            fryeEscort.getMode() !== "in_jeep" &&
+            dFrye <= FRYE_CLEARING_POS.radius &&
+            (hasStoryFlag(progress, "md.started") || hasStoryFlag(progress, "md.frye.known"))
+          ) {
             narrativePrompt = {
               kind: "narrative-npc",
               label: "Talk to T/5 Daniel Frye",
