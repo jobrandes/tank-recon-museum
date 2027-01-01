@@ -36,6 +36,7 @@ import {
   AUVRAY_DOOR_POS,
   FRYE_CLEARING_POS,
   PHASE3_ENDING_FLAGS,
+  PHASE3_LEAD_FLAGS,
   type UnmarkedDiscovery,
 } from "./data/phase3Dialogue";
 import { SoundEngine } from "./audio/soundEngine";
@@ -73,7 +74,10 @@ async function bootstrap(): Promise<void> {
   const hudJournalCount = document.getElementById("hud-journal-count")!;
   const btnHudSettings = document.getElementById("btn-hud-settings")!;
   const storyTracker = document.getElementById("story-tracker")!;
+  const storyTag = document.getElementById("story-tag")!;
   const storyStepText = document.getElementById("story-step-text")!;
+  const storyWpMeta = document.getElementById("story-wp-meta")!;
+  const spottedVignette = document.getElementById("spotted-vignette")!;
   const missionCompleteBanner = document.getElementById("mission-complete-banner")!;
 
   // Settings Modal
@@ -126,12 +130,29 @@ async function bootstrap(): Promise<void> {
 
   // Sprint 14: Stealth HUD, Spotted Retry Modal & Debrief Modal
   const stealthHud = document.getElementById("stealth-hud")!;
+  const stealthAlertBanner = document.getElementById("stealth-alert-banner")!;
   const stealthStateLabel = document.getElementById("stealth-state-label")!;
   const stealthPosturePill = document.getElementById("stealth-posture-pill")!;
   const stealthTagsPill = document.getElementById("stealth-tags-pill")!;
   const stealthFill = document.getElementById("stealth-fill")!;
+  const stealthRecoveryWrap = document.getElementById("stealth-recovery-wrap")!;
+  const stealthRecoveryText = document.getElementById("stealth-recovery-text")!;
+  const stealthRecoveryPct = document.getElementById("stealth-recovery-pct")!;
+  const stealthRecoveryFill = document.getElementById("stealth-recovery-fill")!;
   const spottedModal = document.getElementById("spotted-modal")!;
   const btnSpottedRetry = document.getElementById("btn-spotted-retry")!;
+  const afterActionModal = document.getElementById("after-action-modal")!;
+  const closeAarBtn = document.getElementById("close-aar")!;
+  const aarEndingTitle = document.getElementById("aar-ending-title")!;
+  const aarRankBadge = document.getElementById("aar-rank-badge")!;
+  const aarRankSub = document.getElementById("aar-rank-sub")!;
+  const aarOutcomeCopy = document.getElementById("aar-outcome-copy")!;
+  const aarStatTargets = document.getElementById("aar-stat-targets")!;
+  const aarStatLeads = document.getElementById("aar-stat-leads")!;
+  const aarStatClues = document.getElementById("aar-stat-clues")!;
+  const btnAarKeep = document.getElementById("btn-aar-keep")!;
+  const btnAarReplay = document.getElementById("btn-aar-replay")!;
+  const btnAarNewRun = document.getElementById("btn-aar-new-run")!;
   const debriefModal = document.getElementById("debrief-modal")!;
   const closeDebriefBtn = document.getElementById("close-debrief")!;
   const debriefSummary = document.getElementById("debrief-summary")!;
@@ -500,27 +521,50 @@ async function bootstrap(): Promise<void> {
     if (it) it.discovered = true;
   }
 
-  // Operation Crossroads 3-step story mission waypoints
+  // Unified 4-stage Recon Mission Loop (Operation Crossroads + The Missing Dispatch)
   const MOTOR_POOL_POS = { x: VILLAGE_CROSSROADS.x + 7.6, z: VILLAGE_CROSSROADS.z + 11.8 };
+  const MILLER_POS = { x: -10.8, z: -68.8 };
   let storyStep = Math.max(0, Math.min(3, progress.storyStep));
   let completeBannerTimer: number | null = null;
 
+  function getLeadsFoundCount(): number {
+    return PHASE3_LEAD_FLAGS.filter((f) => hasStoryFlag(progress, f)).length;
+  }
+
+  function getActiveMissionStage(): 1 | 2 | 3 | 4 | 5 {
+    const endingFlag = PHASE3_ENDING_FLAGS.find((f) => hasStoryFlag(progress, f));
+    if (endingFlag) return 5; // complete
+    if (storyStep === 0 && !hasStoryFlag(progress, "md.started")) return 1;
+    const leadsFound = getLeadsFoundCount();
+    const readyForExfil =
+      hasStoryFlag(progress, "md.dispatch.read") ||
+      (leadsFound >= PHASE3_LEAD_FLAGS.length && hasStoryFlag(progress, "md.frye.found"));
+    if (readyForExfil) return 4;
+    if (hasStoryFlag(progress, "md.started") || storyStep >= 3 || stealth.taggedCount >= stealth.targets.length) {
+      return 3;
+    }
+    return 2;
+  }
+
   function syncStoryTrackerUI(): void {
-    storyTracker.classList.toggle("complete", storyStep >= 3);
-    if (storyStep === 0) {
-      storyStepText.textContent = "1/3 Speak to Lt. Miller at HQ";
-    } else if (storyStep === 1) {
-      const hasTruck = binoSpotted.has("bino-truck");
-      const hasBridge = binoSpotted.has("bino-bridge");
-      const tagged = (hasTruck ? 1 : 0) + (hasBridge ? 1 : 0);
-      storyStepText.textContent =
-        tagged > 0
-          ? `2/3 OP-4 Binoculars (${tagged}/2 tagged)`
-          : "2/3 Scout valley from OP-4 Bunker";
-    } else if (storyStep === 2) {
-      storyStepText.textContent = "3/3 Drive to Motor Pool No. 2";
+    const stage = getActiveMissionStage();
+    storyTracker.classList.toggle("complete", stage === 5);
+    if (stage === 1) {
+      storyTag.textContent = "STAGE 1/4";
+      storyStepText.textContent = "Report to Lt. Miller at Farmhouse HQ";
+    } else if (stage === 2) {
+      storyTag.textContent = "STAGE 2/4";
+      storyStepText.textContent = `Recon East Timber Bridge & patrols from OP-4 (${stealth.taggedCount}/${stealth.targets.length} tagged)`;
+    } else if (stage === 3) {
+      storyTag.textContent = "STAGE 3/4";
+      storyStepText.textContent = `Follow the 3 leads to find the missing courier (${getLeadsFoundCount()}/${PHASE3_LEAD_FLAGS.length})`;
+    } else if (stage === 4) {
+      storyTag.textContent = "STAGE 4/4";
+      storyStepText.textContent = "Exfiltrate to Lt. Miller & file your report";
     } else {
-      storyStepText.textContent = "✓ Chapter complete — free roam";
+      storyTag.textContent = "COMPLETE";
+      storyStepText.textContent = "Recon report filed — Normandy open to explore";
+      storyWpMeta.textContent = "";
     }
   }
 
@@ -533,9 +577,9 @@ async function bootstrap(): Promise<void> {
     if (storyStep === 2) {
       sound.success();
       openInfoToast(
-        "OP CROSSROADS • 2/3 DONE",
-        "Targets Tagged",
-        "Take the Willys MB Jeep (primary transport) parked by HQ — or the Sherman / CCKW — to Motor Pool No. 2."
+        "RECON UPDATE",
+        "Bridge & Valley Logged",
+        "Check in at Motor Pool No. 2 or follow the 3 leads across Normandy to track down T/5 Frye."
       );
     } else if (storyStep === 3) {
       sound.badgeUnlock();
@@ -549,17 +593,54 @@ async function bootstrap(): Promise<void> {
     }
   }
 
-  function getActiveStoryWaypoint(): { x: number; z: number; label: string } | null {
-    if (storyStep === 0) return { x: -10.8, z: -68.8, label: "LT. MILLER" };
-    if (storyStep === 1) return { x: 16, z: -99, label: "OP-4" };
-    if (storyStep === 2) return { x: MOTOR_POOL_POS.x, z: MOTOR_POOL_POS.z, label: "MOTOR POOL" };
+  function getBearingCardinal(fromX: number, fromZ: number, toX: number, toZ: number): string {
+    const bearingRad = Math.atan2(toX - fromX, toZ - fromZ);
+    const deg = ((Math.round(THREE.MathUtils.radToDeg(Math.PI - bearingRad)) % 360) + 360) % 360;
+    const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    return dirs[Math.round(deg / 45) % 8];
+  }
+
+  function getActiveStoryWaypoint(fromX?: number, fromZ?: number): { x: number; z: number; label: string } | null {
+    const stage = getActiveMissionStage();
+    if (stage === 1 || stage === 4) {
+      return { x: MILLER_POS.x, z: MILLER_POS.z, label: "LT. MILLER" };
+    }
+    if (stage === 2) {
+      if (!binoSpotted.has("bino-bridge")) {
+        return { x: 16, z: -99, label: "OP-4" };
+      }
+      const nextTarget = stealth.targets.find((t) => !t.tagged);
+      if (nextTarget) {
+        return { x: nextTarget.x, z: nextTarget.z, label: nextTarget.shortLabel.toUpperCase() };
+      }
+      return { x: MOTOR_POOL_POS.x, z: MOTOR_POOL_POS.z, label: "MOTOR POOL" };
+    }
+    if (stage === 3) {
+      const remainingLeads = UNMARKED_DISCOVERIES.filter(
+        (d) => Boolean(d.flag) && !hasStoryFlag(progress, d.flag!)
+      );
+      if (remainingLeads.length > 0) {
+        const px = fromX ?? foot.pos.x;
+        const pz = fromZ ?? foot.pos.z;
+        let nearest = remainingLeads[0];
+        let bestD = Math.hypot(nearest.x - px, nearest.z - pz);
+        for (let i = 1; i < remainingLeads.length; i++) {
+          const d = Math.hypot(remainingLeads[i].x - px, remainingLeads[i].z - pz);
+          if (d < bestD) {
+            bestD = d;
+            nearest = remainingLeads[i];
+          }
+        }
+        return { x: nearest.x, z: nearest.z, label: "LEAD" };
+      }
+      return { x: FRYE_CLEARING_POS.x, z: FRYE_CLEARING_POS.z, label: "T/5 FRYE" };
+    }
     return null;
   }
 
   function checkBinoStoryObjective(): void {
-    if (storyStep !== 1) return;
     syncStoryTrackerUI();
-    if (binoSpotted.has("bino-truck") && binoSpotted.has("bino-bridge")) {
+    if (storyStep === 1 && binoSpotted.has("bino-truck") && binoSpotted.has("bino-bridge")) {
       advanceStoryStep(2);
     }
   }
@@ -800,7 +881,8 @@ async function bootstrap(): Promise<void> {
       !badgeModal.classList.contains("hidden") ||
       !spottedModal.classList.contains("hidden") ||
       !debriefModal.classList.contains("hidden") ||
-      !dialogueModal.classList.contains("hidden")
+      !dialogueModal.classList.contains("hidden") ||
+      !afterActionModal.classList.contains("hidden")
     );
   }
 
@@ -1163,6 +1245,102 @@ async function bootstrap(): Promise<void> {
     applyTouchUi();
   });
 
+  const ENDING_OUTCOMES: Record<string, { title: string; copy: string }> = {
+    "md.ending.whole": {
+      title: "The Whole Picture",
+      copy: "T/5 Daniel Frye is recovered safely with his broken wrist treated. The village contact remains unnamed and protected from follow-up sweeps. Lt. Miller sends trucks across the East Timber Bridge while the Sherman column holds for engineers — zero armor lost.",
+    },
+    "md.ending.name": {
+      title: "The Right Road, a Name Too Many",
+      copy: "T/5 Daniel Frye is recovered and the Sherman column safely holds short of the weakened bridge while trucks cross. However, naming the café contact puts the village under official inquiry and exposes civilians who helped in the dark.",
+    },
+    "md.ending.hold": {
+      title: "An Honest Blank",
+      copy: "With unconfirmed bridge intelligence, Lt. Miller holds the Sherman column at Farmhouse HQ rather than risking a crossing. Frye's fate remains unresolved in the evening log, but both the village and the armored column stay intact.",
+    },
+    "md.ending.yesterday": {
+      title: "Yesterday's Map",
+      copy: "Acting on outdated routing, the lead Sherman halts at the East Timber Bridge just in time. No one is hurt and the village stays clear, but the column loses three hours turning back through the valley in full earshot of patrols.",
+    },
+  };
+
+  function openAfterActionReport(endingFlag: string): void {
+    const info = ENDING_OUTCOMES[endingFlag] ?? {
+      title: "Recon Report Filed",
+      copy: "Your report has been logged at Farmhouse HQ. Normandy remains open to explore.",
+    };
+    const tagged = stealth.taggedCount;
+    const leads = getLeadsFoundCount();
+    const clues = UNMARKED_DISCOVERIES.filter((d) =>
+      hasStoryFlag(progress, getDiscoverySeenFlag(d.id))
+    ).length;
+
+    const isGhost = !progress.everSpotted && tagged >= stealth.targets.length;
+    const isUnseen = !progress.everSpotted;
+    const rankClass = isGhost ? "ghost" : isUnseen ? "unseen" : "compromised";
+    const rankLabel = isGhost ? "GHOST" : isUnseen ? "UNSEEN" : "COMPROMISED";
+    const rankSub = isGhost
+      ? "0 detections & all 3 patrol targets tagged"
+      : isUnseen
+        ? `0 detections (${tagged}/${stealth.targets.length} targets tagged)`
+        : `Spotted ${progress.timesSpotted}× during recon`;
+
+    aarEndingTitle.textContent = info.title;
+    aarOutcomeCopy.textContent = info.copy;
+    aarRankBadge.textContent = rankLabel;
+    aarRankBadge.className = `aar-rank-badge ${rankClass}`;
+    aarRankSub.textContent = rankSub;
+    aarStatTargets.textContent = `${tagged}/${stealth.targets.length}`;
+    aarStatLeads.textContent = `${leads}/${PHASE3_LEAD_FLAGS.length}`;
+    aarStatClues.textContent = `${clues}/${UNMARKED_DISCOVERIES.length}`;
+
+    dialogueModal.classList.add("hidden");
+    afterActionModal.classList.remove("hidden");
+    syncStoryTrackerUI();
+    applyTouchUi();
+  }
+
+  const closeAfterAction = () => {
+    afterActionModal.classList.add("hidden");
+    applyTouchUi();
+  };
+  closeAarBtn.addEventListener("click", () => {
+    sound.click();
+    closeAfterAction();
+  });
+  btnAarKeep.addEventListener("click", () => {
+    sound.click();
+    closeAfterAction();
+  });
+  btnAarReplay.addEventListener("click", () => {
+    sound.click();
+    clearStoryFlags(progress, ["md.complete", ...PHASE3_ENDING_FLAGS]);
+    saveProgress(progress);
+    afterActionModal.classList.add("hidden");
+    syncStoryTrackerUI();
+    openNarrativeNode("mil_report");
+  });
+  btnAarNewRun.addEventListener("click", () => {
+    sound.click();
+    storyStep = 0;
+    progress.storyStep = 0;
+    progress.debriefAnswered = false;
+    progress.everSpotted = false;
+    progress.timesSpotted = 0;
+    progress.storyFlags = progress.storyFlags.filter((f) => !f.startsWith("md."));
+    saveProgress(progress);
+    resetStealthRun(false);
+    spottedVignette.classList.add("hidden");
+    afterActionModal.classList.add("hidden");
+    if (foot.insideHq) foot.exitFieldHq();
+    foot.setCrouch(false);
+    foot.spawnAt(SPAWN_X, SPAWN_Z, SPAWN_YAW, 0.08);
+    syncFootCamButton();
+    syncStoryTrackerUI();
+    applyTouchUi();
+    openInfoToast("NEW RECON RUN", "Slip through Normandy unseen and report to Lt. Miller at Farmhouse HQ.");
+  });
+
   function applyPhase3Flags(flags: readonly string[] | undefined): void {
     if (!flags || flags.length === 0) return;
     let changed = false;
@@ -1181,7 +1359,10 @@ async function bootstrap(): Promise<void> {
     if (hasStoryFlag(progress, "md.lead.wire")) {
       unlockEntries(["jrn-ee8-telephone"]);
     }
-    if (changed) saveProgress(progress);
+    if (changed) {
+      saveProgress(progress);
+      syncStoryTrackerUI();
+    }
   }
 
   function openNarrativeNode(nodeId: string): void {
@@ -1192,6 +1373,15 @@ async function bootstrap(): Promise<void> {
       return;
     }
     applyPhase3Flags(node.set);
+    const activeEnding = PHASE3_ENDING_FLAGS.find((f) => hasStoryFlag(progress, f));
+    if (
+      activeEnding &&
+      (nodeId === "end_whole" || nodeId === "end_name" || nodeId === "end_hold" || nodeId === "end_yesterday")
+    ) {
+      sound.badgeUnlock();
+      openAfterActionReport(activeEnding);
+      return;
+    }
     dialogueSpeaker.textContent = node.speaker;
     dialogueText.textContent = node.text;
     dialogueChoicesEl.innerHTML = "";
@@ -1386,6 +1576,9 @@ async function bootstrap(): Promise<void> {
     titleScreen.classList.remove("hidden");
     hudCorner.classList.add("hidden");
     storyTracker.classList.add("hidden");
+    stealthHud.classList.add("hidden");
+    spottedVignette.classList.add("hidden");
+    afterActionModal.classList.add("hidden");
     missionCompleteBanner.classList.add("hidden");
     compassBar.classList.add("hidden");
     worldHud.classList.add("hidden");
@@ -1618,6 +1811,8 @@ async function bootstrap(): Promise<void> {
     titleScreen.classList.add("hidden");
     hudCorner.classList.add("hidden");
     storyTracker.classList.add("hidden");
+    stealthHud.classList.add("hidden");
+    spottedVignette.classList.add("hidden");
     compassBar.classList.add("hidden");
     worldHud.classList.add("hidden");
     promptStack.classList.add("hidden");
@@ -1999,6 +2194,8 @@ async function bootstrap(): Promise<void> {
         radioModal.classList.add("hidden");
       } else if (!dialogueModal.classList.contains("hidden")) {
         dialogueModal.classList.add("hidden");
+      } else if (!afterActionModal.classList.contains("hidden")) {
+        afterActionModal.classList.add("hidden");
       } else if (!debriefModal.classList.contains("hidden")) {
         debriefModal.classList.add("hidden");
       } else if (!manualModal.classList.contains("hidden")) {
@@ -2175,15 +2372,20 @@ async function bootstrap(): Promise<void> {
           priority: 50,
         },
       ];
-      const storyWp = getActiveStoryWaypoint();
+      const storyWp = getActiveStoryWaypoint(activePos.x, activePos.z);
       if (storyWp) {
+        const wpDist = Math.round(Math.hypot(storyWp.x - activePos.x, storyWp.z - activePos.z));
+        const wpCard = getBearingCardinal(activePos.x, activePos.z, storyWp.x, storyWp.z);
+        storyWpMeta.textContent = `${wpDist}m ${wpCard}`;
         items.push({
           icon: "★",
-          label: storyWp.label,
+          label: `${storyWp.label} ${wpDist}m`,
           angle: Math.atan2(storyWp.x - activePos.x, storyWp.z - activePos.z),
           cls: "mission",
           priority: 100,
         });
+      } else {
+        storyWpMeta.textContent = "";
       }
       if (!activeVehicle && !foot.insideHq) {
         for (const v of fleet.all) {
@@ -2371,9 +2573,12 @@ async function bootstrap(): Promise<void> {
           !modalOpen && !foot.insideHq && binoFieldMode
         );
         if (binoStealth.justSpotted) {
+          progress.everSpotted = true;
+          progress.timesSpotted += 1;
+          saveProgress(progress);
           exitBinoculars();
-          spottedModal.classList.remove("hidden");
-          applyTouchUi();
+          sound.click();
+          openInfoToast("SPOTTED!", "Break line of sight", "Slip behind hedgerow cover or crouch (C) until the patrol loses you.", "", 2600);
         }
         // Hide desktop keybind bar while on title/archive/bino/modal or on touch UI
         if (!keybindBar.classList.contains("hidden")) keybindBar.classList.add("hidden");
@@ -2433,6 +2638,7 @@ async function bootstrap(): Promise<void> {
         touchCamBtn.classList.add("hidden");
         touchExitBtn.classList.add("hidden");
         stealthHud.classList.add("hidden");
+        spottedVignette.classList.add("hidden");
         btnVehExit.classList.remove("hidden");
         stealth.update(dt, activeVehicle.pos, 0, false, 1.0, false);
 
@@ -2556,29 +2762,42 @@ async function bootstrap(): Promise<void> {
           foot.detectionMultiplier,
           !modalOpen && !foot.insideHq
         );
+        const isSpottedNow = stealthRes.alertState === "spotted";
         const showStealthHud =
           !modalOpen &&
           !foot.insideHq &&
-          (stealthRes.inMissionZone || foot.crouching || stealthRes.alertLevel > 1);
+          (stealthRes.inMissionZone || foot.crouching || stealthRes.alertLevel > 1 || isSpottedNow);
         stealthHud.classList.toggle("hidden", !showStealthHud);
+        spottedVignette.classList.toggle("hidden", modalOpen || foot.insideHq || !isSpottedNow);
         if (showStealthHud) {
-          const stateText =
-            stealthRes.alertState === "spotted"
-              ? "SPOTTED"
-              : stealthRes.alertState === "suspicious"
-                ? stealthRes.detectionReason === "sound"
-                  ? "HEARD"
-                  : stealthRes.detectionReason === "sight"
-                    ? "SEEN"
-                    : "SUSPICIOUS"
-                : stealthRes.concealedInCover
-                  ? "CONCEALED"
-                  : "UNSEEN";
+          const stateText = isSpottedNow
+            ? "SPOTTED"
+            : stealthRes.alertState === "suspicious"
+              ? stealthRes.detectionReason === "sound"
+                ? "HEARD"
+                : stealthRes.detectionReason === "sight"
+                  ? "SEEN"
+                  : "SUSPICIOUS"
+              : stealthRes.concealedInCover
+                ? "CONCEALED"
+                : "UNSEEN";
           stealthStateLabel.textContent = stateText;
           stealthStateLabel.className = `stealth-state ${stealthRes.alertState}`;
           stealthHud.classList.toggle("state-suspicious", stealthRes.alertState === "suspicious");
-          stealthHud.classList.toggle("state-spotted", stealthRes.alertState === "spotted");
+          stealthHud.classList.toggle("state-spotted", isSpottedNow);
           stealthHud.classList.toggle("concealed", stealthRes.concealedInCover);
+          stealthAlertBanner.classList.toggle("hidden", !isSpottedNow);
+          stealthRecoveryWrap.classList.toggle("hidden", !isSpottedNow);
+          if (isSpottedNow) {
+            const pct = Math.round(stealthRes.recoveryProgress * 100);
+            stealthRecoveryPct.textContent = `${pct}%`;
+            stealthRecoveryFill.style.width = `${pct}%`;
+            stealthRecoveryText.textContent = stealthRes.breakingLos
+              ? foot.crouching
+                ? "HIDDEN IN COVER…"
+                : "LOSING PATROL…"
+              : "IN LINE OF SIGHT";
+          }
           stealthFill.style.width = `${Math.round(stealthRes.alertLevel)}%`;
           stealthFill.className = `stealth-fill ${stealthRes.alertState}`;
           stealthPosturePill.textContent = foot.crouching ? "CROUCH" : "STAND";
@@ -2586,9 +2805,14 @@ async function bootstrap(): Promise<void> {
           stealthTagsPill.textContent = `INTEL ${stealthRes.taggedCount}/${stealthRes.totalTargets}`;
         }
         if (stealthRes.justSpotted) {
+          progress.everSpotted = true;
+          progress.timesSpotted += 1;
+          saveProgress(progress);
           sound.click();
-          spottedModal.classList.remove("hidden");
-          applyTouchUi();
+        }
+        if (stealthRes.recoveredFromSpotted) {
+          sound.success();
+          openInfoToast("EVADED", "Patrol lost your trail", "Stay crouched in bocage cover to remain unseen.", "", 2600);
         }
 
         // Enforce strictly ONE context action button at a time (touch right-side OR desktop bottom-center)

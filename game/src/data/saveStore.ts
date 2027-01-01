@@ -18,6 +18,8 @@ export interface SavedProgress {
   storyStep: number;
   storyFlags: string[];
   debriefAnswered: boolean;
+  everSpotted: boolean;
+  timesSpotted: number;
 }
 
 export interface SavedSettings {
@@ -69,6 +71,8 @@ export function createDefaultProgress(): SavedProgress {
     storyStep: 0,
     storyFlags: [],
     debriefAnswered: false,
+    everSpotted: false,
+    timesSpotted: 0,
   };
 }
 
@@ -112,6 +116,12 @@ export function migrateProgress(raw: unknown): SavedProgress {
       ? Math.max(0, Math.min(3, Math.floor(storyStepRaw)))
       : 0;
 
+  const timesSpottedRaw = obj.timesSpotted;
+  const timesSpotted =
+    typeof timesSpottedRaw === "number" && Number.isFinite(timesSpottedRaw) && timesSpottedRaw >= 0
+      ? Math.floor(timesSpottedRaw)
+      : 0;
+
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
     unlockedIds: sanitizeStringList(obj.unlockedIds),
@@ -122,6 +132,8 @@ export function migrateProgress(raw: unknown): SavedProgress {
     storyStep,
     storyFlags: sanitizeStringList(obj.storyFlags),
     debriefAnswered: Boolean(obj.debriefAnswered),
+    everSpotted: Boolean(obj.everSpotted) || timesSpotted > 0,
+    timesSpotted,
   };
 }
 

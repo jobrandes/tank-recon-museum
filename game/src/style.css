@@ -1974,17 +1974,34 @@ body.portrait-blocked #prompt-stack {
   display: inline-flex;
   align-items: center;
   gap: 0.48rem;
-  max-width: min(340px, max(160px, calc(50vw - 220px)));
+  max-width: min(460px, max(200px, calc(50vw - 170px)));
   height: 36px;
-  padding: 0 0.82rem;
+  padding: 0 0.72rem 0 0.82rem;
   border-radius: 999px;
-  background: rgba(14, 18, 13, 0.68);
-  border: 1px solid rgba(216, 180, 108, 0.42);
+  background: rgba(14, 18, 13, 0.74);
+  border: 1px solid rgba(216, 180, 108, 0.48);
   backdrop-filter: blur(10px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34);
   pointer-events: none;
   white-space: nowrap;
   overflow: hidden;
+}
+
+.story-wp-meta {
+  flex: 0 0 auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #f1d38d;
+  padding: 0.14rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(216, 180, 108, 0.16);
+  border: 1px solid rgba(216, 180, 108, 0.32);
+}
+
+.story-wp-meta:empty {
+  display: none;
 }
 
 .story-dot {
@@ -3033,6 +3050,193 @@ body.reduced-motion *::after {
 
 .stealth-fill.spotted {
   background: #ef6f6c;
+}
+
+/* High-tension SPOTTED alert pulse & recovery bar */
+.spotted-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  pointer-events: none;
+  box-shadow: inset 0 0 90px 18px rgba(217, 68, 64, 0.42);
+  animation: spottedVignettePulse 1.1s ease-in-out infinite;
+}
+
+@keyframes spottedVignettePulse {
+  0%, 100% { opacity: 0.38; }
+  50% { opacity: 0.92; }
+}
+
+.stealth-hud.state-spotted {
+  animation: spottedHudPulse 0.9s ease-in-out infinite;
+}
+
+@keyframes spottedHudPulse {
+  0%, 100% {
+    border-color: rgba(239, 111, 108, 0.62);
+    box-shadow: 0 0 14px rgba(239, 111, 108, 0.22);
+  }
+  50% {
+    border-color: rgba(255, 132, 126, 0.98);
+    box-shadow: 0 0 26px rgba(239, 88, 84, 0.52);
+  }
+}
+
+.stealth-alert-banner {
+  text-align: center;
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #fff2f1;
+  background: rgba(196, 52, 48, 0.88);
+  border-radius: 6px;
+  padding: 0.22rem 0.5rem;
+  text-transform: uppercase;
+}
+
+.stealth-recovery-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  margin-top: 0.12rem;
+}
+
+.stealth-recovery-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.61rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(243, 239, 230, 0.85);
+}
+
+.stealth-recovery-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.stealth-recovery-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f3b84f, #8fd496);
+  transition: width 0.08s linear;
+}
+
+/* After-Action Report Card */
+.after-action-card {
+  width: min(560px, 94vw);
+  border-color: rgba(216, 180, 108, 0.42);
+}
+
+.aar-rank-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.75rem;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 0.85rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.aar-rank-label {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+}
+
+.aar-rank-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.aar-rank-badge.ghost {
+  color: #e9fff0;
+  background: rgba(74, 148, 86, 0.34);
+  border-color: rgba(136, 224, 152, 0.65);
+  box-shadow: 0 0 14px rgba(106, 212, 139, 0.28);
+}
+
+.aar-rank-badge.unseen {
+  color: #f6e7c1;
+  background: rgba(216, 180, 108, 0.22);
+  border-color: rgba(216, 180, 108, 0.55);
+}
+
+.aar-rank-badge.compromised {
+  color: #ffe3e1;
+  background: rgba(206, 68, 64, 0.28);
+  border-color: rgba(239, 111, 108, 0.6);
+}
+
+.aar-rank-sub {
+  font-size: 0.74rem;
+  color: var(--text-dim);
+  margin-left: auto;
+}
+
+.aar-outcome-copy {
+  margin: 0 0 0.95rem;
+  font-size: 0.88rem;
+  line-height: 1.54;
+  color: #ebe6d9;
+}
+
+.aar-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+  margin: 0 0 1.05rem;
+}
+
+.aar-stat {
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  text-align: center;
+}
+
+.aar-stat dt {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.aar-stat dd {
+  margin: 0.24rem 0 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.aar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  justify-content: flex-end;
+}
+
+@media (max-width: 520px) {
+  .aar-stats-grid {
+    grid-template-columns: 1fr;
+  }
+  .aar-rank-sub {
+    margin-left: 0;
+    width: 100%;
+  }
 }
 
 .stealth-modal-card {

@@ -41,6 +41,9 @@ export interface StealthUpdateResult {
   alertLevel: number; // 0..100
   alertState: AlertState;
   justSpotted: boolean;
+  recoveredFromSpotted: boolean;
+  breakingLos: boolean;
+  recoveryProgress: number; // 0..1 while alertState === "spotted"
   taggedCount: number;
   totalTargets: number;
   nearestPatrolDist: number;
@@ -67,6 +70,8 @@ export class StealthPatrolSystem {
   alertState: AlertState = "unseen";
   spottedTriggered = false;
   active = true;
+  private recoveryElapsed = 0;
+  private readonly recoveryDuration = 4.2;
 
   private readonly sightRangeBase = 21;
   private readonly sightHalfAngleRad = THREE.MathUtils.degToRad(48);
@@ -686,6 +691,7 @@ export class StealthPatrolSystem {
     this.alertLevel = 0;
     this.alertState = "unseen";
     this.spottedTriggered = false;
+    this.recoveryElapsed = 0;
   }
 
   resetMission(): void {
@@ -781,7 +787,7 @@ export class StealthPatrolSystem {
       const pDist = Math.hypot(pdx, pdz);
       if (pDist < nearestDist) nearestDist = pDist;
 
-      if (inStealthEligibleState && !this.spottedTriggered) {
+      if (inStealthEligibleState) {
         const effSightRange = this.sightRangeBase * detectionMultiplier;
         let seen = false;
         if (pDist <= effSightRange) {
@@ -814,7 +820,32 @@ export class StealthPatrolSystem {
     }
 
     let justSpotted = false;
-    if (inStealthEligibleState && !this.spottedTriggered) {
+    let recoveredFromSpotted = false;
+    let breakingLos = false;
+
+    if (this.spottedTriggered) {
+      if (inStealthEligibleState && maxGainRate > 0) {
+        // Still inside patrol sightline or loud radius — hold alert and slowly decay any recovery progress
+        this.recoveryElapsed = Math.max(0, this.recoveryElapsed - dt * 1.4);
+        this.alertLevel = 100;
+        this.alertState = "spotted";
+      } else {
+        // Out of sight/hearing — fill recovery bar faster when crouched in cover/bocage
+        breakingLos = true;
+        const coverBoost = playerCrouching ? 1.45 : 1.0;
+        this.recoveryElapsed = Math.min(this.recoveryDuration, this.recoveryElapsed + dt * coverBoost);
+        const progress = this.recoveryElapsed / this.recoveryDuration;
+        this.alertLevel = Math.max(0, Math.round((1 - progress) * 100));
+        this.alertState = "spotted";
+        if (this.recoveryElapsed >= this.recoveryDuration) {
+          this.recoveryElapsed = 0;
+          this.spottedTriggered = false;
+          this.alertLevel = 0;
+          this.alertState = "unseen";
+          recoveredFromSpotted = true;
+        }
+      }
+    } else if (inStealthEligibleState) {
       if (maxGainRate > 0) {
         this.alertLevel = Math.min(100, this.alertLevel + maxGainRate * dt);
       } else {
@@ -825,16 +856,21 @@ export class StealthPatrolSystem {
       if (this.alertLevel >= 100) {
         this.alertState = "spotted";
         this.spottedTriggered = true;
+        this.recoveryElapsed = 0;
         justSpotted = true;
       } else if (this.alertLevel >= 20) {
         this.alertState = "suspicious";
       } else {
         this.alertState = "unseen";
       }
-    } else if (!inStealthEligibleState && !this.spottedTriggered) {
+    } else {
       this.alertLevel = Math.max(0, this.alertLevel - 32 * dt);
       this.alertState = this.alertLevel >= 20 ? "suspicious" : "unseen";
     }
+
+    const recoveryProgress = this.spottedTriggered
+      ? Math.max(0, Math.min(1, this.recoveryElapsed / this.recoveryDuration))
+      : 0;
 
     // Tint ground sightline cones to mirror alert state
     const coneColor =
@@ -858,6 +894,9 @@ export class StealthPatrolSystem {
       alertLevel: this.alertLevel,
       alertState: this.alertState,
       justSpotted,
+      recoveredFromSpotted,
+      breakingLos,
+      recoveryProgress,
       taggedCount: this.taggedCount,
       totalTargets: this.targets.length,
       nearestPatrolDist: nearestDist,
