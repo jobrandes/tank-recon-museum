@@ -933,7 +933,7 @@ export class StealthPatrolSystem {
     if (!template) return false;
     const [sx, sz] = waypoints[0];
     const sy = getTerrainHeight(sx, sz);
-    const root = template.root.clone(true);
+    const root = SkeletonUtils.clone(template.root) as THREE.Group;
     root.name = "patrol-alarm";
     root.position.set(sx, sy, sz);
     const coneMat = template.coneMat.clone();
@@ -945,8 +945,26 @@ export class StealthPatrolSystem {
         obj.material = coneMat;
         coneMesh = obj;
       }
+      if (obj instanceof THREE.SkinnedMesh || obj instanceof THREE.Mesh) {
+        obj.frustumCulled = false;
+      }
     });
     this.group.add(root);
+    let mixer: THREE.AnimationMixer | undefined;
+    let walkAction: THREE.AnimationAction | undefined;
+    let idleAction: THREE.AnimationAction | undefined;
+    if (template.walkAction) {
+      mixer = new THREE.AnimationMixer(root);
+      const walkClip = template.walkAction.getClip();
+      walkAction = mixer.clipAction(walkClip);
+      walkAction.setLoop(THREE.LoopRepeat, Infinity);
+      walkAction.setEffectiveTimeScale(1.05);
+      walkAction.play();
+      if (template.idleAction) {
+        idleAction = mixer.clipAction(template.idleAction.getClip());
+        idleAction.setLoop(THREE.LoopRepeat, Infinity);
+      }
+    }
     this.patrols.push({
       id: "patrol-alarm",
       label: "Alarm Patrol",
@@ -959,6 +977,9 @@ export class StealthPatrolSystem {
       root,
       coneMesh,
       coneMat,
+      mixer,
+      walkAction,
+      idleAction,
       activeState: "walk",
     });
     return true;
