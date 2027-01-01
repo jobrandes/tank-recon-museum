@@ -56,6 +56,7 @@ import {
   createOverheadNpcLabel,
 } from "./mission/openingPolish";
 import { createBinoLosChecker } from "./mission/binoLos";
+import { getClueSearchAreas, isClueWaypoint } from "./mission/searchAreas";
 
 type AppMode = "title" | "play" | "archive" | "mission";
 
@@ -110,6 +111,7 @@ async function bootstrap(): Promise<void> {
   const settingReducedMotion = document.getElementById("setting-reduced-motion")!;
   const settingSubtitles = document.getElementById("setting-subtitles")!;
   const settingTouchToggle = document.getElementById("setting-touch-toggle")!;
+  const settingGuidedObjectives = document.getElementById("setting-guided-objectives")!;
   const settingsIngameActions = document.getElementById("settings-ingame-actions")!;
   const btnSettingsResume = document.getElementById("btn-settings-resume")!;
   const btnSettingsInspect = document.getElementById("btn-settings-inspect")!;
@@ -899,6 +901,8 @@ async function bootstrap(): Promise<void> {
     document.body.classList.toggle("touch-ui", settings.touchUi);
     settingTouchToggle.classList.toggle("on", settings.touchUi);
     settingTouchToggle.setAttribute("aria-checked", String(settings.touchUi));
+    settingGuidedObjectives.classList.toggle("on", settings.guidedObjectives);
+    settingGuidedObjectives.setAttribute("aria-checked", String(settings.guidedObjectives));
     const showTouch =
       settings.touchUi &&
       mode === "play" &&
@@ -1021,6 +1025,12 @@ async function bootstrap(): Promise<void> {
   settingTouchToggle.addEventListener("click", () => {
     sound.click();
     settings.touchUi = !settings.touchUi;
+    saveSettings(settings);
+    syncSettingsUI();
+  });
+  settingGuidedObjectives.addEventListener("click", () => {
+    sound.click();
+    settings.guidedObjectives = !settings.guidedObjectives;
     saveSettings(settings);
     syncSettingsUI();
   });
@@ -2596,7 +2606,8 @@ async function bootstrap(): Promise<void> {
         },
       ];
       const storyWp = getActiveStoryWaypoint();
-      if (storyWp) {
+      const hideExactClueMarker = isClueWaypoint(storyWp) && !settings.guidedObjectives;
+      if (storyWp && !hideExactClueMarker) {
         const wpDist = Math.round(Math.hypot(storyWp.x - activePos.x, storyWp.z - activePos.z));
         items.push({
           icon: "★",
@@ -2607,8 +2618,8 @@ async function bootstrap(): Promise<void> {
         });
       }
 
-      // Update diegetic 3D active mission beacon (hidden while inside HQ)
-      if (storyWp && !foot.insideHq) {
+      // Update diegetic 3D active mission beacon (hidden for clues unless Guided objectives is on, and while inside HQ)
+      if (storyWp && !hideExactClueMarker && !foot.insideHq) {
         const by = getTerrainHeight(storyWp.x, storyWp.z);
         missionBeaconGroup.position.set(storyWp.x, by, storyWp.z);
         missionBeaconGroup.visible = true;
@@ -2621,7 +2632,8 @@ async function bootstrap(): Promise<void> {
       }
 
       const minimapGuidance = {
-        activeTarget: storyWp ? { x: storyWp.x, z: storyWp.z } : null,
+        activeTarget: storyWp && !hideExactClueMarker ? { x: storyWp.x, z: storyWp.z } : null,
+        searchAreas: hideExactClueMarker ? getClueSearchAreas(progress, resolveLeadPropPos) : undefined,
         completedLeads: getCompletedLeadPositions(),
         elapsed,
       };

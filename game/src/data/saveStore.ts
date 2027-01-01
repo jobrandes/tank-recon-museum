@@ -34,6 +34,7 @@ export interface SavedSettings {
   reducedMotion: boolean;
   subtitles: boolean;
   hudScale: "sm" | "md" | "lg";
+  guidedObjectives: boolean;
 }
 
 const VALID_QUALITIES: ReadonlySet<string> = new Set(["low", "medium", "high"]);
@@ -223,6 +224,7 @@ export function createDefaultSettings(defaultTouch = detectDefaultTouchUi()): Sa
     reducedMotion: detectDefaultReducedMotion(),
     subtitles: true,
     hudScale: "md",
+    guidedObjectives: false,
   };
 }
 
@@ -257,6 +259,10 @@ export function migrateSettings(raw: unknown, defaultTouch = detectDefaultTouchU
     typeof obj.hudScale === "string" && VALID_HUD_SCALES.has(obj.hudScale)
       ? (obj.hudScale as "sm" | "md" | "lg")
       : fallback.hudScale;
+  const guidedObjectives =
+    typeof obj.guidedObjectives === "boolean"
+      ? obj.guidedObjectives
+      : fallback.guidedObjectives;
 
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -269,6 +275,7 @@ export function migrateSettings(raw: unknown, defaultTouch = detectDefaultTouchU
     reducedMotion,
     subtitles,
     hudScale,
+    guidedObjectives,
   };
 }
 
