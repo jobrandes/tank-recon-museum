@@ -1518,7 +1518,8 @@ export class FieldHqInterior {
       ry = 0,
       scale = 1,
       shadowSpec?: [number, number, number, number],
-      fallback?: () => THREE.Object3D
+      fallback?: () => THREE.Object3D,
+      autoGround = true
     ) => {
       try {
         const gltf = await loader.loadAsync(url);
@@ -1529,13 +1530,21 @@ export class FieldHqInterior {
             o.receiveShadow = true;
           }
         });
-        m.position.set(x, y, z);
         m.rotation.y = ry;
         m.scale.setScalar(scale);
+        m.updateMatrixWorld(true);
+        if (autoGround) {
+          const fitBox = new THREE.Box3().setFromObject(m);
+          const center = fitBox.getCenter(new THREE.Vector3());
+          // Seat the prop's exact bottom face flush on the supporting floor/tabletop Y
+          m.position.set(x - center.x, y - fitBox.min.y, z - center.z);
+        } else {
+          m.position.set(x, y, z);
+        }
         this.group.add(m);
         if (shadowSpec) {
           const sh = makeContactShadow(shadowSpec[0], shadowSpec[1], shadowSpec[2], shadowSpec[3]);
-          sh.position.set(x, y + (shadowSpec[3] < 0.01 ? 0.003 : 0.012), z);
+          sh.position.set(x, y + (shadowSpec[3] < 0.01 ? 0.002 : 0.012), z);
           sh.rotation.y = ry;
           this.group.add(sh);
         }
@@ -1551,9 +1560,9 @@ export class FieldHqInterior {
     };
 
     await Promise.all([
-      // Vintage field radio + 1940s portable typewriter along the folding radio table
-      spawn("/assets/interior/field_radio.glb", 3.36, 0.78, -1.24, -Math.PI / 2, 1.0),
-      spawn("/assets/models/ww2_typewriter.glb?v=20", 3.34, 0.78, -1.78, -Math.PI / 2, 0.96, [0.22, 0.20, 0.42, 0.004]),
+      // Vintage field radio + 1940s portable typewriter cleanly Box3-seated atop the folding radio table (top y = 0.78)
+      spawn("/assets/interior/field_radio.glb", 3.36, 0.78, -1.24, -Math.PI / 2, 1.0, [0.24, 0.18, 0.44, 0.003]),
+      spawn("/assets/models/ww2_typewriter.glb?v=20", 3.36, 0.78, -1.72, -Math.PI / 2, 0.94, [0.22, 0.20, 0.42, 0.003]),
       // Wooden camp stools flanking the command table
       spawn("/assets/interior/camp_stool.glb", -0.82, 0, 0.56, 0.42, 1.0),
       spawn("/assets/interior/camp_stool.glb", 0.86, 0, 0.52, -0.35, 1.0),
@@ -1564,7 +1573,7 @@ export class FieldHqInterior {
       spawn("/assets/models/ww2_jerry_can.glb?v=20", 4.02, 0, 2.24, -0.25, 1.0, [0.24, 0.16, 0.48, 0.014], () =>
         this.makeWw2JerryCan(0x525245, "WATER", "US • 1944")
       ),
-      spawn("/assets/models/ww2_lantern.glb?v=20", 0.76, 0.78, -0.58, 0.35, 1.0, [0.13, 0.13, 0.45, 0.004], () =>
+      spawn("/assets/models/ww2_lantern.glb?v=20", 0.84, 0.78, -0.58, 0.35, 1.0, [0.13, 0.13, 0.45, 0.003], () =>
         this.makeWw2FieldLantern()
       ),
       spawn("/assets/models/ww2_footlocker.glb?v=20", -1.4, 0, -roomD * 0.5 + 0.42, 0.04, 1.0, [0.62, 0.36, 0.54, 0.014], () =>
@@ -1575,10 +1584,8 @@ export class FieldHqInterior {
         try {
           const gltf = await loader.loadAsync("/assets/models/ww2_m1_helmet.glb?v=20.2");
           const h = gltf.scene;
-          let meshCount = 0;
           h.traverse((o) => {
             if (o instanceof THREE.Mesh) {
-              meshCount++;
               o.castShadow = true;
               o.receiveShadow = true;
               o.frustumCulled = false;
@@ -1610,7 +1617,6 @@ export class FieldHqInterior {
           const center = fitBox.getCenter(new THREE.Vector3());
           h.position.set(-0.78 - center.x, 0.784 - fitBox.min.y, 0.10 - center.z);
           this.group.add(h);
-          console.log("[HQ M1 Helmet]", { meshCount, rawSize: rawSize.toArray(), scale: s, pos: h.position.toArray(), fitMinY: fitBox.min.y, fitMaxY: fitBox.max.y });
 
           const sh = makeContactShadow(0.19, 0.19, 0.48, 0.004);
           sh.position.set(-0.78, 0.786, 0.10);

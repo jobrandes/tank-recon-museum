@@ -818,7 +818,8 @@ export class StealthPatrolSystem {
       if (maxGainRate > 0) {
         this.alertLevel = Math.min(100, this.alertLevel + maxGainRate * dt);
       } else {
-        this.alertLevel = Math.max(0, this.alertLevel - 24 * dt);
+        // Crisp cool-down when breaking line of sight / slipping back into cover
+        this.alertLevel = Math.max(0, this.alertLevel - 28 * dt);
       }
 
       if (this.alertLevel >= 100) {
