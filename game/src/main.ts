@@ -593,6 +593,7 @@ async function bootstrap(): Promise<void> {
   if (hasStoryFlag(progress, "md.report.signed")) {
     manager.applyPreset("dawn");
   }
+  fryeEscort.restoreFromSave(progress, { x: -10.8, z: -68.8 });
   const unlockedSet = new Set<string>(progress.unlockedIds);
   for (const id of progress.discoveredLandmarks) openWorld.markDiscovered(id);
   for (const id of progress.discoveredHqItems) {
@@ -1535,6 +1536,9 @@ async function bootstrap(): Promise<void> {
     progress.everSpotted = false;
     progress.timesSpotted = 0;
     progress.storyFlags = progress.storyFlags.filter((f) => !f.startsWith("md."));
+    progress.fryeMode = undefined;
+    progress.fryePos = undefined;
+    fryeEscort.reset();
     saveProgress(progress);
     resetStealthRun(false);
     spottedVignette.classList.add("hidden");
@@ -1937,6 +1941,8 @@ async function bootstrap(): Promise<void> {
     };
     addBtn("Follow me", () => {
       fryeEscort.setMode("following");
+      fryeEscort.writeToSave(progress);
+      saveProgress(progress);
       dialogueModal.classList.add("hidden");
       showBeatBanner("FRYE FOLLOWING", "Move slowly or crouch toward HQ", 3200);
       syncStoryTrackerUI();
@@ -1944,6 +1950,8 @@ async function bootstrap(): Promise<void> {
     });
     addBtn("Stay hidden", () => {
       fryeEscort.setMode("hidden");
+      fryeEscort.writeToSave(progress);
+      saveProgress(progress);
       dialogueModal.classList.add("hidden");
       showBeatBanner("FRYE HIDDEN", "Bring the Willys Jeep to pick him up", 3200);
       syncStoryTrackerUI();
@@ -1976,6 +1984,8 @@ async function bootstrap(): Promise<void> {
     applyPhase3Flags(["md.started", "md.frye.found"]);
     const fryeRoot = people.getNpcRoot("npc-frye");
     if (fryeEscort.startSecondHalf(fryeRoot)) {
+      fryeEscort.writeToSave(progress);
+      saveProgress(progress);
       stealth.triggerClearingSweep(FRYE_CLEARING_POS.x, FRYE_CLEARING_POS.z);
       showBeatBanner(
         "SECOND HALF",
@@ -2726,10 +2736,14 @@ async function bootstrap(): Promise<void> {
           people.getNpcRoot("npc-frye")
         );
         if (escortRes.pickedUpByJeep) {
+          fryeEscort.writeToSave(progress);
+          saveProgress(progress);
           sound.success();
           showBeatBanner("FRYE ABOARD", "Drive back to Farmhouse HQ", 3200);
         }
         if (escortRes.arrivedHq) {
+          fryeEscort.writeToSave(progress);
+          saveProgress(progress);
           sound.badgeUnlock();
           if (hasStoryFlag(progress, "md.dispatch.lost")) {
             applyPhase3Flags(["md.frye.at_hq"]);
