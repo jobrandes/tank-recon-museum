@@ -236,7 +236,8 @@ export class StealthPatrolSystem {
       ry: number,
       targetHeight: number,
       shadowRx?: number,
-      shadowRz?: number
+      shadowRz?: number,
+      colliderR?: number
     ) => {
       const obj = template.clone(true);
       groundModel(obj, targetHeight, 0.03);
@@ -249,6 +250,14 @@ export class StealthPatrolSystem {
         sh.position.set(xOff, 0.035, zOff);
         sh.rotation.y = ry;
         parent.add(sh);
+      }
+      if (colliderR && colliderR > 0) {
+        this.colliders.push({
+          x: parent.position.x + xOff,
+          z: parent.position.z + zOff,
+          radius: colliderR,
+          kind: "prop",
+        });
       }
     };
 
@@ -296,15 +305,15 @@ export class StealthPatrolSystem {
       if (sandbagRes.status === "fulfilled") {
         const sb = sandbagRes.value.scene;
         if (roadblockG) {
-          placeLocalProp(roadblockG, sb, -1.65, 0.68, 0.25, 0.85, 0.8, 1.5);
-          placeLocalProp(roadblockG, sb, 1.65, -0.52, -0.30, 0.85, 0.8, 1.5);
+          placeLocalProp(roadblockG, sb, -1.65, 0.68, 0.25, 0.85, 0.8, 1.5, 0.85);
+          placeLocalProp(roadblockG, sb, 1.65, -0.52, -0.30, 0.85, 0.8, 1.5, 0.85);
         }
         if (ambushG) {
-          placeLocalProp(ambushG, sb, -1.05, 0.65, 0.55, 0.88, 0.8, 1.5);
-          placeLocalProp(ambushG, sb, 0.95, 0.65, -0.45, 0.88, 0.8, 1.5);
+          placeLocalProp(ambushG, sb, -1.05, 0.65, 0.55, 0.88, 0.8, 1.5, 0.82);
+          placeLocalProp(ambushG, sb, 0.95, 0.65, -0.45, 0.88, 0.8, 1.5, 0.82);
         }
         if (relayG) {
-          placeLocalProp(relayG, sb, -1.05, 0.52, 0.85, 0.82, 0.8, 1.5);
+          placeLocalProp(relayG, sb, -1.05, 0.52, 0.85, 0.82, 0.8, 1.5, 0.80);
         }
         // Village Crossroads defensive corner
         placeWorldProp(sb, -133.5, 13.5, 0.42, 0.90, 0.8, 1.6, 1.1);
@@ -314,8 +323,8 @@ export class StealthPatrolSystem {
       if (hedgehogRes.status === "fulfilled") {
         const hh = hedgehogRes.value.scene;
         if (roadblockG) {
-          placeLocalProp(roadblockG, hh, 0.85, 1.18, 0.45, 1.45, 0.85, 0.85);
-          placeLocalProp(roadblockG, hh, -1.15, -1.15, -0.32, 1.42, 0.85, 0.85);
+          placeLocalProp(roadblockG, hh, 0.85, 1.18, 0.45, 1.45, 0.85, 0.85, 0.82);
+          placeLocalProp(roadblockG, hh, -1.15, -1.15, -0.32, 1.42, 0.85, 0.85, 0.82);
         }
         // Flanking the East Timber Bridge approach
         placeWorldProp(hh, 72.4, 15.8, 0.35, 1.45, 0.85, 0.85, 0.85);
@@ -326,10 +335,10 @@ export class StealthPatrolSystem {
       if (wireRes.status === "fulfilled") {
         const bw = wireRes.value.scene;
         if (roadblockG) {
-          placeLocalProp(roadblockG, bw, -2.55, -0.25, 0.52, 0.88, 1.2, 0.55);
+          placeLocalProp(roadblockG, bw, -2.55, -0.25, 0.52, 0.88, 1.2, 0.55, 0.90);
         }
         if (ambushG) {
-          placeLocalProp(ambushG, bw, 0.15, -1.15, 0.14, 0.86, 1.2, 0.55);
+          placeLocalProp(ambushG, bw, 0.15, -1.15, 0.14, 0.86, 1.2, 0.55, 0.88);
         }
         placeWorldProp(bw, -131.5, 11.2, 0.38, 0.88, 1.2, 0.55, 0.9);
       }
@@ -736,6 +745,19 @@ export class StealthPatrolSystem {
 
         p.pos.x += (dx / dist) * p.speed * dt;
         p.pos.z += (dz / dist) * p.speed * dt;
+        // Resolve patrol separation against tree trunks, boulders, and roadblock props
+        const patrolR = 0.48;
+        for (const c of this.colliders) {
+          const cdx = p.pos.x - c.x;
+          const cdz = p.pos.z - c.z;
+          const minD = patrolR + c.radius;
+          const dSq = cdx * cdx + cdz * cdz;
+          if (dSq < minD * minD && dSq > 0.0001) {
+            const d = Math.sqrt(dSq);
+            p.pos.x += (cdx / d) * (minD - d);
+            p.pos.z += (cdz / d) * (minD - d);
+          }
+        }
         p.pos.y = getTerrainHeight(p.pos.x, p.pos.z);
 
         if (p.activeState !== "walk" && p.walkAction && p.idleAction) {

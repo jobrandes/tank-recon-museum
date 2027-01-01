@@ -9,7 +9,10 @@ export interface InstancePlacement {
   y: number;
   z: number;
   scale: number;
+  scaleY?: number;
   rotY: number;
+  tiltX?: number;
+  tiltZ?: number;
   tint?: THREE.Color;
 }
 
@@ -100,8 +103,8 @@ export async function loadScannedScenery(opts: {
 
       placements.forEach((p, idx) => {
         dummy.position.set(p.x, p.y, p.z);
-        dummy.rotation.set(0, p.rotY, 0);
-        dummy.scale.setScalar(p.scale);
+        dummy.rotation.set(p.tiltX ?? 0, p.rotY, p.tiltZ ?? 0);
+        dummy.scale.set(p.scale, p.scaleY ?? p.scale, p.scale);
         dummy.updateMatrix();
         inst.setMatrixAt(idx, dummy.matrix);
         if (p.tint) {
@@ -122,8 +125,8 @@ export async function loadScannedScenery(opts: {
         }));
       const matrices = placements.map((p) => {
         dummy.position.set(p.x, p.y, p.z);
-        dummy.rotation.set(0, p.rotY, 0);
-        dummy.scale.setScalar(p.scale);
+        dummy.rotation.set(p.tiltX ?? 0, p.rotY, p.tiltZ ?? 0);
+        dummy.scale.set(p.scale, p.scaleY ?? p.scale, p.scale);
         dummy.updateMatrix();
         return dummy.matrix.clone();
       });
@@ -165,14 +168,22 @@ export async function loadScannedScenery(opts: {
   };
 
   await Promise.all([
-    // 1. Photorealistic scanned trees (Poly Haven island_tree_02)
+    // 1. Photorealistic scanned trees (Poly Haven island_tree_02 — slightly darkened bark/canopy tinting)
     buildInstancedFromGlb(
       "/assets/models/scanned_tree.glb",
       opts.trees,
       true,
       { amp: 0.18, hStart: 2.2, hSpan: 5.0, onlyAlpha: true },
       0.38,
-      { name: "scanned_tree", near: 26, mid: 85 }
+      { name: "scanned_tree", near: 26, mid: 85 },
+      (mat) => {
+        const lower = (mat.name || "").toLowerCase();
+        if (lower.includes("bark") || lower.includes("trunk") || lower.includes("wood")) {
+          // Darken pale bark root collar so trunks blend into embankment dirt
+          mat.color.setHex(0x8e8372);
+          mat.roughness = 0.96;
+        }
+      }
     ),
     // 2. Photorealistic scanned hedgerow shrubs (Poly Haven shrub_01 — Sprint 21.5: ww2_hedge_bush.glb removed)
     buildInstancedFromGlb(

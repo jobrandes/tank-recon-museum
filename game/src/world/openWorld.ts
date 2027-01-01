@@ -787,17 +787,21 @@ export class OpenWorld {
         color.setHSL(0.24 + (rng() - 0.5) * 0.05, 0.16 + rng() * 0.12, 0.72 + rng() * 0.24);
       }
       canopies.setColorAt(i, color);
+      const tScaleXZ = t.s * 1.15;
       this.treePlacements.push({
         x: t.x,
-        y: t.y - 0.12,
+        y: t.y - 0.28, // seat root collar cleanly into soil
         z: t.z,
-        scale: t.s * 1.15,
-        rotY: t.rot,
+        scale: tScaleXZ * (0.88 + rng() * 0.24),
+        scaleY: tScaleXZ * (0.84 + rng() * 0.34),
+        rotY: t.rot + (rng() > 0.5 ? Math.PI : 0),
+        tiltX: (rng() - 0.5) * 0.14,
+        tiltZ: (rng() - 0.5) * 0.14,
         tint: color.clone(),
       });
 
       if (Math.hypot(t.x, t.z) < PLAY_RADIUS) {
-        this.colliders.push({ x: t.x, z: t.z, radius: 0.95 * t.s, kind: "tree" });
+        this.colliders.push({ x: t.x, z: t.z, radius: THREE.MathUtils.clamp(0.68 * t.s, 0.54, 0.92), kind: "tree" });
       }
     });
     trunks.instanceMatrix.needsUpdate = true;
@@ -1091,27 +1095,39 @@ export class OpenWorld {
             });
           }
 
-          // 2) Expanded real deciduous hedgerow trees (~1.5× denser, scale 0.75–1.35×, anchored cleanly into bank)
+          // 2) Expanded real deciduous hedgerow trees (~1.5× denser, non-uniform scale, tilt, darkened tint & solid trunk collider)
           if (rng() > 0.54) {
             const tx = cx + nx * (rng() - 0.5) * halfW * 0.55 + dx * (rng() - 0.5) * 2.4;
             const tz = cz + nz * (rng() - 0.5) * halfW * 0.55 + dz * (rng() - 0.5) * 2.4;
             if (
               Math.hypot(tx + 14, tz + 76) > 16 &&
               Math.hypot(tx + 6.2, tz + 56.5) > 14 &&
+              // Keep at least 2.2 m clear of North Lane Roadblock sandbags/Czech hedgehog center (-118, -6)
+              Math.hypot(tx + 118, tz + 6) > 4.6 &&
               !this.treePlacements.some((tp) => Math.hypot(tp.x - tx, tp.z - tz) < 5.6)
             ) {
               const s = 0.75 + rng() * 0.60;
               const autumn = rng() > 0.86;
               const tTint = autumn
-                ? new THREE.Color().setHSL(0.11 + rng() * 0.03, 0.28, 0.58)
-                : new THREE.Color().setHSL(0.24 + (rng() - 0.5) * 0.05, 0.16 + rng() * 0.10, 0.58 + rng() * 0.24);
+                ? new THREE.Color().setHSL(0.11 + rng() * 0.03, 0.28, 0.52)
+                : new THREE.Color().setHSL(0.24 + (rng() - 0.5) * 0.05, 0.16 + rng() * 0.10, 0.48 + rng() * 0.28);
               this.treePlacements.push({
                 x: tx,
-                y: getTerrainHeight(tx, tz) - 0.12,
+                y: getTerrainHeight(tx, tz) - (0.26 + rng() * 0.09), // deeper root seating into embankment dirt
                 z: tz,
-                scale: s,
-                rotY: rng() * Math.PI * 2,
+                scale: s * (0.86 + rng() * 0.28),
+                scaleY: s * (0.82 + rng() * 0.36),
+                rotY: rng() * Math.PI * 2 + (rng() > 0.5 ? Math.PI : 0),
+                tiltX: (rng() - 0.5) * 0.16,
+                tiltZ: (rng() - 0.5) * 0.16,
                 tint: tTint,
+              });
+              // Register solid trunk collider so players, patrols, and vehicles cannot pass through hedgerow trunks
+              this.colliders.push({
+                x: tx,
+                z: tz,
+                radius: THREE.MathUtils.clamp(0.64 * s, 0.55, 0.75),
+                kind: "tree",
               });
             }
           }
