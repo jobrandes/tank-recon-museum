@@ -163,6 +163,17 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 ---
 
+## GDD Phase 1 — On-Foot Camera, Avatar & Collision Slice
+
+- [x] **First / Third-Person Camera Hardening (`game/src/tank/footController.ts`, `game/src/ui/touchControls.ts`, `game/src/main.ts`):** Verified toggle preserves exact player position, yaw, movement state, and crouch/stand stance (on-foot toggle stays on `V` alongside `C` Crouch; `C` switches vehicle camera; persistent mobile `#touch-cam-btn` shows `1P` / `3P` with `aria-pressed`). Added `setCameraMode()`, `setCameraPreferences()` (`sensitivity`, `invertY`), and automatic `prefers-reduced-motion` support (instant view snap, zero head-bob/sway).
+- [x] **Indoor / Outdoor Camera Clearance:** Hardened HQ 3P clamping (`pivot` & `desired` inside room bounds, clear of central oak command table) and lowered outdoor ray-sample collider threshold from `0.72 m` to `0.38 m` across `8` steps so 3P pulls cleanly forward before bocage tree trunks, oil drums, crates, boulders, buildings, and sloped terrain.
+- [x] **Avatar Grounding & Collision Hygiene:** Boots sit flush on flat HQ oak floorboards (`pos.y`) and snugly into outdoor slopes/bocage berms (`pos.y - 0.015`); added 2-pass collider slide resolution outdoors to prevent corner wedging between trunks and walls.
+- [x] **P1 Bug Fix — Floating Ammo Crates Above Oil Drums (`game/src/world/scannedScenery.ts`, `game/src/world/openWorld.ts`):** Fixed the 3 Supply Depot `scanned_crate.glb` crates (and depot/OP sandbags) by grounding base crates flush on `getTerrainHeight(x, z)` via `Box3.min.y` with contact shadows, stacking the 3rd crate directly onto `baseCrateA.max.y` (zero air gap/overhang), and adding matching individual prop colliders.
+- [x] **Deferred / Locked:** Sprint 22.1 audio items remain **parked as deferred**; `game/src/audio/soundEngine.ts` untouched, no Sketchfab searches re-run, and `700 × 700 m` world footprint preserved.
+- [x] **Build Gate:** `cd game && npm run build` (`tsc && vite build`) — verified with 0 TypeScript errors.
+
+---
+
 ## Paused Scenery Sprints (On Hold per PO Decision)
 
 - [ ] *(Paused)* Terrain Elevation & Road Network (hills, dirt piles, berms, shell craters, expanded roads)

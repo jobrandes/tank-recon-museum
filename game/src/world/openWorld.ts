@@ -1360,7 +1360,10 @@ export class OpenWorld {
     }
     // Place procedural supply depot crates in fallbackSceneryGroup so scanned_crate.glb replaces them without z-fighting
     this.fallbackSceneryGroup.add(depot);
-    this.colliders.push({ x: dx - 3.2, z: dz - 2.6, radius: 2.1, kind: "prop" });
+    // Individual colliders matching the grounded scanned_crate.glb stack & depot sandbag barricade
+    this.colliders.push({ x: dx - 4.0, z: dz - 2.4, radius: 0.92, kind: "prop" });
+    this.colliders.push({ x: dx - 2.4, z: dz - 2.7, radius: 0.88, kind: "prop" });
+    this.colliders.push({ x: dx + 3.8, z: dz + 2.6, radius: 1.05, kind: "prop" });
 
     // Forward Observation Post sandbag ring (16, -98)
     const obs = new THREE.Group();

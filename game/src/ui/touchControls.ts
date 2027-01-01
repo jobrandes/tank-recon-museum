@@ -242,6 +242,8 @@ export class VirtualThumbstick {
  * and independent pointerId tracking so left-thumb movement never interrupts looking.
  */
 export class VirtualLookPad {
+  sensitivity = 1.0;
+  invertY = false;
   private activePointerId: number | null = null;
   private startX = 0;
   private startY = 0;
@@ -286,8 +288,8 @@ export class VirtualLookPad {
 
       // Smooth velocity-based acceleration for crisp small adjustments and fast turns
       const pxPerMs = Math.hypot(dx, dy) / dtMs;
-      const speedFactor = 1 + Math.min(pxPerMs * 0.85, 1.15);
-      this.onLookDelta(dx, dy, speedFactor);
+      const speedFactor = (1 + Math.min(pxPerMs * 0.85, 1.15)) * this.sensitivity;
+      this.onLookDelta(dx, this.invertY ? -dy : dy, speedFactor);
     };
 
     const release = (e: PointerEvent) => {

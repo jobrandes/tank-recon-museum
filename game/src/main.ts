@@ -807,8 +807,9 @@ async function bootstrap(): Promise<void> {
   }
   function syncFootCamButton(): void {
     const isThird = foot.cameraMode === "third";
-    touchCamSub.textContent = isThird ? "3P" : "Cam";
+    touchCamSub.textContent = isThird ? "3P" : "1P";
     touchCamBtn.classList.toggle("active", isThird);
+    touchCamBtn.setAttribute("aria-pressed", String(isThird));
     const isCrouched = foot.crouching;
     touchCrouchBtn.classList.toggle("active", isCrouched);
     touchCrouchSub.textContent = isCrouched ? "Low" : "Stand";

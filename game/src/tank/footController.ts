@@ -36,6 +36,16 @@ export class FootController {
   private crouchBlend = 0; // 0 = standing, 1 = crouched
   cameraMode: FootCameraMode = "first";
   insideHq = false;
+  cameraSensitivity = 1.0;
+  invertY = false;
+  reducedMotion = false;
+  private readonly reducedMotionQuery =
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)")
+      : null;
+  private readonly onReducedMotionChange = (e: MediaQueryListEvent) => {
+    this.reducedMotion = e.matches;
+  };
 
   readonly avatarGroup = new THREE.Group();
   private avatarModel: THREE.Group | null = null;
@@ -119,10 +129,15 @@ export class FootController {
       const dy = e.clientY - this.lastMouseY;
       this.lastMouseX = e.clientX;
       this.lastMouseY = e.clientY;
-      const sens = e.pointerType === "touch" ? 0.0058 : 0.0045;
+      const sens = (e.pointerType === "touch" ? 0.0058 : 0.0045) * this.cameraSensitivity;
+      const pitchSign = this.invertY ? -1 : 1;
       this.yaw -= dx * sens;
-      this.pitch = THREE.MathUtils.clamp(this.pitch + dy * (sens * 0.78), -0.45, 0.72);
+      this.pitch = THREE.MathUtils.clamp(this.pitch + dy * (sens * 0.78) * pitchSign, -0.45, 0.72);
     });
+    if (this.reducedMotionQuery) {
+      this.reducedMotion = this.reducedMotionQuery.matches;
+      this.reducedMotionQuery.addEventListener?.("change", this.onReducedMotionChange);
+    }
     document.addEventListener("visibilitychange", this.onVisibilityChange);
   }
 
@@ -358,20 +373,36 @@ export class FootController {
 
     // Wall / collider clearance check
     if (this.insideHq) {
+      pivot.x = THREE.MathUtils.clamp(
+        pivot.x,
+        this.hq.origin.x - this.hq.roomHalfW + 0.36,
+        this.hq.origin.x + this.hq.roomHalfW - 0.36
+      );
+      pivot.z = THREE.MathUtils.clamp(
+        pivot.z,
+        this.hq.origin.z - this.hq.roomHalfD + 0.36,
+        this.hq.origin.z + this.hq.roomHalfD - 0.36
+      );
       desired.x = THREE.MathUtils.clamp(
         desired.x,
-        this.hq.origin.x - this.hq.roomHalfW + 0.32,
-        this.hq.origin.x + this.hq.roomHalfW - 0.32
+        this.hq.origin.x - this.hq.roomHalfW + 0.34,
+        this.hq.origin.x + this.hq.roomHalfW - 0.34
       );
       desired.z = THREE.MathUtils.clamp(
         desired.z,
-        this.hq.origin.z - this.hq.roomHalfD + 0.32,
-        this.hq.origin.z + this.hq.roomHalfD - 0.32
+        this.hq.origin.z - this.hq.roomHalfD + 0.34,
+        this.hq.origin.z + this.hq.roomHalfD - 0.34
       );
-      desired.y = THREE.MathUtils.clamp(desired.y, this.hq.origin.y + 0.65, this.hq.origin.y + 2.95);
+      desired.y = THREE.MathUtils.clamp(desired.y, this.hq.origin.y + 0.72, this.hq.origin.y + 2.88);
+      // Keep 3P camera clear of the central oak command table
+      const tdx = desired.x - this.hq.origin.x;
+      const tdz = desired.z - (this.hq.origin.z - 0.3);
+      if (Math.abs(tdx) < 1.38 && Math.abs(tdz) < 0.88 && desired.y < this.hq.origin.y + 1.25) {
+        desired.y = this.hq.origin.y + 1.25;
+      }
     } else {
-      // Sample along pivot -> desired to pull forward if a tree, boulder, or building blocks the camera
-      const steps = 6;
+      // Sample along pivot -> desired to pull forward if a building, boulder, bocage tree trunk, or prop blocks the camera
+      const steps = 8;
       const sample = this._tpSample;
       let safeT = 1;
       for (let i = 1; i <= steps; i++) {
@@ -379,7 +410,7 @@ export class FootController {
         sample.lerpVectors(pivot, desired, t);
         let hit = false;
         for (const c of this.world.colliders) {
-          if (c.radius < 0.72) continue;
+          if (c.radius < 0.38) continue;
           const dx = sample.x - c.x;
           const dz = sample.z - c.z;
           const padR = c.radius + 0.28;
@@ -388,8 +419,8 @@ export class FootController {
             break;
           }
         }
-        if (hit) {
-          safeT = Math.max(0.28, (i - 1) / steps);
+        if (hit || sample.y < getTerrainHeight(sample.x, sample.z) + 0.42) {
+          safeT = Math.max(0.24, (i - 1) / steps);
           break;
         }
       }
@@ -418,9 +449,10 @@ export class FootController {
   }
 
   applyTouchLook(dx: number, dy: number, speedFactor = 1): void {
-    const baseSens = 0.0046 * speedFactor;
+    const baseSens = 0.0046 * speedFactor * this.cameraSensitivity;
+    const pitchSign = this.invertY ? -1 : 1;
     this.pendingYawDelta -= dx * baseSens;
-    this.pendingPitchDelta += dy * (baseSens * 0.78);
+    this.pendingPitchDelta += dy * (baseSens * 0.78) * pitchSign;
   }
 
   spawnBesideTank(tankPos: THREE.Vector3, tankHeading: number): void {
@@ -491,9 +523,28 @@ export class FootController {
   }
 
   toggleCameraMode(): FootCameraMode {
-    this.cameraMode = this.cameraMode === "first" ? "third" : "first";
+    return this.setCameraMode(this.cameraMode === "first" ? "third" : "first");
+  }
+
+  setCameraMode(mode: FootCameraMode): FootCameraMode {
+    this.cameraMode = mode;
+    if (this.reducedMotion) {
+      this.camBlend = mode === "third" ? 1 : 0;
+    }
     this.syncAvatar();
     return this.cameraMode;
+  }
+
+  setCameraPreferences(prefs: { sensitivity?: number; invertY?: boolean; reducedMotion?: boolean }): void {
+    if (prefs.sensitivity !== undefined) {
+      this.cameraSensitivity = THREE.MathUtils.clamp(prefs.sensitivity, 0.35, 2.5);
+    }
+    if (prefs.invertY !== undefined) {
+      this.invertY = prefs.invertY;
+    }
+    if (prefs.reducedMotion !== undefined) {
+      this.reducedMotion = prefs.reducedMotion;
+    }
   }
 
   setAvatarVisible(v: boolean): void {
@@ -634,16 +685,18 @@ export class FootController {
       this.pos.z = THREE.MathUtils.clamp(this.pos.z, -edgeLimit, edgeLimit);
 
       const scoutR = 0.45;
-      // Collide against trees, boulders, buildings & NPCs
-      for (const c of this.world.colliders) {
-        const dx = this.pos.x - c.x;
-        const dz = this.pos.z - c.z;
-        const minD = scoutR + c.radius;
-        const dSq = dx * dx + dz * dz;
-        if (dSq < minD * minD && dSq > 0.0001) {
-          const d = Math.sqrt(dSq);
-          this.pos.x += (dx / d) * (minD - d);
-          this.pos.z += (dz / d) * (minD - d);
+      // Collide against trees, boulders, buildings, crates & NPCs (2 passes prevent corner wedging)
+      for (let pass = 0; pass < 2; pass++) {
+        for (const c of this.world.colliders) {
+          const dx = this.pos.x - c.x;
+          const dz = this.pos.z - c.z;
+          const minD = scoutR + c.radius;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < minD * minD && dSq > 0.0001) {
+            const d = Math.sqrt(dSq);
+            this.pos.x += (dx / d) * (minD - d);
+            this.pos.z += (dz / d) * (minD - d);
+          }
         }
       }
 
@@ -696,15 +749,20 @@ export class FootController {
     }
 
     // Smoothly blend between 1st-person eye view and over-the-shoulder 3rd-person camera
+    // (snaps instantly when user prefers reduced motion)
     const targetBlend = this.cameraMode === "third" ? 1 : 0;
-    this.camBlend = THREE.MathUtils.lerp(this.camBlend, targetBlend, 1 - Math.exp(-10 * dt));
-    if (Math.abs(this.camBlend - targetBlend) < 0.002) {
+    if (this.reducedMotion) {
       this.camBlend = targetBlend;
+    } else {
+      this.camBlend = THREE.MathUtils.lerp(this.camBlend, targetBlend, 1 - Math.exp(-10 * dt));
+      if (Math.abs(this.camBlend - targetBlend) < 0.002) {
+        this.camBlend = targetBlend;
+      }
     }
 
     // First-person pose with subtle grounded head-bob & smooth crouch height
     const eyeH = THREE.MathUtils.lerp(1.68, 1.04, this.crouchBlend);
-    const bobScale = THREE.MathUtils.lerp(1, 0.55, this.crouchBlend);
+    const bobScale = this.reducedMotion ? 0 : THREE.MathUtils.lerp(1, 0.55, this.crouchBlend);
     const bob = this.speed > 0.35 ? Math.sin(this.bobTime) * 0.036 * bobScale : 0;
     const sway = this.speed > 0.35 ? Math.cos(this.bobTime * 0.5) * 0.015 * bobScale : 0;
     const fpPos = this._fpPos.set(
@@ -735,7 +793,9 @@ export class FootController {
     this.avatarGroup.visible = show;
     if (!this.avatarModel) return;
 
-    this.avatarGroup.position.set(this.pos.x, this.pos.y - 0.02, this.pos.z);
+    // Flush on flat HQ oak floorboards; slightly tucked outdoors to hug slopes & bocage berms
+    const groundY = this.insideHq ? this.pos.y : this.pos.y - 0.015;
+    this.avatarGroup.position.set(this.pos.x, groundY, this.pos.z);
     this.avatarGroup.rotation.y = this.avatarYaw;
 
     // Drive real Mixamo skeletal Idle / Walk / Run / CrouchIdle / CrouchWalk clips via AnimationMixer

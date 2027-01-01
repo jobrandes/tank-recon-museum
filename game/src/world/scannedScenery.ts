@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { attachWindSwayShader, type WindUniformRef } from "./foliageFactory";
 import { LodInstances } from "./lodInstances";
-import { getContactShadowTexture } from "./contactShadow";
+import { getContactShadowTexture, makeContactShadow } from "./contactShadow";
+import { getTerrainHeight } from "./openWorld";
 
 export interface InstancePlacement {
   x: number;
@@ -269,14 +270,11 @@ export async function loadScannedScenery(opts: {
       }
     ),
     // 7. Scanned military crates + sandbag barricades at Supply Depot & Observation Post
+    //    P1 fix (GDD Phase 1): seat every crate cleanly flush on getTerrainHeight(cx, cz)
+    //    using Box3.min.y, and stack the 3rd crate directly on top of baseCrateA.max.y.
     (async () => {
       const crateGltf = await loader.loadAsync("/assets/models/scanned_crate.glb");
-      const crateSpots: Array<[number, number, number, number]> = [
-        [opts.depotPos.x - 4.0, opts.depotPos.y, opts.depotPos.z - 2.4, 0.3],
-        [opts.depotPos.x - 2.4, opts.depotPos.y, opts.depotPos.z - 2.7, -0.2],
-        [opts.depotPos.x - 3.3, opts.depotPos.y + 0.62, opts.depotPos.z - 2.5, 0.1],
-      ];
-      for (const [cx, cy, cz, ry] of crateSpots) {
+      const prepCrate = (cx: number, cz: number, ry: number): { obj: THREE.Object3D; box: THREE.Box3 } => {
         const c = crateGltf.scene.clone(true);
         c.traverse((o) => {
           if (o instanceof THREE.Mesh) {
@@ -284,18 +282,58 @@ export async function loadScannedScenery(opts: {
             o.receiveShadow = true;
           }
         });
-        c.position.set(cx, cy, cz);
+        c.position.set(cx, 0, cz);
         c.rotation.y = ry;
-        opts.targetGroup.add(c);
+        c.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(c);
+        return { obj: c, box };
+      };
+
+      const baseSpots: Array<[number, number, number]> = [
+        [opts.depotPos.x - 4.0, opts.depotPos.z - 2.4, 0.3],
+        [opts.depotPos.x - 2.4, opts.depotPos.z - 2.7, -0.2],
+      ];
+      let firstBaseTopY: number | null = null;
+      let firstBaseX = baseSpots[0][0];
+      let firstBaseZ = baseSpots[0][1];
+
+      for (let i = 0; i < baseSpots.length; i++) {
+        const [cx, cz, ry] = baseSpots[i];
+        const { obj, box } = prepCrate(cx, cz, ry);
+        const groundY = getTerrainHeight(cx, cz);
+        obj.position.y += groundY - box.min.y;
+        obj.updateMatrixWorld(true);
+        const groundedBox = new THREE.Box3().setFromObject(obj);
+        if (i === 0) {
+          firstBaseTopY = groundedBox.max.y;
+          firstBaseX = cx;
+          firstBaseZ = cz;
+        }
+        const shadow = makeContactShadow(
+          Math.max(0.8, (groundedBox.max.x - groundedBox.min.x) * 1.12),
+          Math.max(0.8, (groundedBox.max.z - groundedBox.min.z) * 1.12),
+          0.46,
+          0.035
+        );
+        shadow.position.set(cx, groundY + 0.035, cz);
+        opts.targetGroup.add(shadow);
+        opts.targetGroup.add(obj);
+      }
+
+      // Stack 3rd crate cleanly centered atop the first base crate (zero air gap / zero overhang)
+      if (firstBaseTopY !== null) {
+        const { obj, box } = prepCrate(firstBaseX + 0.03, firstBaseZ - 0.02, 0.12);
+        obj.position.y += firstBaseTopY - box.min.y;
+        opts.targetGroup.add(obj);
       }
 
       const sbGltf = await loader.loadAsync("/assets/models/sandbag.glb");
-      const sbSpots: Array<[number, number, number, number]> = [
-        [opts.obsPos.x - 2.1, opts.obsPos.y, opts.obsPos.z + 4.4, 0.18],
-        [opts.obsPos.x + 2.1, opts.obsPos.y, opts.obsPos.z + 4.4, -0.18],
-        [opts.depotPos.x + 3.8, opts.depotPos.y, opts.depotPos.z + 2.6, 0.85],
+      const sbSpots: Array<[number, number, number]> = [
+        [opts.obsPos.x - 2.1, opts.obsPos.z + 4.4, 0.18],
+        [opts.obsPos.x + 2.1, opts.obsPos.z + 4.4, -0.18],
+        [opts.depotPos.x + 3.8, opts.depotPos.z + 2.6, 0.85],
       ];
-      for (const [sx, sy, sz, ry] of sbSpots) {
+      for (const [sx, sz, ry] of sbSpots) {
         const sb = sbGltf.scene.clone(true);
         sb.traverse((o) => {
           if (o instanceof THREE.Mesh) {
@@ -303,8 +341,11 @@ export async function loadScannedScenery(opts: {
             o.receiveShadow = true;
           }
         });
-        sb.position.set(sx, sy, sz);
+        sb.position.set(sx, 0, sz);
         sb.rotation.y = ry;
+        sb.updateMatrixWorld(true);
+        const sbBox = new THREE.Box3().setFromObject(sb);
+        sb.position.y += getTerrainHeight(sx, sz) - sbBox.min.y;
         opts.targetGroup.add(sb);
       }
     })(),
