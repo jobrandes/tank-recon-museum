@@ -181,8 +181,8 @@ export interface DecoyCheckResult {
 }
 
 /**
- * If the player walks into an empty wrong-reading search circle, clear the wrong reading
- * and give a clear hint back so investigation never blocks progress.
+ * If the player walks into an empty wrong-reading search circle, turn that clue
+ * into a correct one so investigation never blocks progress.
  */
 export function checkEmptyDecoyArea(
   playerPos: { x: number; z: number },
@@ -201,12 +201,13 @@ export function checkEmptyDecoyArea(
     );
     if (dist <= 18) {
       clearStoryFlags(progress, [spec.wrongFlag]);
+      setStoryFlag(progress, spec.rightFlag);
       setStoryFlag(progress, spec.decoyCheckedFlag);
       return {
         clearedSpec: spec,
         hintTitle: "Nothing Here — Cold Trail",
         hintBody:
-          "No sign of Frye or his jeep in this area. Re-check the physical clues — the tracks and chalk point south of Farmhouse HQ.",
+          "No sign of Frye or his jeep here. You rethink what you saw at the clue and cross this area off.",
       };
     }
   }

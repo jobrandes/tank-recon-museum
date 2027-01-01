@@ -48,6 +48,7 @@ import {
   getLeadsFoundCount as countLeadsFound,
   getNearestUnfoundLead,
   getObjectiveHudState,
+  getActiveDecoyZones,
   type ReconHudContext,
 } from "./data/objectiveHierarchy";
 import { SoundEngine } from "./audio/soundEngine";
@@ -723,14 +724,19 @@ async function bootstrap(): Promise<void> {
         label: stage === 4 && !hasStoryFlag(progress, "md.frye.at_hq") ? "FARMHOUSE HQ" : "LT. MILLER",
       };
     }
-    // The trail leads to the clearing: give a direction and distance to the area, never an exact pin
-    if (
-      (stage === 2 || stage === 3) &&
-      canFindFrye(progress) &&
-      !hasStoryFlag(progress, "md.frye.known") &&
-      !settings.guidedObjectives
-    ) {
-      return { x: FRYE_SEARCH_AREA.x, z: FRYE_SEARCH_AREA.z, label: FRYE_AREA_LABEL };
+    // Keep objective, compass, and map pointing to the exact same search zone
+    if ((stage === 2 || stage === 3) && !hasStoryFlag(progress, "md.frye.known")) {
+      const decoys = getActiveDecoyZones(progress);
+      if (decoys.length > 0) {
+        return {
+          x: decoys[0].x,
+          z: decoys[0].z,
+          label: decoys[0].label.toUpperCase(),
+        };
+      }
+      if (canFindFrye(progress) && !settings.guidedObjectives) {
+        return { x: FRYE_SEARCH_AREA.x, z: FRYE_SEARCH_AREA.z, label: FRYE_AREA_LABEL };
+      }
     }
     if (stage === 2) {
       if (!binoSpotted.has("bino-bridge")) {

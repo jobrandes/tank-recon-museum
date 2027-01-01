@@ -85,16 +85,84 @@ export function getNearestUnfoundLead(
   return best;
 }
 
+export interface DecoyAreaMeta {
+  id: string;
+  leadFlag: string;
+  rightFlag: string;
+  wrongFlag: string;
+  decoyCheckedFlag: string;
+  label: string;
+  x: number;
+  z: number;
+  radius: number;
+}
+
+/** Single source of truth for wrong-reading search zones (shared by HUD, compass, and map). */
+export const DECOY_AREA_META: readonly DecoyAreaMeta[] = [
+  {
+    id: "decoy-mark-village",
+    leadFlag: "md.lead.mark",
+    rightFlag: "md.reading.mark.right",
+    wrongFlag: "md.reading.mark.wrong",
+    decoyCheckedFlag: "md.decoy.checked.mark",
+    label: "Village Crossroads",
+    x: -138,
+    z: 24,
+    radius: 30,
+  },
+  {
+    id: "decoy-jeep-village-edge",
+    leadFlag: "md.lead.jeep",
+    rightFlag: "md.reading.jeep.right",
+    wrongFlag: "md.reading.jeep.wrong",
+    decoyCheckedFlag: "md.decoy.checked.jeep",
+    label: "West Village Edge",
+    x: -116,
+    z: 48,
+    radius: 30,
+  },
+  {
+    id: "decoy-wire-east-bank",
+    leadFlag: "md.lead.wire",
+    rightFlag: "md.reading.wire.right",
+    wrongFlag: "md.reading.wire.wrong",
+    decoyCheckedFlag: "md.decoy.checked.wire",
+    label: "East Creek Bank",
+    x: 118,
+    z: -14,
+    radius: 30,
+  },
+];
+
+export function getActiveDecoyZones(progress: SavedProgress): DecoyAreaMeta[] {
+  return DECOY_AREA_META.filter(
+    (meta) =>
+      hasStoryFlag(progress, meta.wrongFlag) &&
+      !hasStoryFlag(progress, meta.rightFlag) &&
+      !hasStoryFlag(progress, meta.decoyCheckedFlag)
+  );
+}
+
+/** Count of clues that are NOT currently misread with a wrong reading. */
+export function getValidLeadsCount(progress: SavedProgress): number {
+  const wrongLeadFlags = new Set(
+    getActiveDecoyZones(progress).map((meta) => meta.leadFlag)
+  );
+  return PHASE3_LEAD_FLAGS.filter(
+    (flag) => hasStoryFlag(progress, flag) && !wrongLeadFlags.has(flag)
+  ).length;
+}
+
 /**
  * True once the player has enough to look for T/5 Frye in the south clearing:
- * Auvray says where he is, or two clues agree, or one clue backs up Cpl. Kowalski.
+ * Auvray says where he is, or two correctly-read clues agree, or one correctly-read clue backs up Cpl. Kowalski.
  */
 export function canFindFrye(progress: SavedProgress): boolean {
   if (hasStoryFlag(progress, "md.frye.found") || hasStoryFlag(progress, "md.frye.known")) {
     return true;
   }
-  const leads = getLeadsFoundCount(progress);
-  return leads >= 2 || (leads >= 1 && hasStoryFlag(progress, "md.kow.talked"));
+  const validLeads = getValidLeadsCount(progress);
+  return validLeads >= 2 || (validLeads >= 1 && hasStoryFlag(progress, "md.kow.talked"));
 }
 
 export function isReadyToReport(progress: SavedProgress): boolean {
@@ -184,9 +252,12 @@ export function getObjectiveHudState(
 
   // Once a trail has started it outranks the scouting tasks, so the player always knows what to do next
   if (stage === 2 || stage === 3) {
-    if (canFindFrye(progress)) {
+    const decoys = getActiveDecoyZones(progress);
+    if (decoys.length > 0 && !hasStoryFlag(progress, "md.frye.known")) {
+      support = `Search ${decoys[0].label}`;
+    } else if (canFindFrye(progress)) {
       support = "Search the clearing south of Farmhouse HQ";
-    } else if (getLeadsFoundCount(progress) === 1) {
+    } else if (getValidLeadsCount(progress) === 1) {
       support = "One clue found — find another, or ask Cpl. Kowalski at Motor Pool No. 2";
     }
   }
