@@ -1512,7 +1512,10 @@ body.portrait-blocked #prompt-stack {
 
 .map-viewport {
   width: 100%;
-  height: 360px;
+  max-width: min(100%, 560px);
+  aspect-ratio: 4 / 3;
+  max-height: 60vh;
+  margin: 0 auto;
   overflow: hidden;
   border-radius: 12px;
   border: 2px solid rgba(216, 180, 108, 0.4);
@@ -1537,15 +1540,19 @@ body.portrait-blocked #prompt-stack {
 .map-pin {
   position: absolute;
   transform: translate(-50%, -50%);
-  border: 2px solid #2a241b;
+  border: 1.5px solid #2a241b;
   background: #b33c2e;
   color: #fff8e8;
-  font-size: 0.7rem;
+  font-size: clamp(0.56rem, 1.35vw, 0.68rem);
   font-weight: 800;
-  padding: 0.25rem 0.5rem;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  padding: clamp(0.18rem, 0.5vw, 0.24rem) clamp(0.36rem, 0.8vw, 0.48rem);
   border-radius: 999px;
   cursor: pointer;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.38);
+  z-index: 2;
 }
 
 .map-pin:hover,
