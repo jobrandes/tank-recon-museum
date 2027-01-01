@@ -1454,10 +1454,12 @@ async function bootstrap(): Promise<void> {
       else syncProgressUI();
       if (item.id === "hq-map") {
         sound.click();
+        unlockEntries(["jrn-bocage-breakout"]);
         mapModal.classList.remove("hidden");
         applyTouchUi();
       } else if (item.id === "hq-radio") {
         sound.click();
+        unlockEntries(["jrn-scr300-radio", "jrn-net-42-8"]);
         radioModal.classList.remove("hidden");
         applyTouchUi();
       } else {

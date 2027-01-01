@@ -195,6 +195,20 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 ---
 
+## GDD Phase 4 — Region Polish, Payload & Content
+
+- [x] **Discovery & Zone Density Audit (`game/src/data/phase3Dialogue.ts`, `game/src/main.ts`):** Verified all 9 unmarked discoveries and 3 lead coordinates (`md.lead.mark` at `(62, -37)`, `md.lead.jeep` at `(87, 33)`, `md.lead.wire` at `(-110, -20)`) plus `AUVRAY_DOOR_POS` (`-163, -4`) and `FRYE_CLEARING_POS` (`-24, 96`) lie safely inside the `700 × 700 m` playable bounds (`±336 m`) on dry open ground. Cross-checked every `unlockJournalId` against `FIELD_MANUAL_ENTRIES` and wired HQ map/radio unlocks (`jrn-bocage-breakout`, `jrn-scr300-radio`, `jrn-net-42-8`) so all **12 sourced Phase 3 journal entries** are reachable in gameplay.
+- [x] **Mobile Frame-Time Allocation Pass (`game/src/vehicles/vehicleManager.ts`, `game/src/tank/driveController.ts`, `game/src/world/livingWorld.ts`):** Eliminated per-frame `new THREE.Vector3()` allocations across vehicle chase/hatch/orbit cameras (`VehicleManager` & `DriveController`) and the P-51 Mustang flyover loop (`LivingWorld`) using pre-allocated scratch vectors (matching Sprint 23's `FootController` pass).
+- [x] **Payload Audit & Deferred Decision:** Measured `game/public/assets/` (`~105.6 MB` total: `models/` 31M, `textures/` 23M, `characters/` 13M, `interior/` 12M, `tanks/` 9.1M, `hdris/` 6.2M, `vehicles/` 3.7M, `audio/` 1.8M, `aircraft/` 1.7M, `weapons/` 1.1M). Neither `mud_damp` nor `kloppenheim_07_puresky` are staged locally, so the `~13 MB` swap remains **deferred** until a dedicated visual A/B lighting parity check approves it.
+- [ ] **Remaining Phase 5 Release-Hardening Blockers:**
+  - Real-device desktop + iPhone/Safari baseline metrics (load time, avg FPS, thermal stability, touch/landscape checks).
+  - Provenance/IP review for `ww2_tarp_supply.glb` (`Free Standard`) and legacy soldier/truck/jeep GLBs (`docs/asset_credits.md`).
+  - Optional trim of unreferenced/retired GLBs on disk (`normandy_ruin_corner.glb`, `normandy_ruin_rowhouse.glb`, `ww2_hedge_bush.glb`, `ww2_player_animated.glb`, `heavy_truck.glb`).
+  - Sprint 22.1 audio tuning & `draft_synth` cue listen/review (kept **parked as deferred/disabled**; `game/src/audio/soundEngine.ts` untouched).
+- [x] **Build Gate:** `cd game && npm run build` (`tsc && vite build`) — verified with 0 TypeScript errors.
+
+---
+
 ## Paused Scenery Sprints (On Hold per PO Decision)
 
 - [ ] *(Paused)* Terrain Elevation & Road Network (hills, dirt piles, berms, shell craters, expanded roads)

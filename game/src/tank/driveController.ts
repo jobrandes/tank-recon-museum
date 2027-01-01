@@ -31,6 +31,12 @@ export class DriveController {
 
   private chaseCamPos = new THREE.Vector3(0, 6, -13);
   private chaseLookTarget = new THREE.Vector3(0, 2, 0);
+  // Reusable scratch vectors to eliminate per-frame GC allocations on mobile
+  private readonly _camDesired = new THREE.Vector3();
+  private readonly _camTarget = new THREE.Vector3();
+  private readonly _eyeOffset = new THREE.Vector3();
+  private readonly _lookOffset = new THREE.Vector3();
+  private readonly _delta = new THREE.Vector3();
   private tankRadius = 2.65;
 
   private readonly maxForward = 11.6; // ~41.7 km/h (~42 km/h M4A3(76)W road top speed)
@@ -163,12 +169,12 @@ export class DriveController {
     const targetKmh = Math.abs(this.speed) * 3.6;
     this.displaySpeedKmh = THREE.MathUtils.lerp(this.displaySpeedKmh, targetKmh, 1 - Math.exp(-7.5 * dt));
 
-    // Update active camera mode
+    // Update active camera mode (zero per-frame allocations)
     if (this.cameraMode === "chase") {
       controls.enabled = false;
       const backDist = 13.8;
       const camHeight = 5.4 + Math.max(0, -this.pitch * 4.5);
-      const desiredPos = new THREE.Vector3(
+      const desiredPos = this._camDesired.set(
         this.pos.x - fx * backDist,
         this.pos.y + camHeight,
         this.pos.z - fz * backDist
@@ -178,7 +184,7 @@ export class DriveController {
       if (desiredPos.y < terrainUnderCam + 2.1) {
         desiredPos.y = terrainUnderCam + 2.1;
       }
-      const desiredTarget = new THREE.Vector3(
+      const desiredTarget = this._camTarget.set(
         this.pos.x + fx * 3.8,
         this.pos.y + 2.35,
         this.pos.z + fz * 3.8
@@ -191,18 +197,19 @@ export class DriveController {
     } else if (this.cameraMode === "hatch") {
       controls.enabled = false;
       // Commander's cupola eye-level view looking forward over the barrel!
-      const eyeOffset = new THREE.Vector3(0, 4.45, -0.35);
+      const eyeOffset = this._eyeOffset.set(0, 4.45, -0.35);
       eyeOffset.applyEuler(this.tankGroup.rotation);
       camera.position.copy(this.pos).add(eyeOffset);
 
-      const lookOffset = new THREE.Vector3(0, 3.8, 18);
+      const lookOffset = this._lookOffset.set(0, 3.8, 18);
       lookOffset.applyEuler(this.tankGroup.rotation);
-      camera.lookAt(this.pos.clone().add(lookOffset));
+      lookOffset.add(this.pos);
+      camera.lookAt(lookOffset);
     } else {
       // Free orbit following the moving tank smoothly
       controls.enabled = true;
-      const followTarget = new THREE.Vector3(this.pos.x, this.pos.y + 2.2, this.pos.z);
-      const delta = followTarget.clone().sub(controls.target);
+      const followTarget = this._camTarget.set(this.pos.x, this.pos.y + 2.2, this.pos.z);
+      const delta = this._delta.copy(followTarget).sub(controls.target);
       controls.target.add(delta);
       camera.position.add(delta);
       controls.update();

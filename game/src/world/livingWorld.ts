@@ -94,6 +94,7 @@ export class LivingWorld {
   private planePropDisc: THREE.Mesh | null = null;
   private convoys: ConvoyTruck[] = [];
   readonly planePos = new THREE.Vector3(0, 50, 120);
+  private readonly _planeAhead = new THREE.Vector3();
   nearestConvoyDist = 999;
 
   constructor(_colliders: CircleCollider[], private dust?: DustParticles) {
@@ -306,7 +307,7 @@ export class LivingWorld {
       };
 
       calcPos(t, this.planePos);
-      const ahead = calcPos(t + 0.04, new THREE.Vector3());
+      const ahead = calcPos(t + 0.04, this._planeAhead);
       this.planeGroup.position.copy(this.planePos);
       this.planeGroup.lookAt(ahead);
       // Graceful inward wing bank on turns + continuous high-RPM propeller/blur spin

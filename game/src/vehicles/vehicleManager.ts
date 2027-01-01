@@ -177,6 +177,12 @@ export class VehicleManager {
 
   private chaseCamPos = new THREE.Vector3(0, 6, -13);
   private chaseLookTarget = new THREE.Vector3(0, 2, 0);
+  // Reusable scratch vectors to eliminate per-frame GC allocations on mobile
+  private readonly _camDesired = new THREE.Vector3();
+  private readonly _camTarget = new THREE.Vector3();
+  private readonly _eyeOffset = new THREE.Vector3();
+  private readonly _lookOffset = new THREE.Vector3();
+  private readonly _delta = new THREE.Vector3();
 
   constructor(
     private shermanGroup: THREE.Group,
@@ -606,12 +612,12 @@ export class VehicleManager {
       1 - Math.exp(-(p.id === "jeep" ? 10 : 7) * dt)
     );
 
-    // Update vehicle camera
+    // Update vehicle camera (zero per-frame allocations)
     if (this.cameraMode === "chase") {
       controls.enabled = false;
       const backDist = p.chaseDist;
       const camHeight = p.chaseHeight + Math.max(0, -v.pitch * 4.5);
-      const desiredPos = new THREE.Vector3(
+      const desiredPos = this._camDesired.set(
         v.pos.x - fx * backDist,
         v.pos.y + camHeight,
         v.pos.z - fz * backDist
@@ -620,7 +626,7 @@ export class VehicleManager {
       if (desiredPos.y < terrainUnderCam + 1.8) {
         desiredPos.y = terrainUnderCam + 1.8;
       }
-      const desiredTarget = new THREE.Vector3(
+      const desiredTarget = this._camTarget.set(
         v.pos.x + fx * p.chaseLookAhead,
         v.pos.y + p.chaseLookY,
         v.pos.z + fz * p.chaseLookAhead
@@ -632,16 +638,25 @@ export class VehicleManager {
       camera.lookAt(this.chaseLookTarget);
     } else if (this.cameraMode === "hatch") {
       controls.enabled = false;
-      const eyeOffset = new THREE.Vector3(...p.hatchEyeOffset);
+      const eyeOffset = this._eyeOffset.set(
+        p.hatchEyeOffset[0],
+        p.hatchEyeOffset[1],
+        p.hatchEyeOffset[2]
+      );
       eyeOffset.applyEuler(v.group.rotation);
       camera.position.copy(v.pos).add(eyeOffset);
-      const lookOffset = new THREE.Vector3(...p.hatchLookOffset);
+      const lookOffset = this._lookOffset.set(
+        p.hatchLookOffset[0],
+        p.hatchLookOffset[1],
+        p.hatchLookOffset[2]
+      );
       lookOffset.applyEuler(v.group.rotation);
-      camera.lookAt(v.pos.clone().add(lookOffset));
+      lookOffset.add(v.pos);
+      camera.lookAt(lookOffset);
     } else {
       controls.enabled = true;
-      const followTarget = new THREE.Vector3(v.pos.x, v.pos.y + p.chaseLookY, v.pos.z);
-      const delta = followTarget.clone().sub(controls.target);
+      const followTarget = this._camTarget.set(v.pos.x, v.pos.y + p.chaseLookY, v.pos.z);
+      const delta = this._delta.copy(followTarget).sub(controls.target);
       controls.target.add(delta);
       camera.position.add(delta);
       controls.update();
