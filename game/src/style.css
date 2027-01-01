@@ -559,7 +559,7 @@ body,
 /* =====================================================================
  * Field Journal — Aged 1944 Field Notebook (field_journal_design.md)
  * ===================================================================== */
-.journal-notebook {
+.modal-card.journal-notebook {
   position: relative;
   max-width: 860px;
   padding-left: 2.25rem;
@@ -849,7 +849,7 @@ body,
 }
 
 @media (max-width: 640px) {
-  .journal-notebook {
+  .modal-card.journal-notebook {
     padding-left: 1.55rem;
     padding-right: 0.9rem;
     padding-top: 1rem;
@@ -2735,7 +2735,7 @@ body.touch-ui .world-hud {
 body.touch-ui .world-hud .minimap-wrap {
   position: fixed;
   left: max(12px, env(safe-area-inset-left));
-  top: max(78px, calc(env(safe-area-inset-top) + 68px));
+  top: max(112px, calc(env(safe-area-inset-top) + 104px));
   padding: 3px;
 }
 
@@ -2824,7 +2824,7 @@ body.touch-ui .prompt-pill {
   }
   body.touch-ui .world-hud .minimap-wrap {
     left: max(10px, env(safe-area-inset-left));
-    top: max(72px, calc(env(safe-area-inset-top) + 64px));
+    top: max(98px, calc(env(safe-area-inset-top) + 92px));
   }
   body.touch-ui .world-hud .minimap-wrap canvas {
     width: 82px;
