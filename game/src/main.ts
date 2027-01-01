@@ -59,6 +59,7 @@ import { createBinoLosChecker } from "./mission/binoLos";
 import { getClueSearchAreas, isClueWaypoint } from "./mission/searchAreas";
 import { createFryeEscortController } from "./mission/fryeEscort";
 import { createAlarmHudIndicator, handlePlayerSpotted } from "./mission/alarmEscalation";
+import { createReportScreen } from "./mission/reportScreen";
 
 type AppMode = "title" | "play" | "archive" | "mission";
 
@@ -522,6 +523,7 @@ async function bootstrap(): Promise<void> {
   const millerLabel = createOverheadNpcLabel("Lt. Arthur Miller", "HQ Officer");
   const fryeEscort = createFryeEscortController();
   const alarmHud = createAlarmHudIndicator();
+  const reportScreen = createReportScreen();
   let binoLesson: ReturnType<typeof createBinoLesson> | null = null;
 
   // Optional plug-and-play assets from catalog
@@ -1047,6 +1049,7 @@ async function bootstrap(): Promise<void> {
       !radioModal.classList.contains("hidden") ||
       !badgeModal.classList.contains("hidden") ||
       !spottedModal.classList.contains("hidden") ||
+      reportScreen.isOpen() ||
       !debriefModal.classList.contains("hidden") ||
       !dialogueModal.classList.contains("hidden") ||
       !afterActionModal.classList.contains("hidden")
@@ -1901,10 +1904,18 @@ async function bootstrap(): Promise<void> {
           openNarrativeNode("mil_prologue_brief");
           return;
         }
-        // 1b. In Stage 4 (courier found / dispatch read), go straight to Lt. Miller's report/ending dialogue
-        if (getActiveMissionStage() === 4) {
+        // 1b. In Stage 4 (courier found / dispatch read / dispatch lost), open structured Lt. Miller report screen
+        if (getActiveMissionStage() === 4 || hasStoryFlag(progress, "md.dispatch.lost")) {
           applyPhase3Flags(["md.started"]);
-          if (openNarrativeDialogue("npc-farmhouse-lt")) return;
+          reportScreen.open(progress, () => {
+            saveProgress(progress);
+            syncStoryTrackerUI();
+            applyTouchUi();
+            sound.click();
+            showBeatBanner("REPORT SIGNED", "Walk to East Timber Bridge at dawn", 4400);
+          });
+          applyTouchUi();
+          return;
         }
         // 1c. After all 3 Crossroads recon targets are tagged, deliver the seamless handoff into Missing Dispatch
         if (stealth.taggedCount >= stealth.targets.length && !hasStoryFlag(progress, "md.prologue.complete")) {
