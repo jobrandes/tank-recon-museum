@@ -40,6 +40,64 @@ export const PHASE3_ENDING_FLAGS = [
   "md.ending.yesterday",
 ] as const;
 
+export const PHASE3_LEAD_FLAGS = [
+  "md.lead.mark",
+  "md.lead.jeep",
+  "md.lead.wire",
+] as const;
+
+export const PHASE3_ENDING_LABELS: Record<string, string> = {
+  "md.ending.whole": "Ending: Whole Truth",
+  "md.ending.name": "Ending: Keep the Name",
+  "md.ending.hold": "Ending: Hold the Report",
+  "md.ending.yesterday": "Ending: Filed as Yesterday",
+};
+
+export interface MissingDispatchStatus {
+  chapterLabel: string;
+  entriesUnlocked: number;
+  entriesTotal: number;
+  leadsFound: number;
+  leadsTotal: number;
+  endingFlag: string | null;
+  endingLabel: string;
+}
+
+export function getDiscoverySeenFlag(discoveryId: string): string {
+  return `md.seen.${discoveryId}`;
+}
+
+export function getMissingDispatchStatus(progress: SavedProgress): MissingDispatchStatus {
+  const discoveredCount = UNMARKED_DISCOVERIES.filter((d) =>
+    hasStoryFlag(progress, getDiscoverySeenFlag(d.id))
+  ).length;
+  const leadsFound = PHASE3_LEAD_FLAGS.filter((f) => hasStoryFlag(progress, f)).length;
+  const endingFlag = PHASE3_ENDING_FLAGS.find((f) => hasStoryFlag(progress, f)) ?? null;
+
+  let chapterLabel = "Prologue: Op Crossroads";
+  if (endingFlag) {
+    chapterLabel = "Case Closed";
+  } else if (hasStoryFlag(progress, "md.complete")) {
+    chapterLabel = "Ch. 3: Return to Lt. Miller";
+  } else if (hasStoryFlag(progress, "md.frye.known") || hasStoryFlag(progress, "md.auvray.contact")) {
+    chapterLabel = "Ch. 2: Trace the Dispatch";
+  } else if (hasStoryFlag(progress, "md.started")) {
+    chapterLabel = "Ch. 1: Missing Dispatch";
+  } else if (progress.storyStep >= 3) {
+    chapterLabel = "Free Roam: Signals Open";
+  }
+
+  return {
+    chapterLabel,
+    entriesUnlocked: Math.min(12, discoveredCount + leadsFound),
+    entriesTotal: 12,
+    leadsFound,
+    leadsTotal: PHASE3_LEAD_FLAGS.length,
+    endingFlag,
+    endingLabel: endingFlag ? (PHASE3_ENDING_LABELS[endingFlag] ?? endingFlag) : "Unresolved",
+  };
+}
+
 export function getDialogueNode(nodeId: string): DialogueNode | null {
   return PACKET.nodes[nodeId] ?? null;
 }

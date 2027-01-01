@@ -26,10 +26,16 @@ export interface SavedSettings {
   quality: GraphicsQuality;
   lighting: LightingPreset;
   touchUi: boolean;
+  sensitivity: number;
+  invertY: boolean;
+  reducedMotion: boolean;
+  subtitles: boolean;
+  hudScale: "sm" | "md" | "lg";
 }
 
 const VALID_QUALITIES: ReadonlySet<string> = new Set(["low", "medium", "high"]);
 const VALID_LIGHTING: ReadonlySet<string> = new Set(["overcast", "golden", "hangar"]);
+const VALID_HUD_SCALES: ReadonlySet<string> = new Set(["sm", "md", "lg"]);
 
 function sanitizeStringList(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
@@ -178,6 +184,18 @@ export function detectDefaultTouchUi(): boolean {
   }
 }
 
+export function detectDefaultReducedMotion(): boolean {
+  try {
+    return (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function createDefaultSettings(defaultTouch = detectDefaultTouchUi()): SavedSettings {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -185,6 +203,11 @@ export function createDefaultSettings(defaultTouch = detectDefaultTouchUi()): Sa
     quality: "high",
     lighting: "golden",
     touchUi: defaultTouch,
+    sensitivity: 1.0,
+    invertY: false,
+    reducedMotion: detectDefaultReducedMotion(),
+    subtitles: true,
+    hudScale: "md",
   };
 }
 
@@ -207,6 +230,18 @@ export function migrateSettings(raw: unknown, defaultTouch = detectDefaultTouchU
       ? (obj.lighting as LightingPreset)
       : fallback.lighting;
   const touchUi = typeof obj.touchUi === "boolean" ? obj.touchUi : fallback.touchUi;
+  const sensitivity =
+    typeof obj.sensitivity === "number" && Number.isFinite(obj.sensitivity)
+      ? Math.max(0.5, Math.min(2.0, obj.sensitivity))
+      : fallback.sensitivity;
+  const invertY = typeof obj.invertY === "boolean" ? obj.invertY : fallback.invertY;
+  const reducedMotion =
+    typeof obj.reducedMotion === "boolean" ? obj.reducedMotion : fallback.reducedMotion;
+  const subtitles = typeof obj.subtitles === "boolean" ? obj.subtitles : fallback.subtitles;
+  const hudScale =
+    typeof obj.hudScale === "string" && VALID_HUD_SCALES.has(obj.hudScale)
+      ? (obj.hudScale as "sm" | "md" | "lg")
+      : fallback.hudScale;
 
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
@@ -214,6 +249,11 @@ export function migrateSettings(raw: unknown, defaultTouch = detectDefaultTouchU
     quality,
     lighting,
     touchUi,
+    sensitivity,
+    invertY,
+    reducedMotion,
+    subtitles,
+    hudScale,
   };
 }
 

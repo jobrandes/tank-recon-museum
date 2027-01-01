@@ -578,7 +578,7 @@ export class FootController {
     // Allow Left/Right arrow keys to smoothly turn camera on laptops without mouse dragging
     const turnKey = (keys.has("arrowleft") ? 1 : 0) - (keys.has("arrowright") ? 1 : 0);
     if (turnKey !== 0) {
-      this.yaw += turnKey * 1.95 * dt;
+      this.yaw += turnKey * 1.95 * this.cameraSensitivity * dt;
     }
 
     const keyFwd = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0);

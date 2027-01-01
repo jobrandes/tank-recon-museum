@@ -607,9 +607,46 @@ input[type="range"] {
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  margin-bottom: 1rem;
+  margin-bottom: 0.7rem;
   font-size: 0.84rem;
   color: var(--text-dim);
+}
+
+.md-status-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 1.1rem;
+  padding: 0.52rem 0.82rem;
+  margin-bottom: 0.9rem;
+  border-radius: 10px;
+  background: rgba(216, 180, 108, 0.08);
+  border: 1px solid rgba(216, 180, 108, 0.28);
+  font-size: 0.76rem;
+}
+
+.md-strip-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.36rem;
+}
+
+.md-strip-k {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: var(--accent);
+}
+
+.md-strip-item strong {
+  color: var(--text-main);
+  font-weight: 700;
+}
+
+.md-status-strip.ending-reached {
+  border-color: rgba(106, 212, 139, 0.45);
+  background: rgba(74, 148, 86, 0.14);
 }
 
 .manual-header-actions {
@@ -1336,6 +1373,15 @@ body.portrait-blocked #prompt-stack {
 .bino-reticle {
   width: 100%;
   height: 100%;
+  transition: filter 0.16s ease;
+}
+
+.bino-overlay.reticle-locked .bino-reticle {
+  filter: drop-shadow(0 0 8px rgba(241, 199, 100, 0.42));
+}
+
+.bino-overlay.reticle-locked.reticle-tagged .bino-reticle {
+  filter: drop-shadow(0 0 8px rgba(106, 212, 139, 0.46));
 }
 
 #bino-targets-layer {
@@ -1604,13 +1650,45 @@ body.portrait-blocked #prompt-stack {
   border: 2px solid rgba(216, 180, 108, 0.52);
 }
 
+.dial-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  flex-wrap: wrap;
+}
+
 .dial-freq {
-  display: block;
+  display: inline-block;
   font-family: ui-monospace, SFMono-Regular, monospace;
   color: #f4cf7a;
-  font-size: 0.9rem;
+  font-size: 0.82rem;
   font-weight: 700;
-  margin-bottom: 0.5rem;
+}
+
+.radio-lock-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.radio-lock-pill.locking {
+  color: #f4cf7a;
+  border-color: rgba(244, 207, 122, 0.55);
+  background: rgba(244, 207, 122, 0.14);
+}
+
+.radio-lock-pill.locked {
+  color: #9bf2b5;
+  border-color: rgba(106, 212, 139, 0.62);
+  background: rgba(106, 212, 139, 0.16);
 }
 
 .meter-track {
@@ -2447,13 +2525,54 @@ body.touch-ui .prompt-pill {
 
 /* Settings Modal */
 .settings-card {
-  max-width: 470px;
+  max-width: 490px;
+  max-height: min(88vh, 660px);
 }
 
 .settings-list {
   display: flex;
   flex-direction: column;
-  gap: 1.05rem;
+  gap: 0.72rem;
+}
+
+/* HUD / Text Scale & Accessibility Modes */
+body[data-hud-scale="sm"] {
+  font-size: 14.5px;
+}
+
+body[data-hud-scale="lg"] {
+  font-size: 17.5px;
+}
+
+body[data-hud-scale="lg"] .dialogue-text,
+body[data-hud-scale="lg"] .radio-transcript,
+body[data-hud-scale="lg"] .prompt-pill {
+  font-size: 1.02rem;
+}
+
+body.subtitles-off .radio-transcript {
+  display: none;
+}
+
+body.reduced-motion *,
+body.reduced-motion *::before,
+body.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.08s !important;
+}
+
+.prompt-pill.is-lead {
+  border-color: rgba(106, 212, 139, 0.85);
+}
+
+.prompt-pill.is-lead kbd {
+  background: #6ad48b;
+  color: #102015;
+}
+
+.prompt-pill.is-discovery {
+  border-color: rgba(241, 199, 100, 0.9);
 }
 
 .setting-row {

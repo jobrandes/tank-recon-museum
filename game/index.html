@@ -260,6 +260,56 @@
               </div>
             </div>
 
+            <div class="setting-row">
+              <div class="setting-label">
+                <strong>Look Sensitivity</strong>
+                <span id="sensitivity-val">1.0×</span>
+              </div>
+              <input id="setting-sensitivity" type="range" min="0.5" max="2" value="1" step="0.05" />
+            </div>
+
+            <div class="setting-row inline">
+              <div class="setting-label">
+                <strong>Invert Y-Axis</strong>
+                <span>Reverse vertical look direction</span>
+              </div>
+              <button id="setting-invert-y" class="toggle-switch" role="switch" aria-checked="false">
+                <span class="toggle-thumb"></span>
+              </button>
+            </div>
+
+            <div class="setting-row inline">
+              <div class="setting-label">
+                <strong>Reduced Motion</strong>
+                <span>Calm head-bob &amp; camera transitions</span>
+              </div>
+              <button id="setting-reduced-motion" class="toggle-switch" role="switch" aria-checked="false">
+                <span class="toggle-thumb"></span>
+              </button>
+            </div>
+
+            <div class="setting-row inline">
+              <div class="setting-label">
+                <strong>Subtitles &amp; Transcripts</strong>
+                <span>Show radio &amp; spoken text notes</span>
+              </div>
+              <button id="setting-subtitles" class="toggle-switch on" role="switch" aria-checked="true">
+                <span class="toggle-thumb"></span>
+              </button>
+            </div>
+
+            <div class="setting-row inline">
+              <div class="setting-label">
+                <strong>Text &amp; HUD Scale</strong>
+                <span>Adjust readability on screen</span>
+              </div>
+              <div class="segmented" role="group" aria-label="Text and HUD Scale">
+                <button class="seg-btn" data-hud-scale="sm">Small</button>
+                <button class="seg-btn active" data-hud-scale="md">Med</button>
+                <button class="seg-btn" data-hud-scale="lg">Large</button>
+              </div>
+            </div>
+
             <div class="setting-row inline">
               <div class="setting-label">
                 <strong>Touch UI</strong>
@@ -316,6 +366,20 @@
               <button id="manual-badge-chip" class="badge-chip hidden">★ Sherman Recon Specialist</button>
               <button id="manual-unlock-all" class="ghost-btn">Unlock All</button>
             </div>
+          </div>
+          <div id="md-status-strip" class="md-status-strip" aria-label="Missing Dispatch status">
+            <span class="md-strip-item">
+              <span class="md-strip-k">CASE</span>
+              <strong id="md-strip-chapter">Prologue: Op Crossroads</strong>
+            </span>
+            <span class="md-strip-item">
+              <span class="md-strip-k">CLUES</span>
+              <strong id="md-strip-count">0/12</strong>
+            </span>
+            <span class="md-strip-item">
+              <span class="md-strip-k">ENDING</span>
+              <strong id="md-strip-ending">Unresolved</strong>
+            </span>
           </div>
           <div id="manual-grid" class="manual-grid"></div>
         </div>
@@ -428,7 +492,10 @@
           </div>
           <div class="radio-faceplate">
             <div class="dial-window">
-              <span class="dial-freq">42.8 MHz — FICTIONALIZED NET (SCR-300 BAND)</span>
+              <div class="dial-header-row">
+                <span class="dial-freq">42.8 MHz — SCR-300 BAND NET</span>
+                <span id="radio-lock-pill" class="radio-lock-pill standby">STANDBY</span>
+              </div>
               <div class="meter-track"><div id="radio-meter" class="meter-fill"></div></div>
             </div>
             <p id="radio-transcript" class="radio-transcript">

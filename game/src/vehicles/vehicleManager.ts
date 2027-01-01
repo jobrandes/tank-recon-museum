@@ -362,6 +362,22 @@ export class VehicleManager {
     return best;
   }
 
+  /** Nearest parked vehicle adjacent to the currently driven vehicle for quick swap prompts. */
+  findNearbySwapVehicle(current: ManagedVehicle): ManagedVehicle | null {
+    let best: ManagedVehicle | null = null;
+    let bestDist = Infinity;
+    for (const other of this.all) {
+      if (other.profile.id === current.profile.id) continue;
+      const d = Math.hypot(current.pos.x - other.pos.x, current.pos.z - other.pos.z);
+      const reach = current.profile.colliderRadius + other.profile.interactRadius + 1.6;
+      if (d <= reach && d < bestDist) {
+        bestDist = d;
+        best = other;
+      }
+    }
+    return best;
+  }
+
   cycleCameraMode(): VehicleCameraMode {
     const order: VehicleCameraMode[] = ["chase", "hatch", "orbit"];
     this.cameraMode = order[(order.indexOf(this.cameraMode) + 1) % order.length];
@@ -470,36 +486,47 @@ export class VehicleManager {
     }
 
     // Steering feel: Sherman neutral-pivots; Jeep & Truck turn proportionally to speed
-    const smoothSteer = THREE.MathUtils.lerp(v.steerAngle, turnInput, 1 - Math.exp(-9 * dt));
-    v.steerAngle = smoothSteer;
+    // Faster steering self-return on the Willys MB Jeep when centering the wheel
+    const steerLerpRate =
+      p.id === "jeep" ? (Math.abs(turnInput) < 0.05 ? 14.5 : 10.5) : 9;
+    const smoothSteer = THREE.MathUtils.lerp(
+      v.steerAngle,
+      turnInput,
+      1 - Math.exp(-steerLerpRate * dt)
+    );
+    v.steerAngle = Math.abs(smoothSteer) < 0.002 && Math.abs(turnInput) < 0.05 ? 0 : smoothSteer;
     const dirSign = v.speed < -0.5 ? -1 : 1;
 
     if (p.pivotInPlace) {
       const turnRate = Math.abs(v.speed) > 0.6 ? p.turnRate : p.pivotTurnRate;
       v.heading += smoothSteer * turnRate * dirSign * dt;
     } else {
-      const speedFactor = THREE.MathUtils.clamp(Math.abs(v.speed) / 3.4, 0, 1);
+      const speedFactor = THREE.MathUtils.clamp(Math.abs(v.speed) / (p.id === "jeep" ? 2.6 : 3.4), 0, 1);
       // Slight high-speed steering damping on the nimble Jeep so it feels planted & controllable
-      const hiSpeedDamp = p.id === "jeep" ? 1 - 0.25 * Math.min(1, Math.abs(v.speed) / p.maxForward) : 1;
+      const hiSpeedDamp = p.id === "jeep" ? 1 - 0.22 * Math.min(1, Math.abs(v.speed) / p.maxForward) : 1;
       v.heading += smoothSteer * p.turnRate * speedFactor * hiSpeedDamp * dirSign * dt;
     }
 
     const fx = Math.sin(v.heading);
     const fz = Math.cos(v.heading);
 
-    // Gentle steep-slope resistance on cliffs; Sherman & GMC 6×6 maintain solid hill-climb power
+    // Gentle steep-slope resistance on cliffs; Sherman & GMC 6×6 maintain solid hill-climb power,
+    // and Jeep gets crisp reverse-escape forgiveness so it never stalls on hedgerow berms.
     const hHere = getTerrainHeight(v.pos.x, v.pos.z);
     const hAhead = getTerrainHeight(v.pos.x + fx * 2.5, v.pos.z + fz * 2.5);
     const slopeAhead = (hAhead - hHere) / 2.5; // positive uphill
-    const slopeThreshold = p.id === "sherman" ? 0.32 : p.id === "truck" ? 0.3 : 0.26;
+    const slopeThreshold = p.id === "sherman" ? 0.32 : p.id === "truck" ? 0.3 : 0.28;
     if (v.speed > 0 && slopeAhead > slopeThreshold) {
-      const gradeScale = p.id === "truck" ? 0.62 : p.id === "sherman" ? 0.55 : 0.95;
+      const gradeScale = p.id === "truck" ? 0.62 : p.id === "sherman" ? 0.55 : 0.78;
       const gradeDrag = Math.min(0.28, (slopeAhead - slopeThreshold) * gradeScale);
-      v.speed *= 1 - gradeDrag * dt * 1.6;
+      v.speed *= 1 - gradeDrag * dt * 1.45;
       if (fwdInput > 0) {
-        const climbFloor = p.id === "truck" ? 4.4 : p.id === "sherman" ? 3.8 : 4.8;
+        const climbFloor = p.id === "truck" ? 4.4 : p.id === "sherman" ? 3.8 : 5.4;
         v.speed = Math.max(v.speed, Math.min(maxFwdTarget, climbFloor));
       }
+    } else if (fwdInput < 0 && slopeAhead > 0.22 && v.speed < 0) {
+      // Smooth downhill reverse recovery off steep embankments
+      v.speed = Math.min(v.speed, -Math.min(maxRevTarget, 4.2));
     }
 
     v.pos.x += fx * v.speed * dt;
@@ -517,6 +544,8 @@ export class VehicleManager {
     }
 
     // Collide against world trees/boulders/buildings/crates (2 passes prevent corner wedging)
+    // Jeep glances along obstacles with gentle speed preservation so recovery feels nimble.
+    const colRetain = p.id === "jeep" ? 0.68 : 0.5;
     for (let pass = 0; pass < 2; pass++) {
       for (const c of this.world.colliders) {
         const dx = v.pos.x - c.x;
@@ -525,10 +554,15 @@ export class VehicleManager {
         const dSq = dx * dx + dz * dz;
         if (dSq < minD * minD && dSq > 0.0001) {
           const d = Math.sqrt(dSq);
+          const nx = dx / d;
+          const nz = dz / d;
           const push = minD - d;
-          v.pos.x += (dx / d) * push;
-          v.pos.z += (dz / d) * push;
-          if (pass === 0) v.speed *= 0.5;
+          v.pos.x += nx * push;
+          v.pos.z += nz * push;
+          if (pass === 0) {
+            const headOn = Math.abs(nx * fx + nz * fz);
+            v.speed *= THREE.MathUtils.lerp(0.86, colRetain, headOn);
+          }
         }
       }
     }

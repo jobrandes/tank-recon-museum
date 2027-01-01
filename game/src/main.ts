@@ -30,6 +30,8 @@ import {
   getDialogueNode,
   resolveEntryNode,
   getAvailableChoices,
+  getMissingDispatchStatus,
+  getDiscoverySeenFlag,
   UNMARKED_DISCOVERIES,
   AUVRAY_DOOR_POS,
   FRYE_CLEARING_POS,
@@ -79,6 +81,11 @@ async function bootstrap(): Promise<void> {
   const closeSettingsBtn = document.getElementById("close-settings")!;
   const settingVolume = document.getElementById("setting-volume") as HTMLInputElement;
   const volumeVal = document.getElementById("volume-val")!;
+  const settingSensitivity = document.getElementById("setting-sensitivity") as HTMLInputElement;
+  const sensitivityVal = document.getElementById("sensitivity-val")!;
+  const settingInvertY = document.getElementById("setting-invert-y")!;
+  const settingReducedMotion = document.getElementById("setting-reduced-motion")!;
+  const settingSubtitles = document.getElementById("setting-subtitles")!;
   const settingTouchToggle = document.getElementById("setting-touch-toggle")!;
   const settingsIngameActions = document.getElementById("settings-ingame-actions")!;
   const btnSettingsResume = document.getElementById("btn-settings-resume")!;
@@ -301,6 +308,7 @@ async function bootstrap(): Promise<void> {
   const closeRadioBtn = document.getElementById("close-radio")!;
   const radioPlayBtn = document.getElementById("radio-play-btn")!;
   const radioMeter = document.getElementById("radio-meter")!;
+  const radioLockPill = document.getElementById("radio-lock-pill")!;
   const radioTranscript = document.getElementById("radio-transcript")!;
 
   const discoveryToast = document.getElementById("discovery-toast")!;
@@ -319,6 +327,10 @@ async function bootstrap(): Promise<void> {
   const manualSummaryText = document.getElementById("manual-summary-text")!;
   const manualBadgeChip = document.getElementById("manual-badge-chip")!;
   const manualUnlockAllBtn = document.getElementById("manual-unlock-all")!;
+  const mdStatusStrip = document.getElementById("md-status-strip")!;
+  const mdStripChapter = document.getElementById("md-strip-chapter")!;
+  const mdStripCount = document.getElementById("md-strip-count")!;
+  const mdStripEnding = document.getElementById("md-strip-ending")!;
 
   const badgeModal = document.getElementById("badge-modal")!;
   const badgeFinalScore = document.getElementById("badge-final-score")!;
@@ -573,6 +585,12 @@ async function bootstrap(): Promise<void> {
   }
 
   function renderFieldManual(): void {
+    const mdStatus = getMissingDispatchStatus(progress);
+    mdStripChapter.textContent = mdStatus.chapterLabel;
+    mdStripCount.textContent = `${mdStatus.entriesUnlocked}/${mdStatus.entriesTotal}`;
+    mdStripEnding.textContent = mdStatus.endingLabel;
+    mdStatusStrip.classList.toggle("ending-reached", mdStatus.endingFlag !== null);
+
     const classLabel: Record<string, string> = {
       historical_fact: "Historical Fact",
       inspired_by_history: "Inspired by History",
@@ -672,11 +690,30 @@ async function bootstrap(): Promise<void> {
   const syncSettingsUI = () => {
     settingVolume.value = String(Math.round(settings.volume * 100));
     volumeVal.textContent = `${Math.round(settings.volume * 100)}%`;
+    settingSensitivity.value = String(settings.sensitivity);
+    sensitivityVal.textContent = `${settings.sensitivity.toFixed(2).replace(/\.00$/, ".0")}×`;
+    settingInvertY.classList.toggle("on", settings.invertY);
+    settingInvertY.setAttribute("aria-checked", String(settings.invertY));
+    settingReducedMotion.classList.toggle("on", settings.reducedMotion);
+    settingReducedMotion.setAttribute("aria-checked", String(settings.reducedMotion));
+    settingSubtitles.classList.toggle("on", settings.subtitles);
+    settingSubtitles.setAttribute("aria-checked", String(settings.subtitles));
     document.querySelectorAll<HTMLButtonElement>("[data-quality]").forEach((b) => {
       b.classList.toggle("active", b.dataset.quality === settings.quality);
     });
     document.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((b) => {
       b.classList.toggle("active", b.dataset.preset === settings.lighting);
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-hud-scale]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.hudScale === settings.hudScale);
+    });
+    document.body.dataset.hudScale = settings.hudScale;
+    document.body.classList.toggle("reduced-motion", settings.reducedMotion);
+    document.body.classList.toggle("subtitles-off", !settings.subtitles);
+    foot.setCameraPreferences({
+      sensitivity: settings.sensitivity,
+      invertY: settings.invertY,
+      reducedMotion: settings.reducedMotion,
     });
     settingsIngameActions.classList.toggle("hidden", mode === "title");
     applyTouchUi();
@@ -688,6 +725,43 @@ async function bootstrap(): Promise<void> {
     sound.setVolume(v);
     volumeVal.textContent = `${Math.round(v * 100)}%`;
     saveSettings(settings);
+  });
+
+  settingSensitivity.addEventListener("input", () => {
+    settings.sensitivity = Number(settingSensitivity.value);
+    sensitivityVal.textContent = `${settings.sensitivity.toFixed(2).replace(/\.00$/, ".0")}×`;
+    foot.setCameraPreferences({ sensitivity: settings.sensitivity });
+    saveSettings(settings);
+  });
+
+  settingInvertY.addEventListener("click", () => {
+    sound.click();
+    settings.invertY = !settings.invertY;
+    saveSettings(settings);
+    syncSettingsUI();
+  });
+
+  settingReducedMotion.addEventListener("click", () => {
+    sound.click();
+    settings.reducedMotion = !settings.reducedMotion;
+    saveSettings(settings);
+    syncSettingsUI();
+  });
+
+  settingSubtitles.addEventListener("click", () => {
+    sound.click();
+    settings.subtitles = !settings.subtitles;
+    saveSettings(settings);
+    syncSettingsUI();
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-hud-scale]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      sound.click();
+      settings.hudScale = (btn.dataset.hudScale as "sm" | "md" | "lg") ?? "md";
+      saveSettings(settings);
+      syncSettingsUI();
+    });
   });
 
   document.querySelectorAll<HTMLButtonElement>("[data-quality]").forEach((btn) => {
@@ -1010,6 +1084,7 @@ async function bootstrap(): Promise<void> {
     binoReticleReadout.classList.add("hidden");
     binoTagPulse.classList.add("hidden");
     binoTagPulse.classList.remove("animate");
+    binoOverlay.classList.remove("reticle-locked", "reticle-tagged");
     manager.camera.fov = 42;
     manager.camera.updateProjectionMatrix();
     sound.click();
@@ -1242,6 +1317,10 @@ async function bootstrap(): Promise<void> {
 
   // Field Radio Modal
   let radioTimer: number | null = null;
+  const setRadioLockState = (state: "standby" | "locking" | "locked", label: string) => {
+    radioLockPill.className = `radio-lock-pill ${state}`;
+    radioLockPill.textContent = label;
+  };
   closeRadioBtn.addEventListener("click", () => {
     sound.click();
     radioModal.classList.add("hidden");
@@ -1249,20 +1328,27 @@ async function bootstrap(): Promise<void> {
       window.clearInterval(radioTimer);
       radioTimer = null;
     }
+    setRadioLockState("standby", "STANDBY");
+    radioMeter.style.width = "12%";
     applyTouchUi();
   });
   radioPlayBtn.addEventListener("click", () => {
     sound.playRadioBroadcast();
+    setRadioLockState("locking", "LOCKING…");
     radioTranscript.innerHTML =
       `<strong>[MORSE: . .- ... -.-- / ---.. ]</strong><br/>“42.8 MHz (fictionalized SCR-300 band net — not direct Sherman SCR-508 tank-net tuning), OP-4 weather update: Golden skies clearing, East Timber Bridge (fictionalized crossing) rated Class 40. Safe recon, over!”`;
     if (radioTimer) window.clearInterval(radioTimer);
     let ticks = 0;
     radioTimer = window.setInterval(() => {
       ticks++;
+      if (ticks === 4) {
+        setRadioLockState("locked", "SIGNAL LOCKED");
+      }
       radioMeter.style.width = `${28 + Math.round(Math.random() * 68)}%`;
       if (ticks > 20 && radioTimer) {
         window.clearInterval(radioTimer);
         radioTimer = null;
+        setRadioLockState("standby", "STANDBY");
         radioMeter.style.width = "14%";
       }
     }, 120);
@@ -1478,15 +1564,17 @@ async function bootstrap(): Promise<void> {
     } else if (p.kind === "discovery") {
       sound.success();
       const d = p.discovery;
+      const flagsToSet: string[] = [getDiscoverySeenFlag(d.id)];
       if (d.flag) {
-        const flagsToSet = [d.flag];
+        flagsToSet.push(d.flag);
         if (d.startsStoryIfPrologueDone && storyStep >= 3) {
           flagsToSet.push("md.started");
         }
-        applyPhase3Flags(flagsToSet);
       }
+      applyPhase3Flags(flagsToSet);
       if (d.unlockJournalId) unlockEntries([d.unlockJournalId]);
-      openInfoToast(`FIELD DISCOVERY • ${d.zone}`, d.label, d.text, "", 7200);
+      const tagLabel = d.flag ? `LEAD DISCOVERED • ${d.zone}` : `FIELD DISCOVERY • ${d.zone}`;
+      openInfoToast(tagLabel, d.label, d.text, "", 7200);
     } else {
       executeFootAction(p.action);
     }
@@ -2255,8 +2343,11 @@ async function bootstrap(): Promise<void> {
           binoReadoutState.textContent = isTagged ? "✓ TAGGED" : "SNAP TO TAG";
           binoReticleReadout.classList.toggle("tagged", isTagged);
           binoReticleReadout.classList.remove("hidden");
+          binoOverlay.classList.add("reticle-locked");
+          binoOverlay.classList.toggle("reticle-tagged", isTagged);
         } else {
           binoReticleReadout.classList.add("hidden");
+          binoOverlay.classList.remove("reticle-locked", "reticle-tagged");
         }
         // Keep patrols animating even while glassing from cover!
         const binoStealth = stealth.update(
@@ -2317,6 +2408,10 @@ async function bootstrap(): Promise<void> {
         speedoValue.textContent = String(Math.round(activeVehicle.displaySpeedKmh));
         speedoSurface.textContent = surfaceLabels[activeVehicle.surface];
         speedoSurface.className = `surface-chip ${activeVehicle.surface}`;
+        const swapVeh = fleet.findNearbySwapVehicle(activeVehicle);
+        btnVehExit.innerHTML = swapVeh
+          ? `Swap ${swapVeh.profile.shortLabel} <kbd>F</kbd>`
+          : `Exit <kbd>F</kbd>`;
         promptStack.classList.add("hidden");
         btnContextPrompt.classList.add("hidden");
         touchInteractBtn.classList.add("hidden");
@@ -2403,9 +2498,11 @@ async function bootstrap(): Promise<void> {
           } else {
             for (const disc of UNMARKED_DISCOVERIES) {
               if (Math.hypot(foot.pos.x - disc.x, foot.pos.z - disc.z) <= disc.radius) {
+                const seen = hasStoryFlag(progress, getDiscoverySeenFlag(disc.id));
+                const prefix = disc.flag ? "Lead" : "Clue";
                 narrativePrompt = {
                   kind: "discovery",
-                  label: disc.label,
+                  label: seen ? `${prefix} (Seen): ${disc.label}` : `${prefix}: ${disc.label}`,
                   keycap: "E",
                   discovery: disc,
                 };
@@ -2485,6 +2582,10 @@ async function bootstrap(): Promise<void> {
             touchInteractBtn.classList.add("hidden");
             promptKeycap.textContent = currentPrompt.keycap;
             promptLabelText.textContent = currentPrompt.label;
+            const isLead = currentPrompt.kind === "discovery" && Boolean(currentPrompt.discovery.flag);
+            const isDiscovery = currentPrompt.kind === "discovery" && !currentPrompt.discovery.flag;
+            btnContextPrompt.classList.toggle("is-lead", isLead);
+            btnContextPrompt.classList.toggle("is-discovery", isDiscovery);
             btnContextPrompt.classList.remove("hidden");
             promptStack.classList.remove("hidden");
           }
