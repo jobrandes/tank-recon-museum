@@ -42,6 +42,7 @@ export async function loadScannedScenery(opts: {
   windUniform: WindUniformRef;
   trees: InstancePlacement[];
   shrubs: InstancePlacement[];
+  bocageHedges: InstancePlacement[];
   boulders: InstancePlacement[];
   grass: InstancePlacement[];
   bunkerPos: { x: number; y: number; z: number; rotY: number };
@@ -182,6 +183,22 @@ export async function loadScannedScenery(opts: {
       { amp: 0.07, hStart: 0.1, hSpan: 1.4 },
       0.35
     ),
+    // 2b. Sprint 21.3 lush GPU-instanced European bocage hedge clusters (Sketchfab Buxus CC-BY)
+    opts.bocageHedges.length > 0
+      ? buildInstancedFromGlb(
+          "/assets/models/ww2_hedge_bush.glb?v=21.3",
+          opts.bocageHedges,
+          true,
+          { amp: 0.08, hStart: 0.2, hSpan: 2.0 },
+          0.35,
+          undefined,
+          (mat) => {
+            mat.roughness = 0.90;
+            mat.metalness = 0.0;
+            mat.side = THREE.DoubleSide;
+          }
+        )
+      : Promise.resolve(),
     // 3. Clean low-poly Normandy field boulder (smooth-shaded, Poly Haven CC0 rock_boulder_cracked PBR)
     //    Tinted cooler/darker mossy-slate to blend naturally into twilight hills + single-draw contact shadows
     (async () => {

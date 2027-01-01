@@ -344,6 +344,7 @@ export class OpenWorld {
   private lodSets: LodInstances[] = [];
   private treePlacements: InstancePlacement[] = [];
   private shrubPlacements: InstancePlacement[] = [];
+  private bocageHedgePlacements: InstancePlacement[] = [];
   private boulderPlacements: InstancePlacement[] = [];
   private grassPlacements: InstancePlacement[] = [];
 
@@ -1067,23 +1068,21 @@ export class OpenWorld {
           colors.push(tmpCol.r, tmpCol.g, tmpCol.b);
         }
 
-        // Clothe the bank crest & shoulders in dense overlapping scanned_shrub.glb hedge clusters
+        // Clothe the bank crest & shoulders in lush GPU-instanced European bocage hedge clusters
         if (i > 0 && i < segs) {
           const baseCrestY = getBaseTerrainHeight(cx, cz) + crestH * endTaper;
-          const countOnNode = 4 + (rng() > 0.45 ? 1 : 0);
+          const countOnNode = 2 + (rng() > 0.35 ? 1 : 0);
           for (let k = 0; k < countOnNode; k++) {
-            const latFrac = (rng() - 0.5) * 1.15;
-            const ox = nx * latFrac * halfW * 0.65 + dx * (rng() - 0.5) * 2.4;
-            const oz = nz * latFrac * halfW * 0.65 + dz * (rng() - 0.5) * 2.4;
-            const sx = cx + ox;
-            const sz = cz + oz;
-            const s = 1.55 + rng() * 0.92;
-            const sideDrop = Math.min(1, Math.abs(latFrac)) * crestH * 0.42;
-            const tint = new THREE.Color().setHSL(0.22 + (rng() - 0.5) * 0.05, 0.25 + rng() * 0.14, 0.48 + rng() * 0.24);
-            this.shrubPlacements.push({
-              x: sx,
-              y: baseCrestY - sideDrop - 0.34,
-              z: sz,
+            const latFrac = (rng() - 0.5) * 0.88;
+            const ox = nx * latFrac * halfW * 0.52 + dx * (rng() - 0.5) * 2.2;
+            const oz = nz * latFrac * halfW * 0.52 + dz * (rng() - 0.5) * 2.2;
+            const s = 0.92 + rng() * 0.44; // native ~2.5m wide x 2.2m tall lush hedge bush!
+            const sideDrop = Math.min(1, Math.abs(latFrac)) * crestH * 0.32;
+            const tint = new THREE.Color().setHSL(0.24 + (rng() - 0.5) * 0.05, 0.22 + rng() * 0.14, 0.62 + rng() * 0.26);
+            this.bocageHedgePlacements.push({
+              x: cx + ox,
+              y: baseCrestY - sideDrop - 0.38,
+              z: cz + oz,
               scale: s,
               rotY: rng() * Math.PI * 2,
               tint,
@@ -1524,6 +1523,7 @@ export class OpenWorld {
       windUniform: this.windUniform,
       trees: this.treePlacements,
       shrubs: this.shrubPlacements,
+      bocageHedges: this.bocageHedgePlacements,
       boulders: this.boulderPlacements,
       grass: this.grassPlacements,
       bunkerPos: { x: 16, y: getTerrainHeight(16, -104) - 0.15, z: -104, rotY: 0.25 },

@@ -200,18 +200,15 @@ export class StealthPatrolSystem {
         markerGroup.add(tripod);
       }
 
-      // Ground halo ring (amber when untagged, crisp emerald green when tagged)
-      const ringGeo = new THREE.RingGeometry(radius * 0.92, radius * 1.12, 28);
-      ringGeo.rotateX(-Math.PI / 2);
-      const ringMat = new THREE.MeshBasicMaterial({
-        color: 0xe6b557,
+      // Subtle floating brass diamond marker above props (replaces slope-clipping flat yellow ground ring)
+      const beaconGeo = new THREE.OctahedronGeometry(0.16, 0);
+      const beaconMat = new THREE.MeshBasicMaterial({
+        color: 0xf1c764,
         transparent: true,
-        opacity: 0.48,
-        side: THREE.DoubleSide,
-        depthWrite: false,
+        opacity: 0.72,
       });
-      const ringMesh = new THREE.Mesh(ringGeo, ringMat);
-      ringMesh.position.y = 0.07;
+      const ringMesh = new THREE.Mesh(beaconGeo, beaconMat);
+      ringMesh.position.y = s.id === "recon-relay" ? 3.95 : 2.35;
       markerGroup.add(ringMesh);
 
       this.group.add(markerGroup);
