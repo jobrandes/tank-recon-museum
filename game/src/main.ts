@@ -55,6 +55,7 @@ import {
   createBinoLesson,
   createOverheadNpcLabel,
 } from "./mission/openingPolish";
+import { createBinoLosChecker } from "./mission/binoLos";
 
 type AppMode = "title" | "play" | "archive" | "mission";
 
@@ -1266,6 +1267,7 @@ async function bootstrap(): Promise<void> {
     binoTargetsLayer.appendChild(el);
     binoPinMap.set(bt.id, el);
   }
+  const binoLos = createBinoLosChecker(openWorld.group);
   binoSnapBtn.addEventListener("click", () => {
     sound.shutter();
     shutterFlash.classList.remove("hidden");
@@ -1274,7 +1276,9 @@ async function bootstrap(): Promise<void> {
     let bestDist = Infinity;
     for (const bt of binoTargets) {
       if (bt.isStealth !== binoFieldMode) continue;
-      const p = bt.getPos().project(manager.camera);
+      const worldPos = bt.getPos();
+      if (!binoLos.hasClearLineOfSight(manager.camera.position, worldPos)) continue;
+      const p = worldPos.project(manager.camera);
       if (p.z < -1 || p.z > 1) continue;
       const d = Math.hypot(p.x, p.y);
       if (d < 0.72 && d < bestDist) {
@@ -2760,9 +2764,10 @@ async function bootstrap(): Promise<void> {
             continue;
           }
           const worldPt = bt.getPos();
+          const hasLos = binoLos.hasClearLineOfSight(manager.camera.position, worldPt);
           const distM = Math.round(manager.camera.position.distanceTo(worldPt));
           worldPt.project(manager.camera);
-          const vis = worldPt.z >= -1 && worldPt.z <= 1;
+          const vis = hasLos && worldPt.z >= -1 && worldPt.z <= 1;
           el.style.display = vis ? "inline-flex" : "none";
           if (vis) {
             el.style.left = `${(worldPt.x * 0.5 + 0.5) * rect.width}px`;
