@@ -4,7 +4,7 @@ import { getStreamCenterX, getTerrainHeight } from "../world/openWorld";
 import { hasStoryFlag, setStoryFlag, type SavedProgress } from "../data/saveStore";
 
 export const EAST_TIMBER_BRIDGE_POS = { x: 88, z: 21 };
-export type DawnState = "trucks_wait" | "sherman_creek";
+export type DawnState = "trucks_wait" | "column_hold" | "sherman_creek";
 
 export interface DawnSceneController {
   getSavedState: (progress: SavedProgress) => DawnState | null;
@@ -52,6 +52,7 @@ export function createDawnSceneController(
 
   const getSavedState = (progress: SavedProgress): DawnState | null => {
     if (hasStoryFlag(progress, "md.dawn.sherman_creek")) return "sherman_creek";
+    if (hasStoryFlag(progress, "md.dawn.column_hold")) return "column_hold";
     if (hasStoryFlag(progress, "md.dawn.trucks_wait")) return "trucks_wait";
     return null;
   };
@@ -65,7 +66,7 @@ export function createDawnSceneController(
     const by = getTerrainHeight(EAST_TIMBER_BRIDGE_POS.x, EAST_TIMBER_BRIDGE_POS.z);
 
     if (state === "trucks_wait") {
-      // Truck waiting safely west of East Timber Bridge (no crossing on hold)
+      // Truck steadily crossing East Timber Bridge
       const truck = SkeletonUtils.clone(truckTemplate);
       truck.name = "DawnCrossingTruck";
       truck.visible = true;
@@ -88,6 +89,31 @@ export function createDawnSceneController(
       shermanB.visible = true;
       const cy = getTerrainHeight(58, 22.0);
       shermanB.position.set(58, cy, 22.0);
+      shermanB.rotation.set(0, Math.PI * 0.48, 0);
+      group.add(shermanB);
+    } else if (state === "column_hold") {
+      // Empty bridge — full column waiting west of East Timber Bridge
+      const truck = SkeletonUtils.clone(truckTemplate);
+      truck.name = "DawnHoldingTruck";
+      truck.visible = true;
+      const ty = getTerrainHeight(68, 21.4);
+      truck.position.set(68, ty, 21.4);
+      truck.rotation.set(0, Math.PI * 0.5, 0);
+      group.add(truck);
+
+      const shermanA = SkeletonUtils.clone(shermanTemplate);
+      shermanA.name = "DawnWaitingShermanA";
+      shermanA.visible = true;
+      const ay = getTerrainHeight(59, 20.4);
+      shermanA.position.set(59, ay, 20.4);
+      shermanA.rotation.set(0, Math.PI * 0.5, 0);
+      group.add(shermanA);
+
+      const shermanB = SkeletonUtils.clone(shermanTemplate);
+      shermanB.name = "DawnWaitingShermanB";
+      shermanB.visible = true;
+      const cy = getTerrainHeight(48, 21.8);
+      shermanB.position.set(48, cy, 21.8);
       shermanB.rotation.set(0, Math.PI * 0.48, 0);
       group.add(shermanB);
     } else {

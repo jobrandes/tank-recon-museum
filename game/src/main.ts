@@ -2683,6 +2683,12 @@ async function bootstrap(): Promise<void> {
             "Trucks crossing while the Shermans wait for engineers",
             5200
           );
+        } else if (dawnRes.state === "column_hold") {
+          showBeatBanner(
+            "DAWN — EAST TIMBER BRIDGE",
+            "Empty bridge — the column waits west of the creek",
+            5200
+          );
         } else {
           showBeatBanner(
             "DAWN — EAST TIMBER BRIDGE",
