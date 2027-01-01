@@ -242,3 +242,4 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 - [ ] Player soldier stiff/open hands (20-bone rig limit — also tracked in [docs/backlog.md](docs/backlog.md))
 - [ ] Parked rifle / dying Mixamo clips in `assets/mixamo/`
 - [ ] Water shader pass (creek reflections, shoreline foam, flow detail)
+- [ ] **Brick outpost wall texture/UVs (`normandy_barn.glb`):** Upgrade the brick outpost wall texture and UV mapping in a future visual pass (fix stretched brick pattern, pinched top strip, and blocky adjacent brown wall/doorway).

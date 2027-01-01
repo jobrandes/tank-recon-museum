@@ -318,8 +318,8 @@ export class StealthPatrolSystem {
         if (relayG) {
           placeLocalProp(relayG, sb, -1.05, 0.52, 0.85, 0.82, 0.8, 1.5, 0.80);
         }
-        // Village Crossroads defensive corner
-        placeWorldProp(sb, -133.5, 13.5, 0.42, 0.90, 0.8, 1.6, 1.1);
+        // Village Crossroads defensive corner — placed fully on open terrain clear of NormandyRuralBarn's concrete slab (-130.5, 9.5)
+        placeWorldProp(sb, -135.8, 16.8, 0.42, 0.90, 0.8, 1.6, 1.1);
       }
 
       // 2. Czech Hedgehog anti-tank obstacles (Roadblock + East Bridge approaches)
@@ -343,7 +343,7 @@ export class StealthPatrolSystem {
         if (ambushG) {
           placeLocalProp(ambushG, bw, 0.15, -1.15, 0.14, 0.86, 1.2, 0.55, 0.88);
         }
-        placeWorldProp(bw, -131.5, 11.2, 0.38, 0.88, 1.2, 0.55, 0.9);
+        placeWorldProp(bw, -133.8, 15.2, 0.38, 0.88, 1.2, 0.55, 0.9);
       }
 
       // 4. Tarp-covered supply crate stacks (muted olive-drab khaki, scaled down ~0.55x, clear of relay mast)

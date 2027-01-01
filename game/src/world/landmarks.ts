@@ -1127,11 +1127,77 @@ export function buildVillageCrossroads(
           obj.receiveShadow = true;
         }
       });
-      realBarn.position.set(17.5, barnGroundY - 0.34, -14.5);
+      realBarn.position.set(17.5, barnGroundY - 0.52, -14.5);
       realBarn.rotation.y = -0.35;
-      realBarn.add(makeFoundationSkirt(9.3, 12.6, stoneWallMat, 2.0));
+      realBarn.updateMatrixWorld(true);
+
+      // Compute exact barn/slab footprint & terrain height at all corners so zero air gap shows underneath
+      const barnBox = new THREE.Box3().setFromObject(realBarn);
+      const bW = Math.max(9.6, barnBox.max.x - barnBox.min.x);
+      const bD = Math.max(12.6, barnBox.max.z - barnBox.min.z);
+      const bCX = (barnBox.min.x + barnBox.max.x) * 0.5;
+      const bCZ = (barnBox.min.z + barnBox.max.z) * 0.5;
+      const samplePts: Array<[number, number]> = [
+        [bCX, bCZ],
+        [bCX - bW * 0.48, bCZ - bD * 0.48],
+        [bCX + bW * 0.48, bCZ - bD * 0.48],
+        [bCX - bW * 0.48, bCZ + bD * 0.48],
+        [bCX + bW * 0.48, bCZ + bD * 0.48],
+        [bCX, bCZ - bD * 0.48],
+        [bCX, bCZ + bD * 0.48],
+        [bCX - bW * 0.48, bCZ],
+        [bCX + bW * 0.48, bCZ],
+      ];
+      let minCornerY = Infinity;
+      for (const [sx, sz] of samplePts) {
+        const ty = getTerrainHeight(cx + sx, cz + sz) - cy;
+        if (ty < minCornerY) minCornerY = ty;
+      }
+
+      // Solid concrete foundation skirt extending cleanly from the slab bottom deep below the lowest slope corner
+      const baseNode = realBarn.getObjectByName("Base_73");
+      const baseBox = baseNode ? new THREE.Box3().setFromObject(baseNode) : barnBox;
+      const slabTopY = baseNode ? baseBox.max.y : barnBox.min.y + 0.55;
+      const skirtW = baseNode ? Math.max(8.8, baseBox.max.x - baseBox.min.x + 0.25) : bW * 0.94;
+      const skirtD = baseNode ? Math.max(11.4, baseBox.max.z - baseBox.min.z + 0.25) : bD * 0.94;
+      const skirtCX = baseNode ? (baseBox.min.x + baseBox.max.x) * 0.5 : bCX;
+      const skirtCZ = baseNode ? (baseBox.min.z + baseBox.max.z) * 0.5 : bCZ;
+      const skirtBottomY = minCornerY - 1.6;
+      const skirtTopY = baseNode ? baseBox.min.y + 0.22 : barnBox.min.y + 0.28;
+      const skirtH = Math.max(2.6, skirtTopY - skirtBottomY);
+      const foundationSkirt = new THREE.Mesh(
+        new THREE.BoxGeometry(skirtW, skirtH, skirtD),
+        concreteMat
+      );
+      foundationSkirt.position.set(skirtCX, skirtBottomY + skirtH * 0.5, skirtCZ);
+      foundationSkirt.rotation.y = -0.35;
+      foundationSkirt.castShadow = true;
+      foundationSkirt.receiveShadow = true;
+      root.add(foundationSkirt);
+
+      // Seat any wooden lookout ladder nodes flush onto the concrete porch/slab surface (slabTopY)
+      const porchY = Math.max(minCornerY, baseNode ? baseBox.min.y + 0.08 : slabTopY);
+      for (const ladderName of ["ladder_49", "ladder2_56", "ladder3_57", "ladder4_58"]) {
+        const lad = realBarn.getObjectByName(ladderName);
+        if (!lad) continue;
+        lad.updateMatrixWorld(true);
+        const lBox = new THREE.Box3().setFromObject(lad);
+        const gap = lBox.min.y - porchY;
+        if (gap > 0.02) {
+          // Extend vertically slightly from the top anchor so bottom rails touch the slab cleanly without detaching above
+          const lH = Math.max(0.2, lBox.max.y - lBox.min.y);
+          const stretchY = Math.min(1.45, (lH + gap) / lH);
+          lad.scale.y *= stretchY;
+          lad.updateMatrixWorld(true);
+          const stretchedBox = new THREE.Box3().setFromObject(lad);
+          const shiftWorldY = lBox.max.y - stretchedBox.max.y;
+          const worldScaleY = realBarn.scale.y || 1;
+          lad.position.y += shiftWorldY / worldScaleY;
+        }
+      }
+
       root.add(realBarn);
-      addBuildingGroundCollar(17.5, -14.5, -0.35, 5.4, 7.0);
+      addBuildingGroundCollar(17.5, -14.5, -0.35, skirtW * 0.62, skirtD * 0.62);
       barn.visible = false;
     })
     .catch((err) => console.warn("Using procedural Barn fallback:", err));
