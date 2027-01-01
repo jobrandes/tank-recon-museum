@@ -70,6 +70,7 @@ import {
   EAST_TIMBER_BRIDGE_POS,
   playDawnTransition,
 } from "./mission/dawnScene";
+import { installDevHook } from "./mission/devHook";
 
 type AppMode = "title" | "play" | "archive" | "mission";
 
@@ -3458,6 +3459,45 @@ async function bootstrap(): Promise<void> {
       }
     }
   }
+
+  const devBootTimeMs = performance.now();
+  installDevHook({
+    getProgress: () => progress,
+    getPlayerPos: () => {
+      const p = fleet.active ? fleet.active.pos : foot.pos;
+      return { x: p.x, y: p.y, z: p.z };
+    },
+    getInVehicle: () => fleet.activeId ?? null,
+    getActiveStage: () => getActiveMissionStage(),
+    getDawnState: () => dawnScene?.getSavedState(progress) ?? null,
+    getElapsedSeconds: () => (performance.now() - devBootTimeMs) * 0.001,
+    teleportTo: (x, z, yaw) => {
+      const v = fleet.active;
+      if (v) {
+        const ty = getTerrainHeight(x, z);
+        v.pos.set(x, ty, z);
+        v.speed = 0;
+        v.group.position.set(x, ty, z);
+        if (typeof yaw === "number" && Number.isFinite(yaw)) {
+          v.heading = yaw;
+          v.group.rotation.y = yaw;
+        }
+      } else {
+        if (foot.insideHq) foot.exitFieldHq();
+        foot.spawnAt(x, z, typeof yaw === "number" && Number.isFinite(yaw) ? yaw : foot.yaw, 0.08);
+      }
+    },
+    onFlagsChanged: () => {
+      fryeEscort.restoreFromSave(progress, MILLER_POS);
+      northLaneClosure.sync(progress, stealth);
+      alarmHud.sync(progress);
+      if (hasStoryFlag(progress, "md.report.signed")) {
+        manager.applyPreset("dawn");
+      }
+      saveProgress(progress);
+      syncStoryTrackerUI();
+    },
+  });
 
   requestAnimationFrame(animate);
 }
