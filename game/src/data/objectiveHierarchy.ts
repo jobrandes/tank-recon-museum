@@ -134,6 +134,15 @@ export function getObjectiveHudState(
   );
 
   if (stage === 5) {
+    if (hasStoryFlag(progress, "md.report.signed") && !hasStoryFlag(progress, "md.dawn.seen")) {
+      return {
+        tag: "DAWN",
+        primary: PRIMARY_OBJECTIVE,
+        support: "See what happened at East Timber Bridge",
+        complete: false,
+        stage,
+      };
+    }
     return {
       tag: "COMPLETE",
       primary: PRIMARY_OBJECTIVE,

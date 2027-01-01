@@ -64,7 +64,11 @@ import {
   handlePlayerSpotted,
 } from "./mission/alarmEscalation";
 import { createReportScreen } from "./mission/reportScreen";
-import { createDawnSceneController, EAST_TIMBER_BRIDGE_POS } from "./mission/dawnScene";
+import {
+  createDawnSceneController,
+  EAST_TIMBER_BRIDGE_POS,
+  playDawnTransition,
+} from "./mission/dawnScene";
 
 type AppMode = "title" | "play" | "archive" | "mission";
 
@@ -586,6 +590,9 @@ async function bootstrap(): Promise<void> {
   const progress = loadProgress();
   northLaneClosure.sync(progress, stealth);
   alarmHud.sync(progress);
+  if (hasStoryFlag(progress, "md.report.signed")) {
+    manager.applyPreset("dawn");
+  }
   const unlockedSet = new Set<string>(progress.unlockedIds);
   for (const id of progress.discoveredLandmarks) openWorld.markDiscovered(id);
   for (const id of progress.discoveredHqItems) {
@@ -2018,7 +2025,10 @@ async function bootstrap(): Promise<void> {
             syncStoryTrackerUI();
             applyTouchUi();
             sound.click();
-            showBeatBanner("REPORT SIGNED", "Walk to East Timber Bridge at dawn", 4400);
+            playDawnTransition(() => {
+              manager.applyPreset("dawn");
+              showBeatBanner("DAWN", "See what happened at East Timber Bridge", 4400);
+            });
           });
           applyTouchUi();
           return;
@@ -2676,6 +2686,7 @@ async function bootstrap(): Promise<void> {
       const dawnRes = dawnScene.update(dt, elapsed, activePos, progress);
       if (dawnRes.revealed && dawnRes.state) {
         saveProgress(progress);
+        syncStoryTrackerUI();
         sound.badgeUnlock();
         if (dawnRes.state === "trucks_wait") {
           showBeatBanner(

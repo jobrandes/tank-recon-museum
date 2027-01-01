@@ -6,6 +6,61 @@ import { hasStoryFlag, setStoryFlag, type SavedProgress } from "../data/saveStor
 export const EAST_TIMBER_BRIDGE_POS = { x: 88, z: 21 };
 export type DawnState = "trucks_wait" | "column_hold" | "sherman_creek";
 
+/**
+ * Full-screen fade-to-black transition displaying "Dawn" while the world
+ * switches into morning light after signing Lt. Miller's report.
+ */
+export function playDawnTransition(onMidpoint: () => void): void {
+  const existing = document.getElementById("dawn-fade-overlay");
+  if (existing) existing.remove();
+
+  const overlay = document.createElement("div");
+  overlay.id = "dawn-fade-overlay";
+  overlay.style.cssText = [
+    "position:fixed",
+    "inset:0",
+    "z-index:90",
+    "display:flex",
+    "align-items:center",
+    "justify-content:center",
+    "background:#050608",
+    "color:#f3efe6",
+    "font-family:Georgia,serif",
+    "font-size:clamp(2rem,5vw,3.4rem)",
+    "letter-spacing:0.26em",
+    "text-transform:uppercase",
+    "opacity:0",
+    "transition:opacity 0.65s ease",
+    "pointer-events:auto",
+  ].join(";");
+
+  const label = document.createElement("span");
+  label.textContent = "Dawn";
+  label.style.cssText = "opacity:0;transition:opacity 0.55s ease;";
+  overlay.appendChild(label);
+  document.body.appendChild(overlay);
+
+  // Trigger fade to black
+  requestAnimationFrame(() => {
+    overlay.style.opacity = "1";
+  });
+
+  window.setTimeout(() => {
+    label.style.opacity = "1";
+    onMidpoint();
+  }, 680);
+
+  window.setTimeout(() => {
+    label.style.opacity = "0";
+    overlay.style.opacity = "0";
+    overlay.style.pointerEvents = "none";
+  }, 1900);
+
+  window.setTimeout(() => {
+    overlay.remove();
+  }, 2650);
+}
+
 export interface DawnSceneController {
   getSavedState: (progress: SavedProgress) => DawnState | null;
   applyState: (state: DawnState) => void;

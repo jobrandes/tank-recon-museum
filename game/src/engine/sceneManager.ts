@@ -3,7 +3,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RGBELoader } from "three/examples/jsm/loaders/RGBELoader.js";
 import { buildProvingGroundProps } from "./provingGround";
 
-export type LightingPreset = "overcast" | "golden" | "hangar";
+export type LightingPreset = "overcast" | "golden" | "hangar" | "dawn";
 export type GraphicsQuality = "low" | "medium" | "high";
 
 interface CameraGoal {
@@ -380,6 +380,31 @@ export class SceneManager {
       this.fillLight.color.set("#7aa3d1");
       this.fillLight.intensity = 0.78;
       this.renderer.toneMappingExposure = 1.08;
+    } else if (preset === "dawn") {
+      this.skyDome.visible = true;
+      this.skyUniforms.uZenithColor.value.set("#365985");
+      this.skyUniforms.uMidColor.value.set("#7f9db9");
+      this.skyUniforms.uHorizonColor.value.set("#f6ceb2");
+      this.skyUniforms.uGroundColor.value.set("#6d6254");
+      this.skyUniforms.uSunColor.value.set("#ffd9b8");
+      this.skyUniforms.uSunGlow.value = 1.15;
+      this.skyUniforms.uCloudOpacity.value = 0.28;
+      this.sunOffset.set(82, 16, -24);
+      this.skyUniforms.uSunDir.value.copy(this.sunOffset).normalize();
+
+      this.scene.environment = this.hdriEnv;
+      this.scene.environmentIntensity = 0.72;
+      this.scene.background = new THREE.Color("#b8b5b9");
+      this.scene.fog = new THREE.FogExp2("#d6c7bc", 0.0019);
+      this.sunLight.color.set("#ffd8b5");
+      this.sunLight.intensity = 2.65;
+      this.sunLight.position.copy(this.sunOffset);
+      this.hemiLight.color.set("#aac2dc");
+      this.hemiLight.groundColor.set("#4f463a");
+      this.hemiLight.intensity = 0.88;
+      this.fillLight.color.set("#8ea8c7");
+      this.fillLight.intensity = 0.82;
+      this.renderer.toneMappingExposure = 1.04;
     } else {
       // Museum Hangar
       this.skyDome.visible = false;
