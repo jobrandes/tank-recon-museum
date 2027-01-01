@@ -60,6 +60,7 @@ import { getClueSearchAreas, isClueWaypoint } from "./mission/searchAreas";
 import { createFryeEscortController } from "./mission/fryeEscort";
 import { createAlarmHudIndicator, handlePlayerSpotted } from "./mission/alarmEscalation";
 import { createReportScreen } from "./mission/reportScreen";
+import { createDawnSceneController, EAST_TIMBER_BRIDGE_POS } from "./mission/dawnScene";
 
 type AppMode = "title" | "play" | "archive" | "mission";
 
@@ -524,6 +525,7 @@ async function bootstrap(): Promise<void> {
   const fryeEscort = createFryeEscortController();
   const alarmHud = createAlarmHudIndicator();
   const reportScreen = createReportScreen();
+  let dawnScene: ReturnType<typeof createDawnSceneController> | null = null;
   let binoLesson: ReturnType<typeof createBinoLesson> | null = null;
 
   // Optional plug-and-play assets from catalog
@@ -712,6 +714,9 @@ async function bootstrap(): Promise<void> {
         z: fryePos ? fryePos.z : FRYE_CLEARING_POS.z,
         label: "T/5 FRYE",
       };
+    }
+    if (stage === 5 && hasStoryFlag(progress, "md.report.signed") && !hasStoryFlag(progress, "md.dawn.seen")) {
+      return { x: EAST_TIMBER_BRIDGE_POS.x, z: EAST_TIMBER_BRIDGE_POS.z, label: "EAST BRIDGE" };
     }
     return null;
   }
@@ -2570,6 +2575,34 @@ async function bootstrap(): Promise<void> {
       const activeVehicle = fleet.active;
       const activePos = activeVehicle ? activeVehicle.pos : foot.pos;
       const modalOpen = isAnyModalOpen();
+
+      // Initialize permanent dawn tableau once models exist
+      if (!dawnScene) {
+        dawnScene = createDawnSceneController(
+          openWorld.group,
+          fleet.getVehicle("truck").group,
+          fleet.getVehicle("sherman").group,
+          people.getNpcRoot("npc-farmhouse-guard")
+        );
+      }
+      const dawnRes = dawnScene.update(dt, elapsed, activePos, progress);
+      if (dawnRes.revealed && dawnRes.state) {
+        saveProgress(progress);
+        sound.badgeUnlock();
+        if (dawnRes.state === "trucks_wait") {
+          showBeatBanner(
+            "DAWN — EAST TIMBER BRIDGE",
+            "Trucks crossing while the Shermans wait for engineers",
+            5200
+          );
+        } else {
+          showBeatBanner(
+            "DAWN — EAST TIMBER BRIDGE",
+            "Sherman nose-down in the creek — crew safe on the bank",
+            5200
+          );
+        }
+      }
 
       openWorld.update(dt, elapsed);
       livingWorld.update(dt, elapsed, activePos);
