@@ -174,6 +174,16 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 ---
 
+## GDD Phase 2 — Vertical Slice & Core Systems
+
+- [x] **Willys MB Jeep Primary Transport (`game/src/vehicles/vehicleManager.ts`, `game/src/main.ts`):** Promoted `jeep` to `PRIMARY_TRANSPORT_ID` and first entry in `VEHICLE_ORDER` (keeping `sherman` and `truck` fully registered and drivable). Added `role` metadata, `getPrimaryTransport()`, mild interaction priority bias (`-0.75 m`) when approaching clustered vehicles, 2-pass prop/trunk/building slide collision resolution, and clean *Operation Crossroads* transport prompt copy.
+- [x] **Versioned Save Migration (`game/src/data/saveStore.ts`, `game/src/main.ts`):** Extracted `localStorage` persistence into a typed v2 schema (`SAVE_SCHEMA_VERSION = 2`) with safe v1→v2 migration (`sherman_recon_progress_v1` → `v2`, `recon_1944_settings_v1` → `v2`), sanitization/clamping of `storyStep`, `bestScore`, arrays, `volume`, `quality`, and `lighting`, plus graceful fallbacks when storage is unavailable or malformed.
+- [x] **Sourced Field Journal Schema & Onboarding Polish (`game/src/data/reconMissions.ts`, `game/src/main.ts`, `game/src/style.css`):** Extended `FieldManualEntry` with `period`, `location`, `deeperReading`, `sourceUrls`, `classification` (`historical_fact` | `inspired_by_history` | `fictional_narrative`), and `confidence`. Rendered classification badges and collapsible optional **`Deeper reading & sources`** blocks so players can finish *Operation Crossroads* without reading walls.
+- [x] **Deferred / Locked:** Sprint 22.1 audio items remain **parked as deferred**; `game/src/audio/soundEngine.ts` untouched, no Sketchfab searches re-run, and `700 × 700 m` world footprint preserved.
+- [x] **Build Gate:** `cd game && npm run build` (`tsc && vite build`) — verified with 0 TypeScript errors.
+
+---
+
 ## Paused Scenery Sprints (On Hold per PO Decision)
 
 - [ ] *(Paused)* Terrain Elevation & Road Network (hills, dirt piles, berms, shell craters, expanded roads)

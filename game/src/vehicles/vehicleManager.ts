@@ -12,12 +12,17 @@ import { TrackMarks } from "../world/trackMarks";
 import { makeContactShadow, collectWheelNodes, type WheelRig } from "../world/contactShadow";
 import { buildWillysJeep, tryUpgradeWillysJeep } from "./willysJeep";
 
-export type VehicleId = "sherman" | "jeep" | "truck";
+export type VehicleId = "jeep" | "sherman" | "truck";
+export type VehicleRole = "primary_transport" | "armor_showcase" | "supply_truck";
 export type VehicleCameraMode = "chase" | "hatch" | "orbit";
 export type SurfaceKind = "bridge" | "mud" | "road" | "stream" | "meadow";
 
+export const VEHICLE_ORDER: readonly VehicleId[] = ["jeep", "sherman", "truck"];
+export const PRIMARY_TRANSPORT_ID: VehicleId = "jeep";
+
 export interface VehicleProfile {
   id: VehicleId;
+  role: VehicleRole;
   displayName: string;
   enterLabel: string;
   shortLabel: string;
@@ -48,8 +53,40 @@ export interface VehicleProfile {
 }
 
 export const VEHICLE_PROFILES: Record<VehicleId, VehicleProfile> = {
+  jeep: {
+    id: "jeep",
+    role: "primary_transport",
+    displayName: "Willys MB Jeep",
+    enterLabel: "Drive Willys MB Jeep",
+    shortLabel: "Jeep",
+    colorHex: "#f1c764",
+    maxForward: 20.5, // ~74 km/h — primary everyday transport, fast & nimble!
+    maxReverse: 8.6,
+    accel: 12.8,
+    brakeDecel: 22.0,
+    handbrakeDecel: 28.0,
+    coastDrag: 4.4,
+    turnRate: 2.25,
+    pivotInPlace: false,
+    pivotTurnRate: 0,
+    halfLen: 1.45,
+    halfWid: 0.72,
+    colliderRadius: 1.55,
+    interactRadius: 5.0,
+    exitSideOffset: -2.15,
+    chaseDist: 7.4,
+    chaseHeight: 3.0,
+    chaseLookAhead: 3.2,
+    chaseLookY: 1.35,
+    hatchEyeOffset: [0.32, 1.74, 0.14],
+    hatchLookOffset: [0.32, 1.54, 16],
+    hasTracks: false,
+    dustScale: 0.62,
+    spawn: { x: -11.5, z: -61.5, heading: 2.35 },
+  },
   sherman: {
     id: "sherman",
+    role: "armor_showcase",
     displayName: "M4A3(76)W Sherman",
     enterLabel: "Enter Sherman",
     shortLabel: "Sherman",
@@ -78,38 +115,9 @@ export const VEHICLE_PROFILES: Record<VehicleId, VehicleProfile> = {
     dustScale: 1.0,
     spawn: { x: 1.5, z: -50.5, heading: Math.PI - 0.35 },
   },
-  jeep: {
-    id: "jeep",
-    displayName: "Willys MB Jeep",
-    enterLabel: "Drive Willys Jeep",
-    shortLabel: "Jeep",
-    colorHex: "#f1c764",
-    maxForward: 20.5, // ~74 km/h — fast & nimble!
-    maxReverse: 8.6,
-    accel: 12.8,
-    brakeDecel: 22.0,
-    handbrakeDecel: 28.0,
-    coastDrag: 4.4,
-    turnRate: 2.25,
-    pivotInPlace: false,
-    pivotTurnRate: 0,
-    halfLen: 1.45,
-    halfWid: 0.72,
-    colliderRadius: 1.55,
-    interactRadius: 4.6,
-    exitSideOffset: -2.15,
-    chaseDist: 7.4,
-    chaseHeight: 3.0,
-    chaseLookAhead: 3.2,
-    chaseLookY: 1.35,
-    hatchEyeOffset: [0.32, 1.74, 0.14],
-    hatchLookOffset: [0.32, 1.54, 16],
-    hasTracks: false,
-    dustScale: 0.62,
-    spawn: { x: -11.5, z: -61.5, heading: 2.35 },
-  },
   truck: {
     id: "truck",
+    role: "supply_truck",
     displayName: "GMC CCKW 6×6",
     enterLabel: "Drive GMC CCKW 6×6",
     shortLabel: "CCKW",
@@ -178,12 +186,7 @@ export class VehicleManager {
   ) {
     this.fleetGroup.name = "DrivableFleet";
 
-    // Register Sherman right away (mesh is loaded externally by TankController)
-    shermanGroup.add(makeContactShadow(1.95, 3.45, 0.62, 0.032));
-    const sherman = this.createEntry("sherman", shermanGroup);
-    this.vehicles.set("sherman", sherman);
-
-    // Build & register procedural Willys Jeep immediately so it's always ready on frame 1
+    // Register Willys MB Jeep first as the primary everyday player transport
     const jeepHolder = new THREE.Group();
     jeepHolder.add(buildWillysJeep());
     jeepHolder.add(makeContactShadow(1.05, 1.95, 0.56, 0.032));
@@ -191,7 +194,12 @@ export class VehicleManager {
     const jeep = this.createEntry("jeep", jeepHolder);
     this.vehicles.set("jeep", jeep);
 
-    // Placeholder group for Supply Truck (populated asynchronously from heavy_truck.glb)
+    // Register M4A3(76)W Sherman (mesh is loaded externally by TankController)
+    shermanGroup.add(makeContactShadow(1.95, 3.45, 0.62, 0.032));
+    const sherman = this.createEntry("sherman", shermanGroup);
+    this.vehicles.set("sherman", sherman);
+
+    // Placeholder group for GMC CCKW 6×6 Supply Truck
     const truckHolder = new THREE.Group();
     truckHolder.add(makeContactShadow(1.55, 3.85, 0.58, 0.032));
     this.fleetGroup.add(truckHolder);
@@ -272,7 +280,11 @@ export class VehicleManager {
   }
 
   get all(): ManagedVehicle[] {
-    return Array.from(this.vehicles.values());
+    return VEHICLE_ORDER.map((id) => this.vehicles.get(id)!).filter(Boolean);
+  }
+
+  getPrimaryTransport(): ManagedVehicle {
+    return this.vehicles.get(PRIMARY_TRANSPORT_ID)!;
   }
 
   getVehicle(id: VehicleId): ManagedVehicle {
@@ -326,15 +338,19 @@ export class VehicleManager {
     };
   }
 
-  /** Nearest drivable vehicle within interaction distance of a player on foot. */
+  /** Nearest drivable vehicle within interaction distance (slightly favors Willys MB Jeep as primary transport). */
   findNearestInteractable(playerPos: THREE.Vector3): ManagedVehicle | null {
     let best: ManagedVehicle | null = null;
-    let bestDist = Infinity;
-    for (const v of this.vehicles.values()) {
+    let bestScore = Infinity;
+    for (const v of this.all) {
       const d = Math.hypot(playerPos.x - v.pos.x, playerPos.z - v.pos.z);
-      if (d <= v.profile.interactRadius && d < bestDist) {
-        best = v;
-        bestDist = d;
+      if (d <= v.profile.interactRadius) {
+        const bias = v.profile.id === PRIMARY_TRANSPORT_ID ? -0.75 : 0;
+        const score = d + bias;
+        if (score < bestScore) {
+          best = v;
+          bestScore = score;
+        }
       }
     }
     return best;
@@ -397,7 +413,7 @@ export class VehicleManager {
     v.surface = getSurfaceKind(v.pos.x, v.pos.z);
 
     // Distinct mud/stream resistance per vehicle type:
-    // Sherman HVSS wide tracks & GMC 6×6 AWD handle mud much better than light Jeep!
+    // Sherman VVSS tracks & GMC 6×6 AWD handle mud much better than light Jeep!
     const mudMult = p.id === "sherman" ? 0.58 : p.id === "truck" ? 0.56 : 0.48;
     const surfaceMaxMult =
       v.surface === "mud"
@@ -494,18 +510,20 @@ export class VehicleManager {
       v.speed *= 0.72;
     }
 
-    // Collide against world trees/boulders/buildings
-    for (const c of this.world.colliders) {
-      const dx = v.pos.x - c.x;
-      const dz = v.pos.z - c.z;
-      const minD = p.colliderRadius + c.radius;
-      const dSq = dx * dx + dz * dz;
-      if (dSq < minD * minD && dSq > 0.0001) {
-        const d = Math.sqrt(dSq);
-        const push = minD - d;
-        v.pos.x += (dx / d) * push;
-        v.pos.z += (dz / d) * push;
-        v.speed *= 0.5;
+    // Collide against world trees/boulders/buildings/crates (2 passes prevent corner wedging)
+    for (let pass = 0; pass < 2; pass++) {
+      for (const c of this.world.colliders) {
+        const dx = v.pos.x - c.x;
+        const dz = v.pos.z - c.z;
+        const minD = p.colliderRadius + c.radius;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < minD * minD && dSq > 0.0001) {
+          const d = Math.sqrt(dSq);
+          const push = minD - d;
+          v.pos.x += (dx / d) * push;
+          v.pos.z += (dz / d) * push;
+          if (pass === 0) v.speed *= 0.5;
+        }
       }
     }
 
