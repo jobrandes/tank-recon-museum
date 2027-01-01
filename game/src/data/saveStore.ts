@@ -16,6 +16,8 @@ export interface SavedProgress {
   discoveredLandmarks: string[];
   discoveredHqItems: string[];
   storyStep: number;
+  storyFlags: string[];
+  debriefAnswered: boolean;
 }
 
 export interface SavedSettings {
@@ -59,7 +61,33 @@ export function createDefaultProgress(): SavedProgress {
     discoveredLandmarks: [],
     discoveredHqItems: [],
     storyStep: 0,
+    storyFlags: [],
+    debriefAnswered: false,
   };
+}
+
+export function hasStoryFlag(progress: SavedProgress, flag: string): boolean {
+  if (flag === "prologue.done") return progress.storyStep >= 3;
+  return progress.storyFlags.includes(flag);
+}
+
+export function setStoryFlag(progress: SavedProgress, flag: string): boolean {
+  if (!flag || flag === "prologue.done") return false;
+  if (progress.storyFlags.includes(flag)) return false;
+  progress.storyFlags.push(flag);
+  return true;
+}
+
+export function clearStoryFlags(progress: SavedProgress, flags: readonly string[]): boolean {
+  const drop = new Set(flags);
+  const next = progress.storyFlags.filter((f) => !drop.has(f));
+  if (next.length === progress.storyFlags.length) return false;
+  progress.storyFlags = next;
+  return true;
+}
+
+export function countTrustFlags(progress: SavedProgress): number {
+  return progress.storyFlags.filter((f) => f.startsWith("md.trust.")).length;
 }
 
 export function migrateProgress(raw: unknown): SavedProgress {
@@ -86,6 +114,8 @@ export function migrateProgress(raw: unknown): SavedProgress {
     discoveredLandmarks: sanitizeStringList(obj.discoveredLandmarks),
     discoveredHqItems: sanitizeStringList(obj.discoveredHqItems),
     storyStep,
+    storyFlags: sanitizeStringList(obj.storyFlags),
+    debriefAnswered: Boolean(obj.debriefAnswered),
   };
 }
 

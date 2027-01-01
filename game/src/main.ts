@@ -22,14 +22,29 @@ import {
   saveProgress,
   loadSettings,
   saveSettings,
+  hasStoryFlag,
+  setStoryFlag,
+  clearStoryFlags,
 } from "./data/saveStore";
+import {
+  getDialogueNode,
+  resolveEntryNode,
+  getAvailableChoices,
+  UNMARKED_DISCOVERIES,
+  AUVRAY_DOOR_POS,
+  FRYE_CLEARING_POS,
+  PHASE3_ENDING_FLAGS,
+  type UnmarkedDiscovery,
+} from "./data/phase3Dialogue";
 import { SoundEngine } from "./audio/soundEngine";
 
 type AppMode = "title" | "play" | "archive" | "mission";
 
 type ContextPrompt =
   | { kind: "vehicle"; label: string; keycap: string; vehicle: ManagedVehicle }
-  | { kind: "foot"; label: string; keycap: string; action: FootPromptAction };
+  | { kind: "foot"; label: string; keycap: string; action: FootPromptAction }
+  | { kind: "narrative-npc"; label: string; keycap: string; npcId: "npc-auvray" | "npc-frye" }
+  | { kind: "discovery"; label: string; keycap: string; discovery: UnmarkedDiscovery };
 
 async function bootstrap(): Promise<void> {
   installPinchZoomLock();
@@ -121,6 +136,11 @@ async function bootstrap(): Promise<void> {
   const debriefEndingCopy = document.getElementById("debrief-ending-copy")!;
   const btnDebriefRetry = document.getElementById("btn-debrief-retry")!;
   const btnDebriefContinue = document.getElementById("btn-debrief-continue")!;
+  const dialogueModal = document.getElementById("dialogue-modal")!;
+  const closeDialogueBtn = document.getElementById("close-dialogue")!;
+  const dialogueSpeaker = document.getElementById("dialogue-speaker")!;
+  const dialogueText = document.getElementById("dialogue-text")!;
+  const dialogueChoicesEl = document.getElementById("dialogue-choices")!;
 
   // Sprint 14.1: Desktop Keybind Hint Bar
   const keybindBar = document.getElementById("keybind-bar")!;
@@ -179,6 +199,18 @@ async function bootstrap(): Promise<void> {
       return {
         icon: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.2"/><line x1="12" y1="3" x2="12" y2="9.8"/><line x1="4.2" y1="16.5" x2="10.1" y2="13.1"/><line x1="19.8" y1="16.5" x2="13.9" y2="13.1"/></svg>`,
         label: p.vehicle.profile.shortLabel,
+      };
+    }
+    if (p.kind === "narrative-npc") {
+      return {
+        icon: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`,
+        label: p.npcId === "npc-auvray" ? "Knock" : "Talk",
+      };
+    }
+    if (p.kind === "discovery") {
+      return {
+        icon: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16" y2="16"/></svg>`,
+        label: "Inspect",
       };
     }
     if (p.action.kind === "npc") {
@@ -693,7 +725,8 @@ async function bootstrap(): Promise<void> {
       !radioModal.classList.contains("hidden") ||
       !badgeModal.classList.contains("hidden") ||
       !spottedModal.classList.contains("hidden") ||
-      !debriefModal.classList.contains("hidden")
+      !debriefModal.classList.contains("hidden") ||
+      !dialogueModal.classList.contains("hidden")
     );
   }
 
@@ -1047,11 +1080,102 @@ async function bootstrap(): Promise<void> {
     resetStealthRun(true);
   });
 
+  closeDialogueBtn.addEventListener("click", () => {
+    dialogueModal.classList.add("hidden");
+    applyTouchUi();
+  });
+
+  function applyPhase3Flags(flags: readonly string[] | undefined): void {
+    if (!flags || flags.length === 0) return;
+    let changed = false;
+    for (const f of flags) {
+      if (setStoryFlag(progress, f)) changed = true;
+    }
+    if (hasStoryFlag(progress, "md.complete")) {
+      unlockEntries(["jrn-missing-dispatch", "jrn-east-timber-bridge"]);
+    }
+    if (hasStoryFlag(progress, "md.dispatch.read")) {
+      unlockEntries(["jrn-bridge-plates", "jrn-east-timber-bridge"]);
+    }
+    if (hasStoryFlag(progress, "md.auvray.contact")) {
+      unlockEntries(["jrn-women-couriers"]);
+    }
+    if (hasStoryFlag(progress, "md.lead.wire")) {
+      unlockEntries(["jrn-ee8-telephone"]);
+    }
+    if (changed) saveProgress(progress);
+  }
+
+  function openNarrativeNode(nodeId: string): void {
+    const node = getDialogueNode(nodeId);
+    if (!node) {
+      dialogueModal.classList.add("hidden");
+      applyTouchUi();
+      return;
+    }
+    applyPhase3Flags(node.set);
+    dialogueSpeaker.textContent = node.speaker;
+    dialogueText.textContent = node.text;
+    dialogueChoicesEl.innerHTML = "";
+    const choices = getAvailableChoices(node, progress);
+    if (choices.length === 0) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dialogue-choice-btn";
+      btn.textContent = "Close.";
+      btn.addEventListener("click", () => {
+        sound.click();
+        dialogueModal.classList.add("hidden");
+        applyTouchUi();
+      });
+      dialogueChoicesEl.appendChild(btn);
+    } else {
+      for (const ch of choices) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "dialogue-choice-btn";
+        btn.textContent = ch.text;
+        btn.addEventListener("click", () => {
+          sound.click();
+          // Re-opening the report from mil_done clears prior ending flags before setting the new one
+          if (nodeId === "mil_done" && ch.to === "mil_report") {
+            if (clearStoryFlags(progress, PHASE3_ENDING_FLAGS)) {
+              saveProgress(progress);
+            }
+          }
+          if (ch.clear && ch.clear.length > 0) {
+            clearStoryFlags(progress, ch.clear);
+          }
+          applyPhase3Flags(ch.set);
+          saveProgress(progress);
+          if (ch.to) {
+            openNarrativeNode(ch.to);
+          } else {
+            dialogueModal.classList.add("hidden");
+            applyTouchUi();
+          }
+        });
+        dialogueChoicesEl.appendChild(btn);
+      }
+    }
+    dialogueModal.classList.remove("hidden");
+    applyTouchUi();
+  }
+
+  function openNarrativeDialogue(npcId: string): boolean {
+    const entry = resolveEntryNode(npcId, progress);
+    if (!entry) return false;
+    openNarrativeNode(entry);
+    return true;
+  }
+
   debriefChoices.querySelectorAll<HTMLButtonElement>(".debrief-choice-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const route = btn.dataset.route;
       const tagged = stealth.taggedCount;
       const goodIntel = tagged >= 2 && route === "east";
+      progress.debriefAnswered = true;
+      saveProgress(progress);
       debriefSummary.classList.add("hidden");
       debriefChoices.classList.add("hidden");
       debriefResult.classList.remove("hidden", "good", "bad");
@@ -1130,7 +1254,7 @@ async function bootstrap(): Promise<void> {
   radioPlayBtn.addEventListener("click", () => {
     sound.playRadioBroadcast();
     radioTranscript.innerHTML =
-      `<strong>[MORSE: . .- ... -.-- / ---.. ]</strong><br/>“42.8 MHz (fictionalized net), OP-4 weather update: Golden skies clearing, East Timber Bridge (fictionalized crossing) rated for 40 tonnes. Safe recon, over!”`;
+      `<strong>[MORSE: . .- ... -.-- / ---.. ]</strong><br/>“42.8 MHz (fictionalized SCR-300 band net — not direct Sherman SCR-508 tank-net tuning), OP-4 weather update: Golden skies clearing, East Timber Bridge (fictionalized crossing) rated Class 40. Safe recon, over!”`;
     if (radioTimer) window.clearInterval(radioTimer);
     let ticks = 0;
     radioTimer = window.setInterval(() => {
@@ -1280,24 +1404,37 @@ async function bootstrap(): Promise<void> {
       action.npc.talked = true;
       sound.radioChirp();
       if (spec.unlockManualId) unlockEntries([spec.unlockManualId]);
-      if (spec.id === "npc-farmhouse-lt" && stealth.taggedCount >= 1) {
-        openDebriefModal();
-        return;
+      if (spec.id === "npc-farmhouse-lt") {
+        // 1. Always deliver opening briefing first — prevents soft-lock if player tagged a target early
+        if (storyStep === 0) {
+          openInfoToast(
+            "OP CROSSROADS • 1/3",
+            "Lt. Arthur Miller",
+            "“Morning recon: head up to OP-4 Bunker and glass the valley with your 6×30 binoculars.”",
+            "Tag the Supply Truck and East Timber Bridge, then report to Motor Pool No. 2.",
+            7200
+          );
+          advanceStoryStep(1);
+          return;
+        }
+        // 2. Offer convoy debrief once per recon run if at least one target is tagged
+        if (!progress.debriefAnswered && stealth.taggedCount >= 1) {
+          openDebriefModal();
+          return;
+        }
+        // 3. Otherwise enter The Missing Dispatch dialogue tree (after prologue or once started)
+        if (storyStep >= 3 || hasStoryFlag(progress, "md.started")) {
+          if (openNarrativeDialogue("npc-farmhouse-lt")) return;
+        }
       }
-      if (spec.id === "npc-farmhouse-lt" && storyStep === 0) {
-        openInfoToast(
-          "OP CROSSROADS • 1/3",
-          "Lt. Arthur Miller",
-          "“Morning recon: head up to OP-4 Bunker and glass the valley with your 6×30 binoculars.”",
-          "Tag the Supply Truck and East Timber Bridge, then report to Motor Pool No. 2.",
-          7200
-        );
-        advanceStoryStep(1);
-        return;
-      }
-      if (spec.id === "npc-motorpool-fuel" && storyStep === 2) {
-        advanceStoryStep(3);
-        return;
+      if (spec.id === "npc-motorpool-fuel") {
+        if (storyStep === 2) {
+          advanceStoryStep(3);
+          return;
+        }
+        if (hasStoryFlag(progress, "md.started")) {
+          if (openNarrativeDialogue("npc-motorpool-fuel")) return;
+        }
       }
       openInfoToast(spec.role, spec.name, `“${spec.greeting}”`, spec.historicalNote, 6200);
       return;
@@ -1333,6 +1470,21 @@ async function bootstrap(): Promise<void> {
   function executeContextPrompt(p: ContextPrompt): void {
     if (p.kind === "vehicle") {
       enterVehicle(p.vehicle);
+    } else if (p.kind === "narrative-npc") {
+      sound.radioChirp();
+      openNarrativeDialogue(p.npcId);
+    } else if (p.kind === "discovery") {
+      sound.success();
+      const d = p.discovery;
+      if (d.flag) {
+        const flagsToSet = [d.flag];
+        if (d.startsStoryIfPrologueDone && storyStep >= 3) {
+          flagsToSet.push("md.started");
+        }
+        applyPhase3Flags(flagsToSet);
+      }
+      if (d.unlockJournalId) unlockEntries([d.unlockJournalId]);
+      openInfoToast(`FIELD DISCOVERY • ${d.zone}`, d.label, d.text, "", 7200);
     } else {
       executeFootAction(p.action);
     }
@@ -2228,6 +2380,38 @@ async function bootstrap(): Promise<void> {
         // Compute single clean floating context prompt (nearest vehicle OR NPC/HQ/bunker)
         const nearVeh = !foot.insideHq ? fleet.findNearestInteractable(foot.pos) : null;
         const footAction = foot.getNearestPrompt();
+        let narrativePrompt: ContextPrompt | null = null;
+        if (!foot.insideHq && !footAction && !nearVeh) {
+          const dAuv = Math.hypot(foot.pos.x - AUVRAY_DOOR_POS.x, foot.pos.z - AUVRAY_DOOR_POS.z);
+          const dFrye = Math.hypot(foot.pos.x - FRYE_CLEARING_POS.x, foot.pos.z - FRYE_CLEARING_POS.z);
+          if (dAuv <= AUVRAY_DOOR_POS.radius && (hasStoryFlag(progress, "md.started") || storyStep >= 3)) {
+            narrativePrompt = {
+              kind: "narrative-npc",
+              label: "Knock on Café Back Door",
+              keycap: "E",
+              npcId: "npc-auvray",
+            };
+          } else if (dFrye <= FRYE_CLEARING_POS.radius && (hasStoryFlag(progress, "md.started") || hasStoryFlag(progress, "md.frye.known"))) {
+            narrativePrompt = {
+              kind: "narrative-npc",
+              label: "Talk to T/5 Daniel Frye",
+              keycap: "E",
+              npcId: "npc-frye",
+            };
+          } else {
+            for (const disc of UNMARKED_DISCOVERIES) {
+              if (Math.hypot(foot.pos.x - disc.x, foot.pos.z - disc.z) <= disc.radius) {
+                narrativePrompt = {
+                  kind: "discovery",
+                  label: disc.label,
+                  keycap: "E",
+                  discovery: disc,
+                };
+                break;
+              }
+            }
+          }
+        }
         const vehicleWins =
           nearVeh &&
           (!footAction ||
@@ -2246,6 +2430,8 @@ async function bootstrap(): Promise<void> {
             keycap: "E",
             action: footAction,
           };
+        } else if (narrativePrompt && !actionsSuppressed) {
+          currentPrompt = narrativePrompt;
         } else {
           currentPrompt = null;
         }

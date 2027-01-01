@@ -270,17 +270,18 @@ export const FIELD_MANUAL_ENTRIES: FieldManualEntry[] = [
     title: "WWII Field Radio Transceiver",
     period: "August 1944",
     location: "Fictionalized OP-4 / HQ Net",
-    specLine: "Vacuum-Tube HF/VHF Set • 42.8 MHz (fictionalized net label)",
+    specLine: "VHF/FM Set • 42.8 MHz (fictionalized in-game net)",
     summary:
-      "Connected fictionalized forward observation posts like OP-4 directly with Farmhouse Field HQs and tank columns miles away. The displayed 42.8 MHz “Easy Eight Net” callsign is a fictionalized training/museum reference label.",
+      "Connected fictionalized forward observation posts like OP-4 with Farmhouse Field HQ and other infantry sets. The displayed 42.8 MHz net label is fictionalized in-game tuning inside the real SCR-300 (40–48 Mc) band — it could not talk directly to a Sherman’s SCR-508 (20–27.9 Mc) armor radio.",
     deeperReading:
-      "Portable US field sets such as the SCR-300 (BC-1000) operated in the VHF FM band for company/battalion voice nets; the in-game frequency and callsign are fictionalized for readability.",
+      "Portable US field sets such as the SCR-300 (BC-1000) operated in the 40–48 megacycle VHF FM band for company/battalion infantry voice nets. Because armored tanks used the separate SCR-508 (20–27.9 Mc) band, messages between infantry posts and tanks required relay or wire/messenger hand-off. The in-game frequency and callsign are fictionalized for readability.",
     sourceUrls: [
-      "https://www.nationalww2museum.org/",
+      "https://radiomuseum.org/r/military_bc_1000.html?language_id=2",
+      "https://www.radiomuseum.org/r/military_bc604.html?language_id=2",
     ],
     classification: "inspired_by_history",
-    confidence: "medium",
-    funFact: "Operators spoke clearly using the 1944 phonetic alphabet: Able, Baker, Charlie, Dog, Easy!",
+    confidence: "high",
+    funFact: "Operators in 1944 said ‘megacycles’ instead of ‘megahertz’—and used Able, Baker, Charlie, Dog, Easy!",
   },
   {
     id: "hq-dispatch-board",
@@ -315,5 +316,225 @@ export const FIELD_MANUAL_ENTRIES: FieldManualEntry[] = [
     classification: "fictional_narrative",
     confidence: "medium",
     funFact: "Crossroads junctions were marked on Allied maps with numbered road-net codes so convoys stayed oriented in heavy fog!",
+  },
+  // --- Phase 3: The Missing Dispatch (12 sourced entries from docs/phase3_journal_seeds.json) ---
+  {
+    id: "jrn-bocage-breakout",
+    category: "TERRAIN",
+    title: "Out of the Hedgerows",
+    period: "July 1944",
+    location: "Normandy bocage; in game, North Lane & Village Crossroads",
+    specLine: "Operation Cobra • 25–31 July 1944",
+    summary:
+      "Normandy's small fields were walled in by earth banks and hedges, some of them 15 feet tall. It took Operation Cobra, 25–31 July 1944, to get the US First Army clear of them.",
+    deeperReading:
+      "Early July was costly: First Army lost about 40,000 men in two weeks, nine in ten of them infantry. Tanks got help from a field invention credited to Sgt. Curtis Culin of the 102nd Cavalry Reconnaissance Squadron. Steel prongs, many cut from German beach obstacles, let a tank bite through a bank instead of climbing it. General Bradley held the device back until Cobra began. Sources disagree on how many tanks carried it: the official history says about three in five of First Army's, while the Army museum says nearly all.",
+    sourceUrls: [
+      "https://www.cheminsdememoire.gouv.fr/en/battle-hedgerows",
+      "https://www.thenmusa.org/armyinnovations/rhinotank/",
+      "https://en.wikipedia.org/wiki/Rhino_tank",
+    ],
+    classification: "historical_fact",
+    confidence: "high",
+    funFact: "The hedge-cutting prongs earned their tanks a nickname: Rhinos.",
+  },
+  {
+    id: "jrn-recon-by-stealth",
+    category: "RECON",
+    title: "See Without Being Seen",
+    period: "August 1944",
+    location: "US Army doctrine; in game, every patrol zone",
+    specLine: "War Department FM 2-30 • 28 August 1944",
+    summary:
+      "The Army's 1944 cavalry reconnaissance manual told scouts to fight only as much as the mission needed, and to go around enemy patrols when they could.",
+    deeperReading:
+      "Field Manual 2-30, dated 28 August 1944, also says first contact and vital terrain information should be sent at once, and that reports should be factual and passed up without interpretation. Real cavalry units often had to fight for information anyway, and later Army studies criticised the doctrine for not expecting it. This game keeps to the quieter half of the job.",
+    sourceUrls: [
+      "https://ia802706.us.archive.org/0/items/Fm2-301944/Fm2-301944.pdf",
+      "https://apps.dtic.mil/sti/tr/pdf/ADA299016.pdf",
+    ],
+    classification: "historical_fact",
+    confidence: "high",
+    funFact: "The same manual told scouts to send vital terrain information at once, and to neighbouring units too.",
+  },
+  {
+    id: "jrn-motor-messengers",
+    category: "SIGNALS",
+    title: "The Messenger Gets Through",
+    period: "Summer 1944",
+    location: "Behind the front; in game, Farmhouse HQ to Motor Pool No. 2",
+    specLine: "Signal Corps Motor Messenger Companies • Day & night runs",
+    summary:
+      "Before permanent radio and telephone stations were ready, Signal Corps motor messengers carried the traffic by road, day and night.",
+    deeperReading:
+      "A wartime Army booklet describes messengers driving through minefields and losing men and vehicles. Drivers sometimes destroyed their papers rather than let them be captured, and light aircraft were sometimes used for the most urgent messages. The booklet was written to raise morale, so read its tone with care.",
+    sourceUrls: ["https://lonesentry.com/gi_stories_booklets/signalcorps"],
+    classification: "historical_fact",
+    confidence: "medium",
+    funFact: "Some messages were urgent enough to go by light aircraft.",
+  },
+  {
+    id: "jrn-ee8-telephone",
+    category: "SIGNALS",
+    title: "The Telephone in the Leather Case",
+    period: "World War II",
+    location: "US Army field positions; in game, Farmhouse HQ table",
+    specLine: "EE-8-A • Leather case • Hand-cranked magneto",
+    summary:
+      "The EE-8 field telephone ran over wire, not radio. The user turned a crank to ring the other end.",
+    deeperReading:
+      "The Smithsonian holds an EE-8-A made by American Electric, in a leather case with a hand-cranked magneto. Its example was later used as a prop on the television series M*A*S*H. Wire was harder to overhear than radio but easy to break: a wartime Signal Corps account calls patrolling the lines a 24-hour job.",
+    sourceUrls: [
+      "https://www.si.edu/object/nmah_1081464",
+      "https://lonesentry.com/gi_stories_booklets/signalcorps",
+    ],
+    classification: "historical_fact",
+    confidence: "high",
+    funFact: "The Smithsonian's example later appeared on M*A*S*H.",
+  },
+  {
+    id: "jrn-scr300-radio",
+    category: "SIGNALS",
+    title: "A Radio You Could Walk With",
+    period: "1943–1945",
+    location: "US infantry units; in game, Farmhouse HQ radio bench",
+    specLine: "SCR-300 • 40–48 megacycles FM • 35 lb",
+    summary:
+      "The SCR-300 was a 35-pound FM backpack radio covering 40 to 48 megacycles. It was the first set to be nicknamed the walkie-talkie.",
+    deeperReading:
+      "It was built by Galvin Manufacturing, later Motorola, and used in Normandy. Range figures vary from about 3 miles to 10 or more depending on the source and the ground. A Sherman's usual SCR-508 covered 20 to 27.9 megacycles, so the two could not talk to each other directly.",
+    sourceUrls: [
+      "https://www.motorolasolutions.com/en_us/about/history/explore-motorola-heritage/first-fm-portable-two-way-radio.html",
+      "https://radiomuseum.org/r/military_bc_1000.html?language_id=2",
+      "https://www.radiomuseum.org/r/military_bc604.html?language_id=2",
+    ],
+    classification: "historical_fact",
+    confidence: "high",
+    funFact: "It was the first radio to be called a walkie-talkie.",
+  },
+  {
+    id: "jrn-net-42-8",
+    category: "SIGNALS",
+    title: "The 42.8 Net",
+    period: "August 1944 (fictionalized)",
+    location: "Farmhouse HQ and OP-4",
+    specLine: "42.8 MHz • Fictionalized net • Inside the real SCR-300 band",
+    summary:
+      "FICTIONALIZED REFERENCE. The 42.8 MHz net was made up for this game. The number falls inside the real SCR-300 band, but no record of such a net has been found or is claimed.",
+    deeperReading:
+      "Soldiers in 1944 would have said megacycles, not megahertz. On this frequency, OP-4 could plausibly reach another SCR-300 at headquarters, but not a Sherman's standard radio.",
+    sourceUrls: ["https://radiomuseum.org/r/military_bc_1000.html?language_id=2"],
+    classification: "inspired_by_history",
+    confidence: "medium",
+    funFact: "A 1944 operator would have said 'megacycles'.",
+  },
+  {
+    id: "jrn-op-4",
+    category: "RECON",
+    title: "OP-4",
+    period: "August 1944 (fictionalized)",
+    location: "OP-4, north-east of Farmhouse HQ",
+    specLine: "Fictionalized post • Sgt. Reyes and Cpl. Delgado",
+    summary:
+      "FICTIONALIZED PLACE. OP-4 was created for this game. Observation posts like it were a normal part of reconnaissance work.",
+    deeperReading:
+      "The 1944 cavalry manual lists setting up and running observation posts among the intelligence officer's duties. OP-4's concrete shelter, its position and its crew, Sgt. Reyes and Cpl. Delgado, are invented.",
+    sourceUrls: ["https://ia802706.us.archive.org/0/items/Fm2-301944/Fm2-301944.pdf"],
+    classification: "inspired_by_history",
+    confidence: "high",
+    funFact: "A good observation post is one nobody can point to on a map.",
+  },
+  {
+    id: "jrn-bridge-plates",
+    category: "ENGINEERING",
+    title: "Yellow Circles",
+    period: "1944",
+    location: "Allied vehicles & bridges; road signs and vehicle fronts",
+    specLine: "Yellow circle • Black class number",
+    summary:
+      "Allied vehicles carried a number in a yellow circle showing their weight class. If a bridge was rated lower than the number, you did not cross.",
+    deeperReading:
+      "The plates let a driver, engineer or military policeman judge a crossing at a glance. Some vehicles had two numbers, one for driving alone and one for towing. The Museum of American Armor puts M4 medium tanks at roughly 30 to 36 tons. Later 76 mm models ran heavier: one reference gives the M4A3(76)W as 74,200 pounds ready for combat, about 37 US tons.",
+    sourceUrls: [
+      "https://www.museumofamericanarmor.com/blog/universalcarrier-0-3",
+      "https://www.historyofwar.org/articles/weapons_medium_tank_M4A3_76W.html",
+    ],
+    classification: "historical_fact",
+    confidence: "medium",
+    funFact: "Some trucks carried two numbers: one alone, one with a trailer.",
+  },
+  {
+    id: "jrn-east-timber-bridge",
+    category: "ENGINEERING",
+    title: "East Timber Bridge",
+    period: "August 1944 (fictionalized)",
+    location: "East Timber Bridge, over the east creek",
+    specLine: "Fictionalized crossing • Class 40, later class 24",
+    summary:
+      "FICTIONALIZED PLACE. The bridge, its rating and its damage were created for this game.",
+    deeperReading:
+      "The idea behind it is real: engineers rated bridges, and a rating could change. The changed rating in The Missing Dispatch is part of the story, not a recorded event.",
+    sourceUrls: ["https://www.museumofamericanarmor.com/blog/universalcarrier-0-3"],
+    classification: "fictional_narrative",
+    confidence: "high",
+    funFact: "In the story, a truck can cross long after a Sherman has to stop.",
+  },
+  {
+    id: "jrn-women-couriers",
+    category: "RESISTANCE",
+    title: "Messages in the Market Basket",
+    period: "1940–1944",
+    location: "Occupied France; lanes behind the Café du Carrefour",
+    specLine: "Agents de liaison • On foot & by bicycle",
+    summary:
+      "Many of the Resistance's couriers were women. They carried messages on foot and by bicycle because they were less likely to be suspected.",
+    deeperReading:
+      "These liaison agents linked leaders with members, and moved papers, arms and ammunition hidden in baskets and baby carriages. Recognition came slowly: historians were still drawing attention to their work 70 years after D-Day.",
+    sourceUrls: [
+      "https://www.history.co.uk/article/women-in-the-french-resisitance",
+      "https://theconversation.com/70-years-after-d-day-women-of-the-french-resistance-are-finally-being-recognised-27598",
+    ],
+    classification: "historical_fact",
+    confidence: "high",
+    funFact: "Arms and ammunition sometimes travelled in baby carriages.",
+  },
+  {
+    id: "jrn-civilian-cost",
+    category: "CIVILIANS",
+    title: "What It Cost the Normans",
+    period: "June–August 1944",
+    location: "Normandy; in game, Village Crossroads",
+    specLine: "Nearly 20,000 civilian deaths • Totals vary by source",
+    summary:
+      "Nearly 20,000 civilians in Normandy died in the fighting that freed them, most of them under bombardment.",
+    deeperReading:
+      "Saint-Lô was about 95 percent destroyed, and in the village of Évrecy more than one resident in ten was killed. Totals differ between historians. Many Normans were grateful for liberation and grieving at the same time, and for decades their losses got little attention beside the soldiers' story.",
+    sourceUrls: [
+      "https://www.cheminsdememoire.gouv.fr/en/french-civilian-victims-battle-normandy",
+      "https://www.cheminsdememoire.gouv.fr/en/normandy-falaise-pocket",
+      "https://www.ksat.com/news/world/2024/06/05/in-france-d-day-evokes-both-the-joys-of-liberation-and-the-pain-of-normandys-20000-civilian-dead/",
+    ],
+    classification: "historical_fact",
+    confidence: "high",
+    funFact: "Caen, Saint-Lô and Falaise were among the towns left in ruins.",
+  },
+  {
+    id: "jrn-missing-dispatch",
+    category: "STORY",
+    title: "The Missing Dispatch",
+    period: "August 1944 (fictional)",
+    location: "Farmhouse HQ, east creek & Village Crossroads",
+    specLine: "Fictional story • Real kinds of work",
+    summary:
+      "FICTIONAL STORY. T/5 Daniel Frye, Madeleine Auvray, the sealed pouch and the swallow mark are invented.",
+    deeperReading:
+      "The story borrows from real work: Army messengers on the road at night, French couriers passing word by bicycle, and engineers re-rating bridges. The June air raid that Auvray describes is not a specific recorded event, but losses like it were common.",
+    sourceUrls: [
+      "https://lonesentry.com/gi_stories_booklets/signalcorps",
+      "https://www.history.co.uk/article/women-in-the-french-resisitance",
+    ],
+    classification: "fictional_narrative",
+    confidence: "high",
+    funFact: "'Hirondelle', the courier's code name, is French for swallow.",
   },
 ];

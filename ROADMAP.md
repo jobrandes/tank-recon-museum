@@ -184,6 +184,17 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 ---
 
+## GDD Phase 3 — Story, Dialogue & Save-Flag Integration
+
+- [x] **Narrative Packet Consumed (Docs-Only Cherry-Pick):** Pulled `docs/phase3_missing_dispatch.md`, `docs/phase3_dialogue_spec.md`, `docs/phase3_dialogue_nodes.json`, and `docs/phase3_journal_seeds.json` from `origin/docs/phase3-narrative` without clobbering `ROADMAP.md` or `docs/asset_credits.md`. Added `docs/gdd_reference.md` documenting external GDD PDF reference and fictionalized labels (`OP-4`, `East Timber Bridge`, `42.8 MHz`).
+- [x] **Miller Recon Soft-Lock Fix & Radio Accuracy (`game/src/main.ts`, `game/src/data/reconMissions.ts`, `game/index.html`):** Guarded `npc-farmhouse-lt` so `storyStep === 0` always runs the opening briefing before offering the convoy debrief (`!progress.debriefAnswered && stealth.taggedCount >= 1`), preventing early target tags from trapping Miller. Updated `42.8 MHz` copy to explicitly mark fictionalized in-game SCR-300 (`40–48 Mc`) tuning (not directly compatible with a Sherman's SCR-508 `20–27.9 Mc` radio).
+- [x] **Save-Flag Persistence (`game/src/data/saveStore.ts`):** Extended v2 `SavedProgress` and `migrateProgress` with `storyFlags: string[]` (sanitized) and `debriefAnswered: boolean`, plus `hasStoryFlag`, `setStoryFlag`, `clearStoryFlags`, and `countTrustFlags` helpers with safe fallback on malformed/legacy payloads.
+- [x] **Dialogue Runner, Unmarked Discoveries & 12 Sourced Journal Entries (`game/src/data/phase3Dialogue.ts`, `game/src/data/reconMissions.ts`, `game/src/main.ts`, `game/index.html`, `game/src/style.css`):** Wired skippable `#dialogue-modal` for Lt. Miller, Cpl. Kowalski, Madeleine Auvray (café back door voice-only), and T/5 Daniel Frye using `docs/phase3_dialogue_nodes.json` (clearing prior `md.ending.*` flags when revisiting the report), added the 9 unmarked discovery / 3 lead proximity triggers at verified dry coordinates, and integrated all 12 sourced Phase 3 entries into `FIELD_MANUAL_ENTRIES`.
+- [x] **Deferred / Locked:** Sprint 22.1 audio items and `draft_synth` cues remain **parked as deferred/disabled**; `game/src/audio/soundEngine.ts` untouched, no Sketchfab searches re-run, and `700 × 700 m` world footprint preserved.
+- [x] **Build Gate:** `cd game && npm run build` (`tsc && vite build`) — verified with 0 TypeScript errors.
+
+---
+
 ## Paused Scenery Sprints (On Hold per PO Decision)
 
 - [ ] *(Paused)* Terrain Elevation & Road Network (hills, dirt piles, berms, shell craters, expanded roads)
