@@ -1,4 +1,4 @@
-import { getUnfoundLeads, getDiscoveryWorldPos } from "../data/objectiveHierarchy";
+import { canFindFrye, getUnfoundLeads, getDiscoveryWorldPos } from "../data/objectiveHierarchy";
 import { UNMARKED_DISCOVERIES } from "../data/phase3Dialogue";
 import type { SavedProgress } from "../data/saveStore";
 
@@ -17,6 +17,15 @@ const AREA_OFFSETS: Record<string, { dx: number; dz: number; radius: number }> =
   "disc-north-wire": { dx: -6, dz: -8, radius: 34 },
 };
 
+/** Broad zone around the south clearing, offset so T/5 Frye is inside it but not dead center. */
+export const FRYE_SEARCH_AREA: ClueSearchArea = {
+  id: "frye-clearing",
+  label: "South Clearing",
+  x: -16,
+  z: 88,
+  radius: 32,
+};
+
 /**
  * Returns broad map search zones for unfound Missing Dispatch clues.
  * Shown when the "Guided objectives" setting is off (the default).
@@ -25,6 +34,8 @@ export function getClueSearchAreas(
   progress: SavedProgress,
   resolvePropPos?: (id: string) => { x: number; z: number } | null
 ): ClueSearchArea[] {
+  // The clues agree: point at the clearing only, so the map has one clear answer
+  if (canFindFrye(progress)) return [FRYE_SEARCH_AREA];
   const unfound = getUnfoundLeads(progress);
   const out: ClueSearchArea[] = [];
   for (const lead of unfound) {

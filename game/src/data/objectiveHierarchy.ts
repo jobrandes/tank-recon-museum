@@ -85,6 +85,18 @@ export function getNearestUnfoundLead(
   return best;
 }
 
+/**
+ * True once the player has enough to look for T/5 Frye in the south clearing:
+ * Auvray says where he is, or two clues agree, or one clue backs up Cpl. Kowalski.
+ */
+export function canFindFrye(progress: SavedProgress): boolean {
+  if (hasStoryFlag(progress, "md.frye.found") || hasStoryFlag(progress, "md.frye.known")) {
+    return true;
+  }
+  const leads = getLeadsFoundCount(progress);
+  return leads >= 2 || (leads >= 1 && hasStoryFlag(progress, "md.kow.talked"));
+}
+
 export function isReadyToReport(progress: SavedProgress): boolean {
   return (
     hasStoryFlag(progress, "md.dispatch.read") || hasStoryFlag(progress, "md.frye.found")
@@ -168,6 +180,15 @@ export function getObjectiveHudState(
         : reconSupport(recon);
   } else {
     support = "Follow the trail";
+  }
+
+  // Once a trail has started it outranks the scouting tasks, so the player always knows what to do next
+  if (stage === 2 || stage === 3) {
+    if (canFindFrye(progress)) {
+      support = "Search the clearing south of Farmhouse HQ";
+    } else if (getLeadsFoundCount(progress) === 1) {
+      support = "One clue found — find another, or ask Cpl. Kowalski at Motor Pool No. 2";
+    }
   }
 
   return {

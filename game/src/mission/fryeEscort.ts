@@ -29,12 +29,13 @@ export interface FryeEscortController {
     inJeep: boolean,
     hqPos: { x: number; z: number },
     fryeObj: THREE.Object3D | null
-  ) => { arrivedHq: boolean; pickedUpByJeep: boolean };
+  ) => { arrivedHq: boolean; pickedUpByJeep: boolean; fellBehind: boolean };
   reset: () => void;
 }
 
 const FRYE_FOLLOW_SPEED = 2.45; // intentionally slower than sprint/walk so escort feels tense
 const FRYE_FOLLOW_DIST = 2.6;
+const FRYE_MAX_FOLLOW_RANGE = 12.0;
 const FRYE_HQ_ARRIVE_RADIUS = 18.0;
 
 /**
@@ -187,10 +188,11 @@ export function createFryeEscortController(): FryeEscortController {
     update(dt, playerPos, playerCrouching, inJeep, hqPos, fryeObj) {
       let arrivedHq = false;
       let pickedUpByJeep = false;
+      let fellBehind = false;
 
       if (state.mode === "safe_hq") {
         applyFryeVisual(fryeObj);
-        return { arrivedHq: false, pickedUpByJeep: false };
+        return { arrivedHq: false, pickedUpByJeep: false, fellBehind: false };
       }
 
       if (inJeep && state.sweepTriggered && state.mode !== "in_jeep") {
@@ -216,7 +218,12 @@ export function createFryeEscortController(): FryeEscortController {
         const dx = playerPos.x - state.pos.x;
         const dz = playerPos.z - state.pos.z;
         const dist = Math.hypot(dx, dz);
-        if (dist > FRYE_FOLLOW_DIST) {
+        if (dist > FRYE_MAX_FOLLOW_RANGE) {
+          // Player moved too far ahead — Frye stops and hides in place
+          state.mode = "hidden";
+          state.crouched = true;
+          fellBehind = true;
+        } else if (dist > FRYE_FOLLOW_DIST) {
           const speed = playerCrouching ? FRYE_FOLLOW_SPEED * 0.62 : FRYE_FOLLOW_SPEED;
           const step = Math.min(dist - FRYE_FOLLOW_DIST, speed * dt);
           state.pos.x += (dx / dist) * step;
@@ -241,7 +248,7 @@ export function createFryeEscortController(): FryeEscortController {
       }
 
       applyFryeVisual(fryeObj);
-      return { arrivedHq, pickedUpByJeep };
+      return { arrivedHq, pickedUpByJeep, fellBehind };
     },
 
     reset() {
