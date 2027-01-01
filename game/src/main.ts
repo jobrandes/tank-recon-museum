@@ -1942,7 +1942,22 @@ async function bootstrap(): Promise<void> {
     applyTouchUi();
   }
 
+  function canFindFrye(): boolean {
+    return (
+      hasStoryFlag(progress, "md.frye.known") ||
+      hasStoryFlag(progress, "md.frye.found") ||
+      hasStoryFlag(progress, "md.lead.mark") ||
+      hasStoryFlag(progress, "md.lead.jeep") ||
+      hasStoryFlag(progress, "md.lead.wire") ||
+      hasStoryFlag(progress, "md.kow.talked")
+    );
+  }
+
   function interactWithFrye(): void {
+    if (!canFindFrye()) {
+      showBeatBanner("NO TRAIL YET", "Find a clue or ask a witness before searching the clearing", 3200);
+      return;
+    }
     const newlyFound = !hasStoryFlag(progress, "md.frye.found");
     applyPhase3Flags(["md.started", "md.frye.found"]);
     const fryeRoot = people.getNpcRoot("npc-frye");
@@ -2673,6 +2688,10 @@ async function bootstrap(): Promise<void> {
       openWorld.update(dt, elapsed);
       livingWorld.update(dt, elapsed, activePos);
       people.update(dt, elapsed, !foot.insideHq ? activePos : orbitTarget);
+      const fryeNode = people.getNpcRoot("npc-frye");
+      if (fryeNode && !hasStoryFlag(progress, "md.frye.found")) {
+        fryeNode.visible = canFindFrye();
+      }
       if (hasStoryFlag(progress, "md.frye.found")) {
         const escortRes = fryeEscort.update(
           dt,
@@ -3119,7 +3138,7 @@ async function bootstrap(): Promise<void> {
           } else if (
             fryeEscort.getMode() !== "in_jeep" &&
             dFrye <= FRYE_CLEARING_POS.radius &&
-            (hasStoryFlag(progress, "md.started") || hasStoryFlag(progress, "md.frye.known"))
+            canFindFrye()
           ) {
             narrativePrompt = {
               kind: "narrative-npc",
