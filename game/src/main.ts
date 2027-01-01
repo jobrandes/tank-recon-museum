@@ -58,6 +58,7 @@ import {
 import { createBinoLosChecker } from "./mission/binoLos";
 import { getClueSearchAreas, isClueWaypoint } from "./mission/searchAreas";
 import { createFryeEscortController } from "./mission/fryeEscort";
+import { createAlarmHudIndicator, handlePlayerSpotted } from "./mission/alarmEscalation";
 
 type AppMode = "title" | "play" | "archive" | "mission";
 
@@ -520,6 +521,7 @@ async function bootstrap(): Promise<void> {
   foot.spawnAt(SPAWN_X, SPAWN_Z, SPAWN_YAW, 0.03);
   const millerLabel = createOverheadNpcLabel("Lt. Arthur Miller", "HQ Officer");
   const fryeEscort = createFryeEscortController();
+  const alarmHud = createAlarmHudIndicator();
   let binoLesson: ReturnType<typeof createBinoLesson> | null = null;
 
   // Optional plug-and-play assets from catalog
@@ -2859,10 +2861,21 @@ async function bootstrap(): Promise<void> {
         if (binoStealth.justSpotted) {
           progress.everSpotted = true;
           progress.timesSpotted += 1;
+          const esc = handlePlayerSpotted(progress, stealth);
           saveProgress(progress);
+          alarmHud.sync(progress);
           exitBinoculars();
           sound.click();
-          openInfoToast("SPOTTED!", "Break line of sight", "Slip behind hedgerow cover or crouch (C) until the patrol loses you.", "", 2600);
+          if (esc.escapePos) {
+            foot.spawnAt(esc.escapePos.x, esc.escapePos.z, esc.escapePos.yaw, 0.04);
+          }
+          showBeatBanner(
+            esc.lostUnreadDispatch ? "ESCAPED — DISPATCH LOST" : "ALARM RAISED",
+            esc.secondPatrolDeployed
+              ? "North Lane closed — extra patrol deployed"
+              : "North Lane closed — slip back into cover",
+            4200
+          );
         }
         // Hide desktop keybind bar while on title/archive/bino/modal or on touch UI
         if (!keybindBar.classList.contains("hidden")) keybindBar.classList.add("hidden");
@@ -3097,8 +3110,20 @@ async function bootstrap(): Promise<void> {
         if (stealthRes.justSpotted) {
           progress.everSpotted = true;
           progress.timesSpotted += 1;
+          const esc = handlePlayerSpotted(progress, stealth);
           saveProgress(progress);
+          alarmHud.sync(progress);
           sound.click();
+          if (esc.escapePos) {
+            foot.spawnAt(esc.escapePos.x, esc.escapePos.z, esc.escapePos.yaw, 0.04);
+          }
+          showBeatBanner(
+            esc.lostUnreadDispatch ? "ESCAPED — DISPATCH LOST" : "ALARM RAISED",
+            esc.secondPatrolDeployed
+              ? "North Lane closed — extra patrol deployed"
+              : "North Lane closed — slip back into cover",
+            4200
+          );
         }
         if (stealthRes.recoveredFromSpotted) {
           sound.success();
