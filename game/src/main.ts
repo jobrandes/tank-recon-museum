@@ -41,6 +41,7 @@ import {
   type UnmarkedDiscovery,
 } from "./data/phase3Dialogue";
 import {
+  canFindFrye,
   getActiveMissionStage as resolveMissionStage,
   getJournalBriefCopy,
   getLeadWorldPositions,
@@ -56,7 +57,7 @@ import {
   createOverheadNpcLabel,
 } from "./mission/openingPolish";
 import { createBinoLosChecker } from "./mission/binoLos";
-import { getClueSearchAreas, isClueWaypoint } from "./mission/searchAreas";
+import { FRYE_SEARCH_AREA, getClueSearchAreas, isClueWaypoint } from "./mission/searchAreas";
 import { createFryeEscortController } from "./mission/fryeEscort";
 import {
   createAlarmHudIndicator,
@@ -693,6 +694,8 @@ async function bootstrap(): Promise<void> {
     }
   }
 
+  const FRYE_AREA_LABEL = "CLEARING";
+
   function getActiveStoryWaypoint(): { x: number; z: number; label: string } | null {
     const stage = getActiveMissionStage();
     if (stage === 1 || stage === 4) {
@@ -709,6 +712,15 @@ async function bootstrap(): Promise<void> {
         z: MILLER_POS.z,
         label: stage === 4 && !hasStoryFlag(progress, "md.frye.at_hq") ? "FARMHOUSE HQ" : "LT. MILLER",
       };
+    }
+    // The trail leads to the clearing: give a direction and distance to the area, never an exact pin
+    if (
+      (stage === 2 || stage === 3) &&
+      canFindFrye(progress) &&
+      !hasStoryFlag(progress, "md.frye.known") &&
+      !settings.guidedObjectives
+    ) {
+      return { x: FRYE_SEARCH_AREA.x, z: FRYE_SEARCH_AREA.z, label: FRYE_AREA_LABEL };
     }
     if (stage === 2) {
       if (!binoSpotted.has("bino-bridge")) {
@@ -1540,6 +1552,7 @@ async function bootstrap(): Promise<void> {
     progress.fryeMode = undefined;
     progress.fryePos = undefined;
     fryeEscort.reset();
+    people.getNpcRoot("npc-frye")?.position.copy(fryeEscort.getState().pos);
     fryeSpotCooldown = 0;
     northLaneClosure.clear();
     stealth.removeAlarmPatrol();
@@ -1971,21 +1984,9 @@ async function bootstrap(): Promise<void> {
     applyTouchUi();
   }
 
-  function canFindFrye(): boolean {
-    if (hasStoryFlag(progress, "md.frye.found")) return true;
-    const leadCount =
-      (hasStoryFlag(progress, "md.lead.mark") ? 1 : 0) +
-      (hasStoryFlag(progress, "md.lead.jeep") ? 1 : 0) +
-      (hasStoryFlag(progress, "md.lead.wire") ? 1 : 0);
-    const hasWitness =
-      hasStoryFlag(progress, "md.frye.known") ||
-      hasStoryFlag(progress, "md.kow.talked");
-    return leadCount >= 2 || (leadCount >= 1 && hasWitness);
-  }
-
   function interactWithFrye(): void {
-    if (!canFindFrye()) {
-      showBeatBanner("NO TRAIL YET", "Find two clues, or one clue and a witness, before searching the clearing", 3400);
+    if (!canFindFrye(progress)) {
+      showBeatBanner("NO TRAIL YET", "Find two clues, or one clue and ask Cpl. Kowalski", 3400);
       return;
     }
     const newlyFound = !hasStoryFlag(progress, "md.frye.found");
@@ -2076,7 +2077,8 @@ async function bootstrap(): Promise<void> {
           advanceStoryStep(3);
           return;
         }
-        if (hasStoryFlag(progress, "md.started")) {
+        if (hasStoryFlag(progress, "md.started") || getLeadsFoundCount() > 0) {
+          applyPhase3Flags(["md.started"]);
           if (openNarrativeDialogue("npc-motorpool-fuel")) return;
         }
       }
@@ -2138,7 +2140,11 @@ async function bootstrap(): Promise<void> {
       if (d.unlockJournalId) unlockEntries([d.unlockJournalId]);
       if (isNewLead) {
         const leadName = d.shortLabel ?? d.label;
-        showBeatBanner("TRAIL FOUND", leadName);
+        if (canFindFrye(progress) && !hasStoryFlag(progress, "md.frye.found")) {
+          showBeatBanner("THE TRAIL LEADS SOUTH", "Search the clearing below Farmhouse HQ", 5200);
+        } else {
+          showBeatBanner("TRAIL FOUND", leadName);
+        }
       }
       const tagLabel = d.flag ? `LEAD DISCOVERED • ${d.zone}` : `FIELD DISCOVERY • ${d.zone}`;
       openInfoToast(tagLabel, d.label, d.text, "", 7200);
@@ -2732,7 +2738,7 @@ async function bootstrap(): Promise<void> {
       people.update(dt, elapsed, !foot.insideHq ? activePos : orbitTarget);
       const fryeNode = people.getNpcRoot("npc-frye");
       if (fryeNode && !hasStoryFlag(progress, "md.frye.found")) {
-        fryeNode.visible = canFindFrye();
+        fryeNode.visible = canFindFrye(progress);
       }
       if (hasStoryFlag(progress, "md.frye.found")) {
         const escortRes = fryeEscort.update(
@@ -2855,6 +2861,12 @@ async function bootstrap(): Promise<void> {
       ];
       const storyWp = getActiveStoryWaypoint();
       const hideExactClueMarker = isClueWaypoint(storyWp) && !settings.guidedObjectives;
+      const isAreaWaypoint = storyWp?.label === FRYE_AREA_LABEL;
+      const searchStage = getActiveMissionStage();
+      const showSearchAreas =
+        !settings.guidedObjectives &&
+        (searchStage === 2 || searchStage === 3) &&
+        !hasStoryFlag(progress, "md.frye.known");
       if (storyWp && !hideExactClueMarker) {
         const wpDist = Math.round(Math.hypot(storyWp.x - activePos.x, storyWp.z - activePos.z));
         items.push({
@@ -2867,7 +2879,7 @@ async function bootstrap(): Promise<void> {
       }
 
       // Update diegetic 3D active mission beacon (hidden for clues unless Guided objectives is on, and while inside HQ)
-      if (storyWp && !hideExactClueMarker && !foot.insideHq) {
+      if (storyWp && !hideExactClueMarker && !isAreaWaypoint && !foot.insideHq) {
         const by = getTerrainHeight(storyWp.x, storyWp.z);
         missionBeaconGroup.position.set(storyWp.x, by, storyWp.z);
         missionBeaconGroup.visible = true;
@@ -2880,8 +2892,9 @@ async function bootstrap(): Promise<void> {
       }
 
       const minimapGuidance = {
-        activeTarget: storyWp && !hideExactClueMarker ? { x: storyWp.x, z: storyWp.z } : null,
-        searchAreas: hideExactClueMarker ? getClueSearchAreas(progress, resolveLeadPropPos) : undefined,
+        activeTarget:
+          storyWp && !hideExactClueMarker && !isAreaWaypoint ? { x: storyWp.x, z: storyWp.z } : null,
+        searchAreas: showSearchAreas ? getClueSearchAreas(progress, resolveLeadPropPos) : undefined,
         completedLeads: getCompletedLeadPositions(),
         elapsed,
       };
@@ -3223,7 +3236,7 @@ async function bootstrap(): Promise<void> {
           } else if (
             fryeEscort.getMode() !== "in_jeep" &&
             dFrye <= FRYE_CLEARING_POS.radius &&
-            canFindFrye()
+            canFindFrye(progress)
           ) {
             narrativePrompt = {
               kind: "narrative-npc",
