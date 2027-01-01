@@ -194,6 +194,7 @@ export function createReportScreen(): ReportScreenController {
       "md.dawn.trucks_wait",
       "md.dawn.column_hold",
       "md.dawn.sherman_creek",
+      "md.dawn.seen",
     ]);
     setStoryFlag(activeProgress, "md.complete");
     setStoryFlag(activeProgress, "md.report.signed");

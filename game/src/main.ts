@@ -1534,13 +1534,29 @@ async function bootstrap(): Promise<void> {
     sound.click();
     closeAfterAction();
   });
+  function openStructuredReportScreen(): void {
+    applyPhase3Flags(["md.started"]);
+    dialogueModal.classList.add("hidden");
+    reportScreen.open(progress, () => {
+      dawnScene?.clear();
+      saveProgress(progress);
+      syncStoryTrackerUI();
+      applyTouchUi();
+      sound.click();
+      playDawnTransition(() => {
+        manager.applyPreset("dawn");
+        const nextDawn = dawnScene?.getSavedState(progress);
+        if (nextDawn) dawnScene?.applyState(nextDawn);
+        showBeatBanner("DAWN", "See what happened at East Timber Bridge", 4400);
+      });
+    });
+    applyTouchUi();
+  }
+
   btnAarReplay.addEventListener("click", () => {
     sound.click();
-    clearStoryFlags(progress, ["md.complete", ...PHASE3_ENDING_FLAGS]);
-    saveProgress(progress);
     afterActionModal.classList.add("hidden");
-    syncStoryTrackerUI();
-    openNarrativeNode("mil_report");
+    openStructuredReportScreen();
   });
   btnAarNewRun.addEventListener("click", () => {
     sound.click();
@@ -1667,11 +1683,10 @@ async function bootstrap(): Promise<void> {
         btn.textContent = ch.text;
         btn.addEventListener("click", () => {
           sound.click();
-          // Re-opening the report from mil_done clears prior ending flags before setting the new one
+          // Re-opening the report from mil_done opens the structured report screen so ending & dawn stay in sync
           if (nodeId === "mil_done" && ch.to === "mil_report") {
-            if (clearStoryFlags(progress, PHASE3_ENDING_FLAGS)) {
-              saveProgress(progress);
-            }
+            openStructuredReportScreen();
+            return;
           }
           if (ch.clear && ch.clear.length > 0) {
             clearStoryFlags(progress, ch.clear);
@@ -2039,18 +2054,7 @@ async function bootstrap(): Promise<void> {
         }
         // 1b. In Stage 4 (courier found / dispatch read / dispatch lost), open structured Lt. Miller report screen
         if (getActiveMissionStage() === 4 || hasStoryFlag(progress, "md.dispatch.lost")) {
-          applyPhase3Flags(["md.started"]);
-          reportScreen.open(progress, () => {
-            saveProgress(progress);
-            syncStoryTrackerUI();
-            applyTouchUi();
-            sound.click();
-            playDawnTransition(() => {
-              manager.applyPreset("dawn");
-              showBeatBanner("DAWN", "See what happened at East Timber Bridge", 4400);
-            });
-          });
-          applyTouchUi();
+          openStructuredReportScreen();
           return;
         }
         // 1c. After all 3 Crossroads recon targets are tagged, deliver the seamless handoff into Missing Dispatch
