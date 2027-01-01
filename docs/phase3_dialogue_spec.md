@@ -1,6 +1,6 @@
 # Phase 3 dialogue and flag spec: The Missing Dispatch
 
-**Draft for PO review.** Written against `main` at `8ab3b6c`. The same content is in `phase3_dialogue_nodes.json`, ready to load. Story outline: [phase3_missing_dispatch.md](phase3_missing_dispatch.md).
+**Draft for PO review.** Written against `main` at `9001cc5` (Phase 2). The same content is in `phase3_dialogue_nodes.json`, ready to load. Story outline: [phase3_missing_dispatch.md](phase3_missing_dispatch.md).
 
 ## Rules
 
@@ -12,7 +12,7 @@
 
 ## Fix before wiring: Miller's debrief takes over
 
-**Found in testing on `8ab3b6c`:** if the player tags any recon target before first talking to Miller, he opens the convoy debrief every time and the story stays on step 1 of 3. Only "Retry Recon Mission" or a reload clears it. The same check would also hide all of Miller's new dialogue after the prologue.
+**Found in testing on `8ab3b6c`; the same code is still in `9001cc5`:** if the player tags any recon target before first talking to Miller, he opens the convoy debrief every time and the story stays on step 1 of 3. Only "Retry Recon Mission" or a reload clears it. The same check would also hide all of Miller's new dialogue after the prologue.
 
 In `main.ts`, `taggedCount >= 1` is checked before `storyStep === 0`. Suggested order:
 
@@ -20,11 +20,11 @@ In `main.ts`, `taggedCount >= 1` is checked before `storyStep === 0`. Suggested 
 2. Debrief not yet answered and at least one target tagged: offer the debrief.
 3. Otherwise: use the dialogue below.
 
-The debrief answer is also not saved today. Save it if later lines should mention it.
+The debrief answer is also not saved. Add it if later lines should mention it.
 
 ## Saving
 
-- Add one optional field to the existing save, such as `flags: Record<string, true>`. Old saves without it must still load.
+- Add one field to `SavedProgress` in `saveStore.ts`, such as `storyFlags: string[]`, and pass it through `sanitizeStringList` in `migrateProgress`. **That function rebuilds the save from a fixed list of fields, so a flag saved without this step disappears on the next load.**
 - `prologue.done` comes from `storyStep >= 3`. Don't store it separately.
 - **Trust** is a count of the `md.trust.*` flags, 0 to 4. Each can be earned once, so it can't be farmed.
 - Going back over the report clears the old ending before setting the new one.

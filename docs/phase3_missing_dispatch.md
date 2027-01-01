@@ -1,6 +1,6 @@
 # Operation Crossroads and The Missing Dispatch
 
-**Draft for PO review.** Written against `main` at `8ab3b6c`, inside the existing 700 × 700 m sector. Dialogue: [phase3_dialogue_spec.md](phase3_dialogue_spec.md). Journal entries: [phase3_journal_seeds.json](phase3_journal_seeds.json).
+**Draft for PO review.** Written against `main` at `9001cc5` (Phase 2), inside the existing 700 × 700 m sector. Dialogue: [phase3_dialogue_spec.md](phase3_dialogue_spec.md). Journal entries: [phase3_journal_seeds.json](phase3_journal_seeds.json).
 
 **The story is fiction** set in a real campaign. The date stays "August 1944", with no day given.
 
@@ -51,7 +51,7 @@ Nobody dies in any of them, and the player can revisit the report afterwards.
 
 ## Unmarked discoveries
 
-One per zone. No map pin, no compass marker, no counter on screen. Each is a short line of text plus props the game already has, except where noted. Every position was checked on `8ab3b6c`: dry, open ground, clear of walls and trees.
+One per zone. No map pin, no compass marker, no counter on screen. Each is a short line of text plus props the game already has, except where noted. Every position was checked on `8ab3b6c` (the terrain hasn't changed since): dry, open ground, clear of walls and trees.
 
 | Zone | Near (x, z) | What's there | Why it matters |
 |:--|:--|:--|:--|
@@ -79,6 +79,7 @@ Found while checking sources. I haven't edited any of these.
 | Bridge signs | "40 tonnes" | "Class 40" | Allied plates used a class number based on tons |
 | Bridge entry | "Every bridge received a yellow circular sign" | "Bridges were often marked..." | I found no source for "every" |
 | Sherman weight | 32.3 tonnes | Check | One reference gives 74,200 lb combat-loaded, about 33.7 tonnes |
+| Journal sources | Several entries link only to a museum's or agency's home page | Link to the exact page, or drop it. The seed file has specific pages for radios and bridge plates | A home page doesn't back up a claim |
 | Patrols | Opposing soldiers use the US soldier model and US rifles | Needs an art decision | Players will notice |
 
 **M4A3(76)W in August 1944 holds up**, in small numbers. Steven Zaloga's *Armored Attack 1944* is the source to cite.
@@ -90,6 +91,6 @@ Found while checking sources. I haven't edited any of these.
 
 ## Questions for the PO
 
-1. **Does this match the GDD?** It isn't in the repo, so the plot, cast and endings here are proposals. The journal fields came from the task brief.
+1. **Does this match the GDD?** It isn't in the repo, so the plot, cast and endings here are proposals. The journal seeds do match the Phase 2 schema.
 2. **Is Auvray's June story right for teens?** It says plainly that an Allied air raid killed people in her village. It is invented, but true to what happened in Normandy.
 3. **Does the east road cross East Timber Bridge?** The story needs it to. The current route text only says it goes round the village.
