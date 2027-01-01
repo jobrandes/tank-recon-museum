@@ -270,40 +270,53 @@ export class LeadPropsSystem {
         });
     }
 
-    // 2. md.lead.jeep — Abandoned / Stalled Willys Jeep pitched slightly toward creek bank
+    // 2. md.lead.jeep — Overturned / Abandoned Willys Jeep lying on its side near the creek bank
     const jeepGroup = this.anchors.get("disc-bridge-jeep");
     if (jeepGroup) {
       jeepGroup.rotation.y = 0.85;
-      jeepGroup.add(makeContactShadow(1.65, 2.55, 0.58, 0.05));
+      jeepGroup.add(makeContactShadow(1.35, 2.35, 0.58, 0.05));
       this.colliders.push({
         x: jeepGroup.position.x,
         z: jeepGroup.position.z,
-        radius: 1.9,
+        radius: 1.7,
         kind: "prop",
       });
 
-      // Dark mud/skid patch beneath the stalled jeep
+      // Dark mud/skid patch beneath the overturned jeep
       const skid = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.1, 4.6),
+        new THREE.PlaneGeometry(2.3, 4.8),
         new THREE.MeshBasicMaterial({
           color: 0x2c241b,
           transparent: true,
-          opacity: 0.46,
+          opacity: 0.48,
           depthWrite: false,
         })
       );
       skid.rotation.x = -Math.PI * 0.5;
-      skid.position.set(0, 0.06, -0.8);
+      skid.position.set(0, 0.06, -0.75);
       jeepGroup.add(skid);
+
+      const orientAndGroundOverturned = (jeep: THREE.Object3D) => {
+        // Scale first so the rolled silhouette matches full Willys MB length/height
+        this.groundObject(jeep, 1.85, 0);
+        // Roll onto side (~73 deg) with slight nose-down pitch toward the creek bank
+        jeep.rotation.z = 1.28;
+        jeep.rotation.x = 0.12;
+        jeep.updateMatrixWorld(true);
+        // Re-run Box3 grounding AFTER rotation so the overturned side rests flush on terrain
+        const rolledBox = new THREE.Box3().setFromObject(jeep);
+        const rolledCenter = rolledBox.getCenter(new THREE.Vector3());
+        jeep.position.x -= rolledCenter.x;
+        jeep.position.y -= rolledBox.min.y + 0.07;
+        jeep.position.z -= rolledCenter.z;
+        jeep.updateMatrixWorld(true);
+      };
 
       this.loader
         .loadAsync("/assets/vehicles/willys_jeep.glb")
         .then((gltf) => {
           const jeep = gltf.scene;
-          this.groundObject(jeep, 1.85, 0.08);
-          // Slight abandoned list toward the creek bank
-          jeep.rotation.z = -0.14;
-          jeep.rotation.x = 0.06;
+          orientAndGroundOverturned(jeep);
           jeepGroup.add(jeep);
         })
         .catch(() => {
@@ -311,9 +324,9 @@ export class LeadPropsSystem {
             new THREE.BoxGeometry(1.6, 1.1, 3.2),
             new THREE.MeshStandardMaterial({ color: 0x4b5336, roughness: 0.85 })
           );
-          fallback.position.y = 0.55;
-          fallback.rotation.z = -0.14;
           fallback.castShadow = true;
+          fallback.receiveShadow = true;
+          orientAndGroundOverturned(fallback);
           jeepGroup.add(fallback);
         });
     }

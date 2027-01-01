@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { getTerrainHeight, VILLAGE_CROSSROADS, type CircleCollider } from "./openWorld";
 import { makeContactShadow } from "./contactShadow";
+import { FRYE_CLEARING_POS } from "../data/phase3Dialogue";
 
 export interface NpcDialogueSpec {
   id: string;
@@ -234,6 +235,26 @@ export const SKETCHFAB_NPCS: NpcDialogueSpec[] = [
     lookSwayRad: 0.17,
     idleRate: 0.9,
   },
+
+  // --- Maintenance Clearing (Missing Dispatch Courier) ---
+  {
+    id: "npc-frye",
+    name: "T/5 Daniel Frye",
+    role: "Missing Courier • Maintenance Clearing",
+    locationLabel: "Maintenance Clearing",
+    modelUrl: HELMET_GLB,
+    weaponUrl: M1_CARBINE_GLB,
+    greeting: "Easy — wrist snapped when the jeep went off the bank. I still have the sealed pouch.",
+    historicalNote: "Motorcycle and jeep couriers drove night blackout runs along narrow Normandy lanes, carrying sealed engineer routing updates.",
+    scoutTip: "Return to Lt. Arthur Miller at Farmhouse HQ to file your report.",
+    unlockManualId: "jrn-motor-messengers",
+    x: FRYE_CLEARING_POS.x,
+    z: FRYE_CLEARING_POS.z,
+    facingDeg: 162,
+    heightScale: 0.94, // slightly hunched/weary posture
+    lookSwayRad: 0.2,
+    idleRate: 0.72,
+  },
 ];
 
 /**
@@ -252,6 +273,14 @@ export class WW2PeopleManager {
   }
 
   private pinsVisible = true;
+
+  getNpcWorldPos(id: string): THREE.Vector3 | null {
+    const found = this.npcs.find((n) => n.spec.id === id);
+    if (!found) return null;
+    const out = new THREE.Vector3();
+    found.root.getWorldPosition(out);
+    return out;
+  }
 
   /** Hide floating NPC diamonds on the cinematic Title Screen. */
   setPinsVisible(visible: boolean): void {

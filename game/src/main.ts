@@ -697,7 +697,12 @@ async function bootstrap(): Promise<void> {
       if (nextLead) {
         return { x: nextLead.x, z: nextLead.z, label: nextLead.compassLabel };
       }
-      return { x: FRYE_CLEARING_POS.x, z: FRYE_CLEARING_POS.z, label: "T/5 FRYE" };
+      const fryePos = people.getNpcWorldPos("npc-frye");
+      return {
+        x: fryePos ? fryePos.x : FRYE_CLEARING_POS.x,
+        z: fryePos ? fryePos.z : FRYE_CLEARING_POS.z,
+        label: "T/5 FRYE",
+      };
     }
     return null;
   }
@@ -1776,6 +1781,9 @@ async function bootstrap(): Promise<void> {
           if (openNarrativeDialogue("npc-farmhouse-lt")) return;
         }
       }
+      if (spec.id === "npc-frye") {
+        if (openNarrativeDialogue("npc-frye")) return;
+      }
       if (spec.id === "npc-motorpool-fuel") {
         if (storyStep === 2) {
           advanceStoryStep(3);
@@ -2791,7 +2799,10 @@ async function bootstrap(): Promise<void> {
         let narrativePrompt: ContextPrompt | null = null;
         if (!foot.insideHq && !footAction && !nearVeh) {
           const dAuv = Math.hypot(foot.pos.x - AUVRAY_DOOR_POS.x, foot.pos.z - AUVRAY_DOOR_POS.z);
-          const dFrye = Math.hypot(foot.pos.x - FRYE_CLEARING_POS.x, foot.pos.z - FRYE_CLEARING_POS.z);
+          const fryePos = people.getNpcWorldPos("npc-frye");
+          const fx = fryePos ? fryePos.x : FRYE_CLEARING_POS.x;
+          const fz = fryePos ? fryePos.z : FRYE_CLEARING_POS.z;
+          const dFrye = Math.hypot(foot.pos.x - fx, foot.pos.z - fz);
           if (dAuv <= AUVRAY_DOOR_POS.radius && (hasStoryFlag(progress, "md.started") || storyStep >= 3)) {
             narrativePrompt = {
               kind: "narrative-npc",
