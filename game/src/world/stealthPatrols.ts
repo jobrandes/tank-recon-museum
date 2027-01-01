@@ -728,7 +728,8 @@ export class StealthPatrolSystem {
     playerSpeed: number,
     playerCrouching: boolean,
     detectionMultiplier: number,
-    inStealthEligibleState: boolean
+    inStealthEligibleState: boolean,
+    hearingRadiusOverride?: number
   ): StealthUpdateResult {
     this.elapsed += dt;
 
@@ -823,9 +824,16 @@ export class StealthPatrolSystem {
           }
         }
 
-        // Hearing radius check (sprinting/standing loud; crouched quiet)
+        // Hearing radius check (sprinting/standing loud; crouched quiet; vehicles can override)
         const loud = playerSpeed > 4.6 && !playerCrouching;
-        const hearR = loud ? this.hearingLoud : playerSpeed > 0.4 ? this.hearingQuiet * detectionMultiplier : 0;
+        const hearR =
+          hearingRadiusOverride !== undefined
+            ? hearingRadiusOverride
+            : loud
+              ? this.hearingLoud
+              : playerSpeed > 0.4
+                ? this.hearingQuiet * detectionMultiplier
+                : 0;
         if (!seen && hearR > 0 && pDist <= hearR) {
           const closeness = 1 - pDist / Math.max(1, hearR);
           const rate = 22 + closeness * 46;

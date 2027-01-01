@@ -3236,10 +3236,56 @@ async function bootstrap(): Promise<void> {
         touchCrouchBtn.classList.add("hidden");
         touchCamBtn.classList.add("hidden");
         touchExitBtn.classList.add("hidden");
-        stealthHud.classList.add("hidden");
-        spottedVignette.classList.add("hidden");
         btnVehExit.classList.remove("hidden");
-        stealth.update(dt, activeVehicle.pos, 0, false, 1.0, false);
+        const isJeep = activeVehicle.profile.id === "jeep";
+        const jeepHearingR = Math.abs(activeVehicle.speed) > 0.6 ? 28 : 16;
+        const vehStealth = stealth.update(
+          dt,
+          activeVehicle.pos,
+          Math.abs(activeVehicle.speed),
+          false,
+          isJeep ? 1.45 : 1.0,
+          isJeep && !modalOpen,
+          isJeep ? jeepHearingR : undefined
+        );
+        if (isJeep) {
+          const vehSpotted = vehStealth.alertState === "spotted";
+          const showVehStealth =
+            !modalOpen && (vehStealth.inMissionZone || vehStealth.alertLevel > 1 || vehSpotted);
+          stealthHud.classList.toggle("hidden", !showVehStealth);
+          spottedVignette.classList.toggle("hidden", !vehSpotted);
+          if (showVehStealth) {
+            const pct = Math.round(vehStealth.alertLevel);
+            stealthFill.style.width = `${pct}%`;
+            stealthStateLabel.textContent =
+              vehStealth.alertState === "spotted"
+                ? "SPOTTED (JEEP)"
+                : vehStealth.alertState === "suspicious"
+                  ? vehStealth.detectionReason === "sound"
+                    ? "HEARD ENGINE"
+                    : "SEEN"
+                  : "UNSEEN";
+          }
+          if (vehStealth.justSpotted) {
+            progress.everSpotted = true;
+            progress.timesSpotted += 1;
+            const esc = handlePlayerSpotted(progress, stealth);
+            saveProgress(progress);
+            alarmHud.sync(progress);
+            northLaneClosure.sync(progress, stealth);
+            sound.click();
+            showBeatBanner(
+              esc.lostUnreadDispatch ? "JEEP SPOTTED — DISPATCH LOST" : "JEEP SPOTTED",
+              esc.secondPatrolDeployed
+                ? "Engine gave you away — North Lane closed, extra patrol deployed"
+                : "Patrol heard the Jeep — break contact!",
+              4200
+            );
+          }
+        } else {
+          stealthHud.classList.add("hidden");
+          spottedVignette.classList.add("hidden");
+        }
 
         minimap.render(fleet.all, activeVehicle.profile.id, undefined, minimapGuidance);
 
