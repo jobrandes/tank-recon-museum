@@ -7,6 +7,7 @@ import { VehicleManager, type ManagedVehicle } from "./vehicles/vehicleManager";
 import { OpenWorld, VILLAGE_CROSSROADS, getTerrainHeight } from "./world/openWorld";
 import { LivingWorld } from "./world/livingWorld";
 import { StealthPatrolSystem } from "./world/stealthPatrols";
+import { LeadPropsSystem } from "./world/leadProps";
 import { WW2PeopleManager } from "./world/ww2People";
 import { FieldHqInterior } from "./world/fieldHqInterior";
 import { DustParticles } from "./world/dustParticles";
@@ -434,6 +435,9 @@ async function bootstrap(): Promise<void> {
   const stealth = new StealthPatrolSystem(openWorld.colliders);
   openWorld.group.add(stealth.group);
 
+  const leadProps = new LeadPropsSystem(openWorld.colliders);
+  openWorld.group.add(leadProps.group);
+
   const people = new WW2PeopleManager(openWorld.colliders);
   openWorld.group.add(people.npcGroup);
   people.load();
@@ -578,7 +582,10 @@ async function bootstrap(): Promise<void> {
     for (const lead of SEQUENTIAL_LEAD_ORDER) {
       if (!hasStoryFlag(progress, lead.flag)) {
         const disc = UNMARKED_DISCOVERIES.find((d) => d.id === lead.discoveryId);
-        if (disc) return { ...lead, x: disc.x, z: disc.z };
+        if (disc) {
+          const propPos = leadProps.getLeadWorldPos(disc.id);
+          return { ...lead, x: propPos ? propPos.x : disc.x, z: propPos ? propPos.z : disc.z };
+        }
       }
     }
     return null;
@@ -589,7 +596,10 @@ async function bootstrap(): Promise<void> {
     for (const lead of SEQUENTIAL_LEAD_ORDER) {
       if (hasStoryFlag(progress, lead.flag)) {
         const disc = UNMARKED_DISCOVERIES.find((d) => d.id === lead.discoveryId);
-        if (disc) out.push({ x: disc.x, z: disc.z });
+        if (disc) {
+          const propPos = leadProps.getLeadWorldPos(disc.id);
+          out.push({ x: propPos ? propPos.x : disc.x, z: propPos ? propPos.z : disc.z });
+        }
       }
     }
     return out;
@@ -2798,7 +2808,10 @@ async function bootstrap(): Promise<void> {
             };
           } else {
             for (const disc of UNMARKED_DISCOVERIES) {
-              if (Math.hypot(foot.pos.x - disc.x, foot.pos.z - disc.z) <= disc.radius) {
+              const propPos = leadProps.getLeadWorldPos(disc.id);
+              const dx = propPos ? propPos.x : disc.x;
+              const dz = propPos ? propPos.z : disc.z;
+              if (Math.hypot(foot.pos.x - dx, foot.pos.z - dz) <= disc.radius) {
                 const seen = hasStoryFlag(progress, getDiscoverySeenFlag(disc.id));
                 const prefix = disc.flag ? "Lead" : "Clue";
                 narrativePrompt = {
