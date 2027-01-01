@@ -413,24 +413,25 @@
         </div>
       </div>
 
-      <!-- Field Journal Modal -->
+      <!-- Field Journal Modal (Aged 1944 Field Notebook) -->
       <div id="manual-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Field Journal">
-        <div class="modal-card manual-card">
-          <div class="modal-header">
+        <div class="modal-card manual-card journal-notebook">
+          <div class="journal-binding" aria-hidden="true"></div>
+          <div class="modal-header journal-header">
             <div>
-              <span class="eyebrow">NORMANDY RECON ARCHIVE</span>
+              <span class="eyebrow">NORMANDY RECON NOTEBOOK &bull; AUGUST 1944</span>
               <h2>Field Journal</h2>
             </div>
-            <button id="close-manual" class="icon-btn large" title="Close Field Journal">✕</button>
+            <button id="close-manual" class="icon-btn large journal-close-btn" title="Close Field Journal">✕</button>
           </div>
-          <div class="manual-status-row">
-            <span id="manual-summary-text">0 of 9 entries discovered</span>
+          <div class="manual-status-row journal-status-row">
+            <span id="manual-summary-text">0 entries recorded</span>
             <div class="manual-header-actions">
               <button id="manual-badge-chip" class="badge-chip hidden">★ Sherman Recon Specialist</button>
-              <button id="manual-unlock-all" class="ghost-btn">Unlock All</button>
+              <button id="manual-unlock-all" class="ghost-btn journal-unlock-btn">Unlock All</button>
             </div>
           </div>
-          <div id="md-status-strip" class="md-status-strip" aria-label="Missing Dispatch status">
+          <div id="md-status-strip" class="md-status-strip journal-status-strip" aria-label="Missing Dispatch status">
             <span class="md-strip-item">
               <span class="md-strip-k">CASE</span>
               <strong id="md-strip-chapter">Prologue: Op Crossroads</strong>
@@ -444,7 +445,16 @@
               <strong id="md-strip-ending">Unresolved</strong>
             </span>
           </div>
-          <div id="manual-grid" class="manual-grid"></div>
+          <nav id="journal-tabs" class="journal-tabs" role="tablist" aria-label="Journal sections">
+            <button type="button" class="journal-tab active" role="tab" aria-selected="true" data-jtab="current">Current</button>
+            <button type="button" class="journal-tab" role="tab" aria-selected="false" data-jtab="operations">Operations</button>
+            <button type="button" class="journal-tab" role="tab" aria-selected="false" data-jtab="field_notes">Field Notes</button>
+            <button type="button" class="journal-tab" role="tab" aria-selected="false" data-jtab="intelligence">Intelligence</button>
+            <button type="button" class="journal-tab" role="tab" aria-selected="false" data-jtab="terrain_history">Terrain &amp; History</button>
+            <button type="button" class="journal-tab" role="tab" aria-selected="false" data-jtab="endings">Endings</button>
+          </nav>
+          <div id="journal-current-brief" class="journal-current-brief hidden"></div>
+          <div id="manual-grid" class="manual-grid journal-grid"></div>
         </div>
       </div>
 

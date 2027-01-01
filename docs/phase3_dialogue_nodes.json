@@ -125,6 +125,90 @@
   ]
  },
  "nodes": {
+  "mil_prologue_brief": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "You're the one they sent up from the rear. Good. I need eyes, not more opinions. Command wants a clean picture of the village crossroads and the two approaches before dusk. Three targets. Tag them from cover if you can. Don't get cute with the patrols. When you're done, come back here. I'll have something else for you.",
+   "choices": [
+    {
+     "text": "Understood.",
+     "to": null
+    },
+    {
+     "text": "What exactly am I looking for?",
+     "to": "mil_prologue_detail"
+    },
+    {
+     "text": "Any particular route?",
+     "to": "mil_prologue_route"
+    }
+   ]
+  },
+  "mil_prologue_detail": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "North Lane roadblock, the hedge line south of the village, and the radio relay they set up near the supply dump. Unit markings, vehicle types, anything that tells us who's still sitting there. Distance estimates help.",
+   "choices": [
+    {
+     "text": "Understood.",
+     "to": null
+    },
+    {
+     "text": "Any particular route?",
+     "to": "mil_prologue_route"
+    }
+   ]
+  },
+  "mil_prologue_route": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "OP-4 has the best view of the north approach. After that, work the long way around if you have to. The east road is quieter right now, but that can change.",
+   "choices": [
+    {
+     "text": "Understood.",
+     "to": null
+    }
+   ]
+  },
+  "mil_crossroads_debrief": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "You got all three. That's more than most of the runners manage on the first pass. The column was going to use the east road tonight. Your tags confirm what I was already half-suspecting — too many eyes still on the village side. We'll adjust. Sit down a minute. There's a separate problem.",
+   "set": [
+    "md.prologue.complete"
+   ],
+   "choices": [
+    {
+     "text": "What kind of problem?",
+     "to": "mil_missing_start"
+    },
+    {
+     "text": "I'm ready.",
+     "to": "mil_missing_start"
+    }
+   ]
+  },
+  "mil_missing_start": {
+   "speaker": "Lt. Arthur Miller",
+   "text": "T/5 Daniel Frye signed out of this building at 2140 last night with a sealed pouch for the motor pool. Twenty-minute drive on a clear road. He never arrived. The pouch had the routing for tonight's tanks. If the engineers changed anything yesterday, it's in that pouch and nowhere else. Right now I'm writing the column on yesterday's map.",
+   "choices": [
+    {
+     "text": "What was in the pouch exactly?",
+     "to": "mil_pouch"
+    },
+    {
+     "text": "Who saw him last?",
+     "to": "mil_last"
+    },
+    {
+     "text": "I'll find him.",
+     "to": "mil_go",
+     "set": [
+      "md.started"
+     ]
+    },
+    {
+     "text": "I need a little time first.",
+     "to": "mil_later"
+    }
+   ]
+  },
   "mil_start": {
    "speaker": "Lt. Arthur Miller",
    "text": "Good work on the crossroads. Here's the part I don't like. T/5 Daniel Frye signed out of here at 2140 last night with a sealed pouch for the motor pool. It's a twenty-minute drive.",

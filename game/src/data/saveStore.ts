@@ -20,6 +20,7 @@ export interface SavedProgress {
   debriefAnswered: boolean;
   everSpotted: boolean;
   timesSpotted: number;
+  seenJournalIds: string[];
 }
 
 export interface SavedSettings {
@@ -73,6 +74,7 @@ export function createDefaultProgress(): SavedProgress {
     debriefAnswered: false,
     everSpotted: false,
     timesSpotted: 0,
+    seenJournalIds: [],
   };
 }
 
@@ -134,6 +136,7 @@ export function migrateProgress(raw: unknown): SavedProgress {
     debriefAnswered: Boolean(obj.debriefAnswered),
     everSpotted: Boolean(obj.everSpotted) || timesSpotted > 0,
     timesSpotted,
+    seenJournalIds: sanitizeStringList(obj.seenJournalIds),
   };
 }
 

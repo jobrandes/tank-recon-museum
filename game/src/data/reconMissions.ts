@@ -28,6 +28,16 @@ export type JournalClassification =
 
 export type JournalConfidence = "high" | "medium" | "low";
 
+export type JournalEntryType = "historical" | "narrative" | "field_note" | "brief";
+
+export type JournalSectionId =
+  | "current"
+  | "operations"
+  | "field_notes"
+  | "intelligence"
+  | "terrain_history"
+  | "endings";
+
 export interface FieldManualEntry {
   id: string;
   category: string;
@@ -41,6 +51,9 @@ export interface FieldManualEntry {
   classification: JournalClassification;
   confidence: JournalConfidence;
   funFact: string;
+  type?: JournalEntryType;
+  section?: JournalSectionId;
+  unlockFlags?: string[];
 }
 
 export const RECON_MISSIONS: ReconMission[] = [
@@ -536,5 +549,162 @@ export const FIELD_MANUAL_ENTRIES: FieldManualEntry[] = [
     classification: "fictional_narrative",
     confidence: "high",
     funFact: "'Hirondelle', the courier's code name, is French for swallow.",
+    type: "narrative",
+    section: "operations",
+    unlockFlags: ["md.started"],
+  },
+  // --- Story-linked Player Field Notes (field_journal_design.md) ---
+  {
+    id: "note-first-clean-report",
+    category: "FIELD NOTE",
+    title: "1 August — First Clean Report",
+    period: "August 1944 (personal note)",
+    location: "Farmhouse HQ",
+    specLine: "Operation Crossroads → The Missing Dispatch",
+    summary:
+      "Miller took the three tags without much comment. Then he told me about Frye. A twenty-minute run that never finished. The pouch is still out there. Column moves at dusk on yesterday's map unless somebody finds it.",
+    deeperReading:
+      "Personal observation written after returning from OP-4 and reporting the North Lane roadblock, south hedge ambush, and forward radio relay.",
+    sourceUrls: [],
+    classification: "fictional_narrative",
+    confidence: "high",
+    funFact: "Miller didn't smile — he just said there was a separate problem.",
+    type: "field_note",
+    section: "field_notes",
+    unlockFlags: ["md.prologue.complete", "md.started"],
+  },
+  {
+    id: "note-chalk-swallow",
+    category: "FIELD NOTE",
+    title: "The Chalk Swallow",
+    period: "August 1944 (personal note)",
+    location: "Old Supply Depot",
+    specLine: "Lead 1/3 • Depot Crate",
+    summary:
+      "One fuel can missing from the stack by the depot wall. Drawn cleanly in white chalk on the corner plank is a small swallow — neat, unhurried, like a receipt left for someone who knows how to read it.",
+    deeperReading:
+      "In the story, 'Hirondelle' (swallow) marks quiet civilian help behind the lines.",
+    sourceUrls: [],
+    classification: "fictional_narrative",
+    confidence: "high",
+    funFact: "Chalk washes off after a single Normandy rain.",
+    type: "narrative",
+    section: "field_notes",
+    unlockFlags: ["md.lead.mark"],
+  },
+  {
+    id: "note-low-road",
+    category: "FIELD NOTE",
+    title: "Low Road",
+    period: "August 1944 (personal note)",
+    location: "East Creek Bank",
+    specLine: "Lead 2/3 • Overturned Jeep",
+    summary:
+      "Found the jeep rolled onto its side below the east bridge. Driver's seat empty, wool blanket missing. Someone got him out. The question is who, and why they didn't bring him the rest of the way to the motor pool.",
+    deeperReading:
+      "Skid marks dropped straight off the bank toward the creek bed.",
+    sourceUrls: [],
+    classification: "fictional_narrative",
+    confidence: "high",
+    funFact: "The blanket was taken cleanly — whoever pulled him out wasn't in a panic.",
+    type: "narrative",
+    section: "field_notes",
+    unlockFlags: ["md.lead.jeep"],
+  },
+  {
+    id: "note-clean-cut",
+    category: "FIELD NOTE",
+    title: "Clean Cut on the North Lane",
+    period: "August 1944 (personal note)",
+    location: "North Lane Fence Line",
+    specLine: "Lead 3/3 • Cut Field Wire",
+    summary:
+      "Field telephone wire trimmed clean with nippers, both ends tucked neatly beneath a flat stone. Shellfire chews a line; it doesn't fold it away. Somebody wanted that lane quiet before dusk.",
+    deeperReading:
+      "Field wire linked forward listening posts back to Farmhouse HQ without broadcasting over radio.",
+    sourceUrls: [],
+    classification: "fictional_narrative",
+    confidence: "high",
+    funFact: "Wire cuts left under stones keep rain from grounding out a line someone plans to splice later.",
+    type: "narrative",
+    section: "field_notes",
+    unlockFlags: ["md.lead.wire"],
+  },
+  // --- Final Report / Ending Pages (one per md.ending.*) ---
+  {
+    id: "note-ending-whole",
+    category: "CLOSED",
+    title: "After-Action — The Whole Picture",
+    period: "August 1944 • Final Report",
+    location: "Farmhouse HQ",
+    specLine: "East Road • Class 24 Verified • Names Omitted",
+    summary:
+      "Reported the bridge at class 24. Trucks can cross; armor waits for the engineers. Did not put local names on the page. Miller said he would write 'local assistance' and misplace his pen. Column is moving.",
+    deeperReading:
+      "T/5 Daniel Frye is safe and the village remains out of official inquiry.",
+    sourceUrls: [],
+    classification: "fictional_narrative",
+    confidence: "high",
+    funFact: "Ending: Whole Picture.",
+    type: "brief",
+    section: "endings",
+    unlockFlags: ["md.ending.whole"],
+  },
+  {
+    id: "note-ending-name",
+    category: "CLOSED",
+    title: "After-Action — A Name Too Many",
+    period: "August 1944 • Final Report",
+    location: "Farmhouse HQ",
+    specLine: "East Road • Class 24 Verified • Contact Named",
+    summary:
+      "Trucks over, armor waits. It was the right call for the column, but the contact behind the café went onto the paper with the rest of the report. Miller looked tired when he wrote it down.",
+    deeperReading:
+      "The armored column stayed safe, though official follow-up will now reach the village.",
+    sourceUrls: [],
+    classification: "fictional_narrative",
+    confidence: "high",
+    funFact: "Ending: Keep the Name.",
+    type: "brief",
+    section: "endings",
+    unlockFlags: ["md.ending.name"],
+  },
+  {
+    id: "note-ending-hold",
+    category: "CLOSED",
+    title: "After-Action — An Honest Blank",
+    period: "August 1944 • Final Report",
+    location: "Farmhouse HQ",
+    specLine: "Column Held • Bridge Unconfirmed",
+    summary:
+      "Told Miller what I could prove and stopped there. Somebody up the line will shout about a late column, he said — not a lost one. Both the village and the Shermans stayed intact through dusk.",
+    deeperReading:
+      "Honesty without confirmation bought time at the cost of momentum.",
+    sourceUrls: [],
+    classification: "fictional_narrative",
+    confidence: "high",
+    funFact: "Ending: Hold the Report.",
+    type: "brief",
+    section: "endings",
+    unlockFlags: ["md.ending.hold"],
+  },
+  {
+    id: "note-ending-yesterday",
+    category: "CLOSED",
+    title: "After-Action — Yesterday's Map",
+    period: "August 1944 • Final Report",
+    location: "Farmhouse HQ",
+    specLine: "Outdated Route • Column Turned Back",
+    summary:
+      "The lead tank stopped just short of the east bridge. Nobody was hurt, but three hours were lost and the whole valley heard the column turn around. Never file yesterday's map as today's.",
+    deeperReading:
+      "Even a careful column pays heavily when unverified routing goes onto the dispatch.",
+    sourceUrls: [],
+    classification: "fictional_narrative",
+    confidence: "high",
+    funFact: "Ending: Yesterday's Map.",
+    type: "brief",
+    section: "endings",
+    unlockFlags: ["md.ending.yesterday"],
   },
 ];

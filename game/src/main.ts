@@ -17,7 +17,7 @@ import { loadAssetCatalog, tryLoadOptionalAsset, type LoadedCatalogObject } from
 import { Minimap } from "./ui/minimap";
 import { SHERMAN_HOTSPOTS, type HotspotSpec } from "./data/shermanData";
 import { initCreditsModal } from "./ui/creditsModal";
-import { RECON_MISSIONS, FIELD_MANUAL_ENTRIES, type ReconMission } from "./data/reconMissions";
+import { RECON_MISSIONS, FIELD_MANUAL_ENTRIES, type ReconMission, type FieldManualEntry, type JournalSectionId } from "./data/reconMissions";
 import {
   loadProgress,
   saveProgress,
@@ -356,6 +356,8 @@ async function bootstrap(): Promise<void> {
   const mdStripChapter = document.getElementById("md-strip-chapter")!;
   const mdStripCount = document.getElementById("md-strip-count")!;
   const mdStripEnding = document.getElementById("md-strip-ending")!;
+  const journalTabsEl = document.getElementById("journal-tabs")!;
+  const journalCurrentBrief = document.getElementById("journal-current-brief")!;
 
   const badgeModal = document.getElementById("badge-modal")!;
   const badgeFinalScore = document.getElementById("badge-final-score")!;
@@ -734,6 +736,34 @@ async function bootstrap(): Promise<void> {
     syncProgressUI();
   }
 
+  let activeJournalTab: JournalSectionId = "current";
+
+  function resolveEntrySection(entry: FieldManualEntry): JournalSectionId {
+    if (entry.section) return entry.section;
+    if (entry.category === "OPERATIONS" || entry.category === "SECTOR" || entry.category === "STORY") {
+      return "operations";
+    }
+    if (
+      entry.category === "TERRAIN" ||
+      entry.category === "CIVILIANS" ||
+      entry.category === "RESISTANCE" ||
+      entry.category === "HISTORY"
+    ) {
+      return "terrain_history";
+    }
+    if (entry.category === "FIELD NOTE") return "field_notes";
+    if (entry.category === "CLOSED") return "endings";
+    return "intelligence";
+  }
+
+  function isEntryUnlocked(entry: FieldManualEntry): boolean {
+    if (unlockedSet.has(entry.id)) return true;
+    if (entry.unlockFlags && entry.unlockFlags.some((f) => hasStoryFlag(progress, f))) {
+      return true;
+    }
+    return false;
+  }
+
   function renderFieldManual(): void {
     const mdStatus = getMissingDispatchStatus(progress);
     mdStripChapter.textContent = mdStatus.chapterLabel;
@@ -741,50 +771,115 @@ async function bootstrap(): Promise<void> {
     mdStripEnding.textContent = mdStatus.endingLabel;
     mdStatusStrip.classList.toggle("ending-reached", mdStatus.endingFlag !== null);
 
+    // Sync unread brass dots on section tabs
+    const seenSet = new Set(progress.seenJournalIds);
+    journalTabsEl.querySelectorAll<HTMLButtonElement>(".journal-tab").forEach((tab) => {
+      const tabId = (tab.dataset.jtab as JournalSectionId) ?? "current";
+      tab.classList.toggle("active", tabId === activeJournalTab);
+      tab.setAttribute("aria-selected", String(tabId === activeJournalTab));
+      const hasUnread = FIELD_MANUAL_ENTRIES.some((e) => {
+        if (tabId === "current") return false;
+        return resolveEntrySection(e) === tabId && isEntryUnlocked(e) && !seenSet.has(e.id);
+      });
+      tab.classList.toggle("has-unread", hasUnread);
+    });
+
+    // Show Active Operation Brief in Lt. Miller's voice on the Current tab
+    const stage = getActiveMissionStage();
+    if (activeJournalTab === "current") {
+      journalCurrentBrief.classList.remove("hidden");
+      if (stage === 1) {
+        journalCurrentBrief.innerHTML = `<span class="brief-kicker">ACTIVE BRIEF • LT. ARTHUR MILLER</span><h3>Operation Crossroads</h3><p>“Command wants a clean picture of the village crossroads and the two approaches before dusk. Report to Farmhouse HQ for orders.”</p>`;
+      } else if (stage === 2) {
+        journalCurrentBrief.innerHTML = `<span class="brief-kicker">ACTIVE BRIEF • OP CROSSROADS (${stealth.taggedCount}/${stealth.targets.length} TAGGED)</span><h3>Village Edge Reconnaissance</h3><p>“North Lane roadblock, the hedge line south of the village, and the radio relay near the supply dump. Tag them from cover if you can.”</p>`;
+      } else if (stage === 3) {
+        const nextLead = getNextSequentialLead();
+        journalCurrentBrief.innerHTML = `<span class="brief-kicker">ACTIVE BRIEF • THE MISSING DISPATCH (${getLeadsFoundCount()}/3 LEADS)</span><h3>${nextLead ? `Next Lead: ${nextLead.beatLabel}` : "Locate T/5 Daniel Frye"}</h3><p>“T/5 Daniel Frye signed out at 2140 last night with a sealed pouch for the motor pool. Column moves at dusk on yesterday's map unless we find it.”</p>`;
+      } else if (stage === 4) {
+        journalCurrentBrief.innerHTML = `<span class="brief-kicker">ACTIVE BRIEF • EXFILTRATION</span><h3>Return to Farmhouse HQ</h3><p>“Bring what you found back to Lt. Arthur Miller. Tell him what you know, not what you'd like to be true.”</p>`;
+      } else {
+        journalCurrentBrief.innerHTML = `<span class="brief-kicker">OPERATION CLOSED</span><h3>${mdStatus.endingLabel}</h3><p>“Road's moving, more or less. There's still plenty out there nobody's written down, if you feel like walking.”</p>`;
+      }
+    } else {
+      journalCurrentBrief.classList.add("hidden");
+    }
+
     const classLabel: Record<string, string> = {
       historical_fact: "Historical Fact",
       inspired_by_history: "Inspired by History",
       fictional_narrative: "Fictional Narrative",
     };
+
+    const entriesToShow =
+      activeJournalTab === "current"
+        ? FIELD_MANUAL_ENTRIES.filter((e) => {
+            const sec = resolveEntrySection(e);
+            return isEntryUnlocked(e) && (sec === "field_notes" || sec === "operations" || sec === "endings");
+          }).slice(-6).reverse()
+        : FIELD_MANUAL_ENTRIES.filter(
+            (e) => resolveEntrySection(e) === activeJournalTab && isEntryUnlocked(e)
+          );
+
     manualGrid.innerHTML = "";
-    for (const entry of FIELD_MANUAL_ENTRIES) {
-      const unlocked = unlockedSet.has(entry.id);
-      const card = document.createElement("article");
-      card.className = `manual-entry ${unlocked ? "unlocked" : "locked"}`;
-      if (unlocked) {
-        const badge = classLabel[entry.classification] ?? entry.classification;
-        const sourceLinks =
-          entry.sourceUrls.length > 0
-            ? `<ul class="manual-sources">${entry.sourceUrls
-                .map(
-                  (url) =>
-                    `<li><a href="${url}" target="_blank" rel="noopener noreferrer">${url.replace(/^https?:\/\//, "")}</a></li>`
-                )
-                .join("")}</ul>`
-            : "";
-        card.innerHTML = `
-          <span class="card-kicker">${entry.category} • ${badge}</span>
-          <h3>${entry.title}</h3>
-          <p class="manual-spec">${entry.period} • ${entry.location}</p>
-          <p class="manual-spec">${entry.specLine}</p>
-          <p>${entry.summary}</p>
-          <div class="manual-fact"><strong>Did you know?</strong> ${entry.funFact}</div>
-          <details class="manual-details">
-            <summary>Deeper reading &amp; sources (optional)</summary>
-            <p>${entry.deeperReading}</p>
-            ${sourceLinks}
-          </details>
-        `;
-      } else {
-        card.innerHTML = `
-          <span class="card-kicker">🔒 LOCKED • ${entry.category}</span>
-          <h3>Field Entry Undiscovered</h3>
-          <p>Explore Normandy landmarks, inspect vehicles, or visit Farmhouse HQ to unlock.</p>
-        `;
+    if (entriesToShow.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "journal-empty";
+      empty.textContent = "Nothing written here yet — keep exploring Normandy to fill this page.";
+      manualGrid.appendChild(empty);
+      return;
+    }
+
+    let markedAnySeen = false;
+    for (const entry of entriesToShow) {
+      const wasUnread = !seenSet.has(entry.id);
+      if (wasUnread && activeJournalTab !== "current") {
+        seenSet.add(entry.id);
+        markedAnySeen = true;
       }
+      const card = document.createElement("article");
+      const entryType = entry.type ?? (entry.classification === "fictional_narrative" ? "narrative" : "historical");
+      card.className = `manual-entry unlocked type-${entryType}`;
+      const badge = classLabel[entry.classification] ?? entry.classification;
+      const stampHtml = entry.category === "CLOSED" ? `<span class="journal-stamp">CLOSED</span>` : "";
+      const unreadHtml = wasUnread ? `<span class="journal-unread-dot" title="Unread entry"></span>` : "";
+      const sourceLinks =
+        entry.sourceUrls.length > 0
+          ? `<ul class="manual-sources">${entry.sourceUrls
+              .map(
+                (url) =>
+                  `<li><a href="${url}" target="_blank" rel="noopener noreferrer">${url.replace(/^https?:\/\//, "")}</a></li>`
+              )
+              .join("")}</ul>`
+          : "";
+      card.innerHTML = `
+        <span class="card-kicker">${entry.category} • ${badge}${stampHtml}${unreadHtml}</span>
+        <h3>${entry.title}</h3>
+        <p class="manual-spec">${entry.period} • ${entry.location}</p>
+        <p class="manual-spec">${entry.specLine}</p>
+        <p>${entry.summary}</p>
+        <div class="manual-fact"><strong>Note:</strong> ${entry.funFact}</div>
+        <details class="manual-details">
+          <summary>Deeper reading &amp; sources</summary>
+          <p>${entry.deeperReading}</p>
+          ${sourceLinks}
+        </details>
+      `;
       manualGrid.appendChild(card);
     }
+
+    if (markedAnySeen) {
+      progress.seenJournalIds = Array.from(seenSet);
+      saveProgress(progress);
+    }
   }
+
+  journalTabsEl.querySelectorAll<HTMLButtonElement>(".journal-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      sound.click();
+      activeJournalTab = (tab.dataset.jtab as JournalSectionId) ?? "current";
+      renderFieldManual();
+    });
+  });
 
   // App State
   let mode: AppMode = "title";
@@ -1419,6 +1514,18 @@ async function bootstrap(): Promise<void> {
       if (setStoryFlag(progress, f)) changed = true;
     }
     const nowFryeFound = hasStoryFlag(progress, "md.frye.found");
+    if (hasStoryFlag(progress, "md.prologue.complete")) {
+      unlockEntries(["note-first-clean-report"]);
+    }
+    if (hasStoryFlag(progress, "md.lead.mark")) {
+      unlockEntries(["note-chalk-swallow"]);
+    }
+    if (hasStoryFlag(progress, "md.lead.jeep")) {
+      unlockEntries(["note-low-road"]);
+    }
+    if (hasStoryFlag(progress, "md.lead.wire")) {
+      unlockEntries(["note-clean-cut", "jrn-ee8-telephone"]);
+    }
     if (hasStoryFlag(progress, "md.complete")) {
       unlockEntries(["jrn-missing-dispatch", "jrn-east-timber-bridge"]);
     }
@@ -1428,8 +1535,17 @@ async function bootstrap(): Promise<void> {
     if (hasStoryFlag(progress, "md.auvray.contact")) {
       unlockEntries(["jrn-women-couriers"]);
     }
-    if (hasStoryFlag(progress, "md.lead.wire")) {
-      unlockEntries(["jrn-ee8-telephone"]);
+    if (hasStoryFlag(progress, "md.ending.whole")) {
+      unlockEntries(["note-ending-whole"]);
+    }
+    if (hasStoryFlag(progress, "md.ending.name")) {
+      unlockEntries(["note-ending-name"]);
+    }
+    if (hasStoryFlag(progress, "md.ending.hold")) {
+      unlockEntries(["note-ending-hold"]);
+    }
+    if (hasStoryFlag(progress, "md.ending.yesterday")) {
+      unlockEntries(["note-ending-yesterday"]);
     }
     if (changed) {
       saveProgress(progress);
@@ -1764,22 +1880,22 @@ async function bootstrap(): Promise<void> {
       sound.radioChirp();
       if (spec.unlockManualId) unlockEntries([spec.unlockManualId]);
       if (spec.id === "npc-farmhouse-lt") {
-        // 1. Always deliver opening briefing first — prevents soft-lock if player tagged a target early
+        // 1. Always deliver revised opening briefing first — prevents soft-lock if player tagged a target early
         if (storyStep === 0) {
-          openInfoToast(
-            "OP CROSSROADS • 1/3",
-            "Lt. Arthur Miller",
-            "“Morning recon: head up to OP-4 Bunker and glass the valley with your 6×30 binoculars.”",
-            "Tag the Supply Truck and East Timber Bridge, then report to Motor Pool No. 2.",
-            7200
-          );
           advanceStoryStep(1);
+          openNarrativeNode("mil_prologue_brief");
           return;
         }
         // 1b. In Stage 4 (courier found / dispatch read), go straight to Lt. Miller's report/ending dialogue
         if (getActiveMissionStage() === 4) {
           applyPhase3Flags(["md.started"]);
           if (openNarrativeDialogue("npc-farmhouse-lt")) return;
+        }
+        // 1c. After all 3 Crossroads recon targets are tagged, deliver the seamless handoff into Missing Dispatch
+        if (stealth.taggedCount >= stealth.targets.length && !hasStoryFlag(progress, "md.prologue.complete")) {
+          unlockEntries(["note-first-clean-report"]);
+          openNarrativeNode("mil_crossroads_debrief");
+          return;
         }
         // 2. Offer convoy debrief once per recon run if at least one target is tagged
         if (!progress.debriefAnswered && stealth.taggedCount >= 1) {
