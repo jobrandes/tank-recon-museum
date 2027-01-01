@@ -67,16 +67,18 @@ export class TankController {
       }
     });
 
-    this.group.add(model);
-    this.group.updateMatrixWorld(true);
-
-    // Ensure tank bottom sits flush on Y = 0
-    this.box.setFromObject(this.group);
+    // Ground the hull in the model's own space, before parenting. The group may already be
+    // placed on the terrain by now, so a world-space box would sink the tank by that height.
+    model.updateMatrixWorld(true);
+    this.box.setFromObject(model);
     if (isFinite(this.box.min.y)) {
       model.position.y -= this.box.min.y;
-      this.group.updateMatrixWorld(true);
-      this.box.setFromObject(this.group);
+      model.updateMatrixWorld(true);
+      this.box.setFromObject(model);
     }
+
+    this.group.add(model);
+    this.group.updateMatrixWorld(true);
 
     // Look up rig pivot empties exported by tank_pipeline.py
     const turretName = this.meta?.pivots?.turret ?? "PIVOT_Turret";
