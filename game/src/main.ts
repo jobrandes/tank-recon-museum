@@ -1413,10 +1413,12 @@ async function bootstrap(): Promise<void> {
 
   function applyPhase3Flags(flags: readonly string[] | undefined): void {
     if (!flags || flags.length === 0) return;
+    const hadFryeFound = hasStoryFlag(progress, "md.frye.found");
     let changed = false;
     for (const f of flags) {
       if (setStoryFlag(progress, f)) changed = true;
     }
+    const nowFryeFound = hasStoryFlag(progress, "md.frye.found");
     if (hasStoryFlag(progress, "md.complete")) {
       unlockEntries(["jrn-missing-dispatch", "jrn-east-timber-bridge"]);
     }
@@ -1432,6 +1434,9 @@ async function bootstrap(): Promise<void> {
     if (changed) {
       saveProgress(progress);
       syncStoryTrackerUI();
+    }
+    if (!hadFryeFound && nowFryeFound && getActiveMissionStage() === 4) {
+      showBeatBanner("COURIER FOUND", "Return to Lt. Miller at HQ", 3400);
     }
   }
 
@@ -1771,6 +1776,11 @@ async function bootstrap(): Promise<void> {
           advanceStoryStep(1);
           return;
         }
+        // 1b. In Stage 4 (courier found / dispatch read), go straight to Lt. Miller's report/ending dialogue
+        if (getActiveMissionStage() === 4) {
+          applyPhase3Flags(["md.started"]);
+          if (openNarrativeDialogue("npc-farmhouse-lt")) return;
+        }
         // 2. Offer convoy debrief once per recon run if at least one target is tagged
         if (!progress.debriefAnswered && stealth.taggedCount >= 1) {
           openDebriefModal();
@@ -1782,6 +1792,13 @@ async function bootstrap(): Promise<void> {
         }
       }
       if (spec.id === "npc-frye") {
+        // Ensure md.started + md.frye.found are persisted even if the player reached Frye before prologue end
+        const newlyFound = !hasStoryFlag(progress, "md.frye.found");
+        applyPhase3Flags(["md.started", "md.frye.found"]);
+        if (newlyFound && getActiveMissionStage() !== 4) {
+          showBeatBanner("COURIER FOUND", "Return to Lt. Miller at HQ", 3400);
+        }
+        syncStoryTrackerUI();
         if (openNarrativeDialogue("npc-frye")) return;
       }
       if (spec.id === "npc-motorpool-fuel") {
