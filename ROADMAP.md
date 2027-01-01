@@ -209,6 +209,22 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 ---
 
+## GDD Phase 5 — Release Hardening & Audio Closure
+
+- [x] **HQ Audio Closure (`game/src/audio/soundEngine.ts`):** Confirmed `amb_wind_leaves.m4a` fades to `0.0001` (~150 ms cross-fade) inside Farmhouse HQ, `amb_artillery_far.m4a` is heavily muffled indoors (`0.014` vs `0.11` outdoors), outdoor wind stays attenuated at `0.095` (~`-8 dB` relative to `0.24–0.27` footsteps), and `draft_synth` cues (`hq_lantern_hum_synth.mp3`, `cue_suspicious_pulse_synth.mp3`) remain skipped/disabled. Removed the remaining 1 s periodic `clockTimer` tick fallback inside `setIndoorAmbience()` so zero periodic timer/click/tick fallback can ever trigger indoors even before `hq_lantern_hiss.m4a` finishes loading.
+- [x] **Build Gate:** `cd game && npm run build` (`tsc && vite build`) — verified with 0 TypeScript errors.
+- [x] **Locked Scope:** `700 × 700 m` world footprint preserved, no Sketchfab searches re-run, and unreferenced/retired GLBs on disk left untouched.
+
+### Release-Candidate Verification Checklist
+
+- [ ] **Desktop Performance Gate (Target: ≥ 60 FPS):** Verify HQ exterior, HQ interior, Village Crossroads, OP-4, and Supply Depot in Chrome/Safari/Firefox on macOS; confirm zero console errors and smooth 1P/3P camera transitions (`V`).
+- [ ] **Mobile Performance Gate (Target: ≥ 30 FPS):** Verify on iPhone Safari & Android Chrome (landscape guard, initial load time, thermal/memory stability over 10-min session, thumbstick/look pad, `1P`/`3P` toggle, HQ auto-door cross-fade, and Web Audio unlock).
+- [ ] **Accessibility & Readability:** Check readable modal/dialogue text scaling, clear subtitles/transcripts on radio dispatch & NPC dialogues, `prefers-reduced-motion` instant camera switch + zero head-bob, and non-overlapping HQ recon map pins at `1.0×` and `2.4×` zoom on desktop & narrow mobile viewports.
+- [ ] **Save-Migration Soak Test:** Load legacy `v1` `sherman_recon_progress_v1` / `recon_1944_settings_v1`, malformed JSON, and full `v2` saves with `storyFlags`, `debriefAnswered`, and `md.ending.*`; confirm clean migration and reload persistence without crashing.
+- [ ] **Final Provenance & IP Sign-Off:** Resolve `ww2_tarp_supply.glb` (`Free Standard` commercial terms) and complete IP review / replacement decision on legacy soldier/truck/jeep GLBs (`ww2_soldier_helmet.glb`, `ww2_soldier_officer.glb`, `player_soldier.glb`, `ww2_player_animated.glb`, `gmc_cckw.glb`, `willys_jeep.glb`) per `docs/asset_credits.md`.
+
+---
+
 ## Paused Scenery Sprints (On Hold per PO Decision)
 
 - [ ] *(Paused)* Terrain Elevation & Road Network (hills, dirt piles, berms, shell craters, expanded roads)

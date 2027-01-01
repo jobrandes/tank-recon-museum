@@ -696,7 +696,7 @@ export class SoundEngine {
     this.convoyFilter.frequency.setTargetAtTime(105 + prox * 115, this.ctx.currentTime, 0.2);
   }
 
-  /** Cozy indoor Farmhouse HQ ambience: subtle lantern hiss + wooden wall-clock tick & outdoor fade. */
+  /** Cozy indoor Farmhouse HQ ambience: subtle lantern hiss + clean outdoor wind/artillery fade (zero periodic ticks). */
   setIndoorAmbience(inside: boolean): void {
     if (this.hqActive === inside) return;
     this.hqActive = inside;
@@ -725,31 +725,10 @@ export class SoundEngine {
       }
     }
 
+    // Ensure no periodic timer/clock/tick fallback ever runs inside Farmhouse HQ
     if (this.clockTimer !== null) {
       window.clearInterval(this.clockTimer);
       this.clockTimer = null;
-    }
-
-    if (inside && !this.buffers.has("hq_lantern_hiss")) {
-      // Quiet ticking wooden clock fallback only if real `hq_lantern_hiss.m4a` hasn't loaded yet
-      let tickPhase = false;
-      this.clockTimer = window.setInterval(() => {
-        if (!this.hqActive || this.muted || !this.ctx || !this.masterGain) return;
-        const now = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(tickPhase ? 680 : 540, now);
-        osc.frequency.exponentialRampToValueAtTime(180, now + 0.022);
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(0.042, now + 0.003);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
-        osc.connect(gain);
-        gain.connect(this.masterGain);
-        osc.start(now);
-        osc.stop(now + 0.032);
-        tickPhase = !tickPhase;
-      }, 1000);
     }
   }
 
