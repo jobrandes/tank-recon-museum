@@ -33,7 +33,7 @@ export class DriveController {
   private chaseLookTarget = new THREE.Vector3(0, 2, 0);
   private tankRadius = 2.65;
 
-  private readonly maxForward = 11.6; // ~41.7 km/h (real Easy Eight top speed!)
+  private readonly maxForward = 11.6; // ~41.7 km/h (~42 km/h M4A3(76)W road top speed)
   private readonly maxReverse = 4.9;
   private readonly accel = 6.2;
 

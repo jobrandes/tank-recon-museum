@@ -1,7 +1,7 @@
 {
   "id": "m4_sherman",
-  "display_name": "M4A3E8 Sherman \"Easy Eight\"",
-  "era": "WWII (1944–1945)",
+  "display_name": "M4A3(76)W Sherman",
+  "era": "WWII (August 1944 — Normandy Breakout)",
   "source_file": "assets/raw/tanks/m4_sherman/model.glb",
   "target_length_m": 7.54,
   "expected_dimensions_m": {
@@ -54,10 +54,25 @@
   "history": {
     "country": "United States",
     "crew": 5,
-    "weight_tonnes": 33.6,
+    "weight_tonnes": 32.3,
     "engine": "Ford GAA V8 (450 hp)",
     "max_speed_kmh": 42,
     "main_gun": "76 mm M1A2 gun",
-    "suspension": "HVSS (Horizontal Volute Spring Suspension)"
+    "suspension": "VVSS (Vertical Volute Spring Suspension)"
+  },
+  "early_normandy_reference": {
+    "period": "June 1944 (Normandy Landings — prior context)",
+    "variants": "M4 / M4A1 Sherman",
+    "main_gun": "75 mm M3 gun",
+    "suspension": "VVSS (16.5-inch tracks)",
+    "note": "Opening Normandy landings fielded 75 mm Shermans; M4A1(76)W followed in July and M4A3(76)W in August 1944."
+  },
+  "archive_reference_later_variant": {
+    "display_name": "M4A3E8 Sherman \"Easy Eight\"",
+    "period": "December 1944–1945 (Later archive context — NOT the opening Normandy vehicle)",
+    "weight_tonnes": 33.6,
+    "main_gun": "76 mm M1A2 gun",
+    "suspension": "HVSS (Horizontal Volute Spring Suspension, 23-inch tracks)",
+    "note": "Retained strictly as archive/museum comparison metadata separate from the August 1944 playable campaign tank."
   }
 }

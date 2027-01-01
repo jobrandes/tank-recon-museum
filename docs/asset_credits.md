@@ -4,9 +4,9 @@ Track every external 3D model, HDRI, PBR texture set, and prop used in this proj
 
 | Asset ID | Category | Local Path | Source URL | Author | License | Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `m4_sherman` | Tank (3D) | `assets/raw/tanks/m4_sherman/model.glb` | https://www.summerengine.com/asset-store/us-m4-sherman-tank-da8d1a37 | Chuck Lee | Free commercial use license (Summer Engine Asset Store) | 9.12 MB PBR glTF-binary (AI-generated olive drab M4 Sherman; check mesh separation in Blender) |
-| `field_overcast` | HDRI | `assets/hdris/field_overcast.hdr` | https://polyhaven.com/a/farmland_overcast | Poly Haven | CC0 | 2K HDR outdoor overcast field lighting |
-| `gravel_dirt` | PBR Texture | `assets/textures/gravel_dirt/` | https://polyhaven.com/a/brown_mud_rocks_01 | Poly Haven | CC0 | 2K Diffuse, Roughness, and OpenGL Normal (`nor_gl`) |
+| `m4_sherman` | Tank (3D) | `game/public/assets/tanks/m4_sherman.glb` | https://www.summerengine.com/asset-store/us-m4-sherman-tank-da8d1a37 | Chuck Lee | Free commercial use license (Summer Engine Asset Store) | 9.13 MB PBR glTF-binary (AI-generated olive drab M4A3(76)W / VVSS-era Sherman; raw source `assets/raw/tanks/m4_sherman/model.glb`; check mesh separation in Blender) |
+| `field_overcast` | HDRI | `game/public/assets/hdris/field_overcast.hdr` | https://polyhaven.com/a/farmland_overcast | Poly Haven | CC0 | 2K HDR outdoor overcast field lighting (6.2 MB; source copy in `assets/hdris/`) |
+| `gravel_dirt` | PBR Texture | `game/public/assets/textures/gravel_dirt/` | https://polyhaven.com/a/brown_mud_rocks_01 | Poly Haven | CC0 | 2K Diffuse, Roughness, and OpenGL Normal (`nor_gl`) (9.6 MB; source copy in `assets/textures/gravel_dirt/`) |
 | `bark_brown_01` | PBR Texture | `game/public/assets/textures/bark/` | https://polyhaven.com/a/bark_brown_01 | Poly Haven | CC0 | 1K bark maps for branching trees |
 | `rock_boulder_cracked` | PBR Texture | `game/public/assets/textures/rock/` | https://polyhaven.com/a/rock_boulder_cracked | Poly Haven | CC0 | 1K jagged granite/limestone boulders |
 | `rough_concrete` | PBR Texture | `game/public/assets/textures/concrete/` | https://polyhaven.com/a/rough_concrete | Poly Haven | CC0 | 1K WWII observation bunker casemate |
@@ -23,8 +23,11 @@ Track every external 3D model, HDRI, PBR texture set, and prop used in this proj
 | `bunker` | Structure (GLB) | `game/public/assets/models/bunker.glb` | https://www.summerengine.com/asset-store/realistic-military-bunker-8d9a103c | creator14 | Free commercial use license (Summer Engine) | Concrete WWII bunker (`OP-4`) |
 | `farmhouse` | Structure (GLB) | `game/public/assets/models/farmhouse.glb` | https://polyhaven.com/a/byzantine_stone_wall | Procedural mesh + Poly Haven PBR | CC0 | Sprint 18 hand-modeled Normandy stone Farmhouse Field HQ (1,103 polys, 9 draw calls, 1.65 MB WebP) using `stone`, `planks`, and `concrete` PBR |
 | `sandbag` | Prop (GLB) | `game/public/assets/models/sandbag.glb` | https://www.summerengine.com/asset-store/military-sandbag-barricade-ca211aa8 | Deepak Thakur | Free commercial use license (Summer Engine) | Sandbag barricade prop |
-| `ww2_soldier_helmet` | Character (GLB) | `assets/exported_glb/characters/ww2_soldier_helmet.glb` | https://sketchfab.com/3d-models/bj-blazkowicz-soldier-e-quake-champions-a9a76704d6cb4b23b847261029dbe868 | Nazar Okruzhko (Назар Окружко) | CC-BY-4.0 | Real Sketchfab model normalized to 1.78 m, Z=0, WebP 1K PBR (OP-4 Bunker & Supply Depot) |
-| `ww2_soldier_officer` | Character (GLB) | `assets/exported_glb/characters/ww2_soldier_officer.glb` | https://sketchfab.com/3d-models/bj-blazkowicz-soldier-n-quake-champions-1bec9bb9fce242a3a651cd993148bbd6 | Nazar Okruzhko (Назар Окружко) | CC-BY-4.0 | Real Sketchfab model normalized to 1.78 m, Z=0, WebP 1K PBR (Farmhouse Outpost) |
+| `ww2_soldier_helmet` | Character (GLB) | `game/public/assets/characters/ww2_soldier_helmet.glb` | https://sketchfab.com/3d-models/bj-blazkowicz-soldier-e-quake-champions-a9a76704d6cb4b23b847261029dbe868 | Nazar Okruzhko (Назар Окружко) | CC-BY-4.0 *(IP review pending)* | Real Sketchfab model normalized to 1.78 m, Z=0, WebP 1K PBR (3.1 MB; OP-4 Bunker & Supply Depot) — **Flagged: Quake Champions lineage** |
+| `ww2_soldier_officer` | Character (GLB) | `game/public/assets/characters/ww2_soldier_officer.glb` | https://sketchfab.com/3d-models/bj-blazkowicz-soldier-n-quake-champions-1bec9bb9fce242a3a651cd993148bbd6 | Nazar Okruzhko (Назар Окружко) | CC-BY-4.0 *(IP review pending)* | Real Sketchfab model normalized to 1.78 m, Z=0, WebP 1K PBR (2.3 MB; Farmhouse Outpost) — **Flagged: Quake Champions lineage** |
+| `player_soldier` | Character (GLB) | `game/public/assets/characters/player_soldier.glb` | Mixamo-retargeted rig built via `scripts/blender/build_player_soldier.py` | Project rig + upstream soldier mesh (see IP review note) | Mixed / **IP review pending** | 3.8 MB active rigged player & NPC soldier (20-bone Mixamo `Idle`/`Walk`/`Run`/`CrouchIdle`/`CrouchWalk`); geometry unchanged in Phase 0 |
+| `ww2_player_animated` | Character (GLB — Legacy/Unused) | `game/public/assets/characters/ww2_player_animated.glb` | Earlier player rig export | Project rig + upstream soldier mesh (see IP review note) | Mixed / **IP review pending** | 3.6 MB shipped on disk but **unreferenced** in `game/src/` (superseded by `player_soldier.glb`) |
+| `scenery_lods` | Foliage/Scenery Atlas (GLB) | `game/public/assets/models/scenery_lods.glb` | Derived from Poly Haven scanned assets (`grass_medium_01`, `shrub_01`, `island_tree_02`, `rock_boulder_cracked`) | Poly Haven / Project export | CC0 | 761 KB LOD bundle loaded in `scannedScenery.ts` (legacy boulder LOD bypassed by Sprint 16 `scanned_boulder.glb?v=16`) |
 | `field_radio` | Scanned Prop (GLB) | `game/public/assets/interior/field_radio.glb` | https://polyhaven.com/a/vintage_radio_transceiver | Poly Haven | CC0 | 1K scanned vintage field radio transceiver |
 | `oil_lamp` | Scanned Prop (GLB) | `game/public/assets/interior/oil_lamp.glb` | https://polyhaven.com/a/vintage_oil_lamp | Poly Haven | CC0 | 1K scanned vintage brass hurricane oil lamp |
 | `command_table` | Scanned Prop (GLB) | `game/public/assets/interior/command_table.glb` | https://polyhaven.com/a/gallinera_table | Poly Haven | CC0 | 1K scanned wooden Field HQ command table |
@@ -64,9 +67,28 @@ Track every external 3D model, HDRI, PBR texture set, and prop used in this proj
 | `hq_lantern_hum_synth` | Audio (MP3 — Draft) | `game/public/assets/audio/hq_lantern_hum_synth.mp3` | `scripts/staging/synth_cues.py` | Project original | Own work | Sprint 22 draft synth cue (pending keep/tweak/bin review) |
 | `cue_suspicious_pulse_synth` | Audio (MP3 — Draft) | `game/public/assets/audio/cue_suspicious_pulse_synth.mp3` | `scripts/staging/synth_cues.py` | Project original | Own work | Sprint 22 draft synth cue (pending keep/tweak/bin review) |
 
-### Licence & Provenance Notes (Sprint 22 Audit)
+### Licence & Provenance Notes (Sprint 22 + GDD Phase 0 Audit)
 
-- **Tarp supply dual-licence note:** `ww2_tarp_supply.glb` is listed as **Free Standard (Sketchfab)** rather than CC-BY; verify terms before commercial release or swap to a CC0/CC-BY alternative.
-- **Smithsonian references:** CC0 on Smithsonian object pages covers **metadata/text only**—do not ship museum photography in-game.
-- **Legacy commercial-title provenance:** `ww2_soldier_helmet.glb` / `ww2_soldier_officer.glb` (*Quake Champions*), `gmc_cckw.glb` (*Call of Duty: World at War*), and `willys_jeep.glb` (*Red Orchestra / Darkest Hour*) carry commercial game names in their Sketchfab source links; crediting the uploader does not clear upstream rights if the mesh was ripped.
+- **`ww2_tarp_supply` (`Free Standard` — Flagged):** `game/public/assets/models/ww2_tarp_supply.glb` (198 KB) is licensed under **Free Standard (Sketchfab)** rather than CC0 or CC-BY-4.0. Verify commercial-use/redistribution terms before any public commercial release, or swap to a verified CC0/CC-BY replacement. Geometry intentionally untouched in Phase 0.
+- **Smithsonian Metadata-vs-Media Caveat:** Any Smithsonian Institution references used during historical research carry CC0 for **metadata/text only**—do not embed, redistribute, or ship museum photography or third-party media in-game.
+- **Legacy Soldier / Truck / Jeep Provenance & IP Review Status (Unaltered in Phase 0):**
+  - `ww2_soldier_helmet.glb` (3.1 MB) & `ww2_soldier_officer.glb` (2.3 MB) — Sketchfab source titles reference *Quake Champions*; **Status: IP review pending** (crediting the uploader does not clear upstream publisher rights if extracted from a commercial game).
+  - `player_soldier.glb` (3.8 MB, active) & `ww2_player_animated.glb` (3.6 MB, unreferenced legacy) — rigged with Mixamo animations over the legacy soldier base mesh; **Status: IP review pending** alongside the soldier GLBs above.
+  - `gmc_cckw.glb` (923 KB, active) — Sketchfab source title references *Call of Duty: World at War*; **Status: IP review pending**.
+  - `willys_jeep.glb` (443 KB, active) — Sketchfab source title references *Red Orchestra / Darkest Hour*; **Status: IP review pending**.
+  - `heavy_truck.glb` (2.4 MB, Summer Engine free commercial use) — kept on disk as legacy fallback; **unreferenced as active model** in `main.ts` (superseded by `gmc_cckw.glb`).
 - **`craigsmith` Freesound tapes:** Digitized USC optical sound-effects library recordings released as CC0 by the uploader; backup CC0 recordings (`amb_rumble_bed`, `air_prop_loop`) are listed in `docs/audio_sourcing_sprint22.md` if needed.
+
+### Manifest vs. Shipped-File Reconciliation (GDD Phase 0)
+
+| Item / Path | Shipped in `game/public/assets/`? | Referenced in `game/src/`? | Manifest Status | Phase 0 Audit Note |
+| :--- | :--- | :--- | :--- | :--- |
+| `models/normandy_ruin_corner.glb` (841 KB) | Yes | No | Not in `catalog.json` | Retired from scene in Sprint 13.2; candidate for cleanup in future asset-trim pass |
+| `models/normandy_ruin_rowhouse.glb` (936 KB) | Yes | No | Not in `catalog.json` | Retired from scene in Sprint 13.2; candidate for cleanup in future asset-trim pass |
+| `models/ww2_hedge_bush.glb` (585 KB) | Yes | No | Not in `catalog.json` | Quarantined/removed from scene in Sprint 21.5; kept on disk until trim pass |
+| `characters/ww2_player_animated.glb` (3.6 MB) | Yes | No | Not in `catalog.json` | Superseded by `player_soldier.glb`; flagged for IP review & future trim |
+| `vehicles/heavy_truck.glb` (2.4 MB) | Yes | Comment/skip only (`main.ts`) | `active` in `catalog.json` (stale) | Superseded visually by `gmc_cckw.glb`; document as legacy fallback |
+| `characters/ww2_soldier.glb` | **No (missing)** | No | `slot_ready` in `catalog.json` | Placeholder manifest slot only; active NPCs/player use `player_soldier.glb` |
+| `aircraft/c47_skytrain.glb` | **No (missing)** | No | `slot_ready` in `catalog.json` | Placeholder manifest slot only; not shipped |
+| `tanks/m4_sherman.meta.json` | Yes | Runtime metadata | Matches `M4A3(76)W` / `VVSS` | Aligned with August 1944 setting; `assets/manifests/m4_sherman.json` updated in Phase 0 to separate Easy Eight archive metadata |
+| `audio/manifest.json` | Yes (26 audio files + manifest) | Wired in `soundEngine.ts` | 9 CC0 picks + 2 `draft_synth` | Sprint 22.1 audio items parked as deferred; `soundEngine.ts` untouched in Phase 0 |

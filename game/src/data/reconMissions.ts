@@ -191,9 +191,9 @@ export const FIELD_MANUAL_ENTRIES: FieldManualEntry[] = [
     id: "hq-field-radio",
     category: "SIGNALS",
     title: "WWII Field Radio Transceiver",
-    specLine: "Vacuum-Tube HF/VHF Set • Hand-Crank or Battery",
+    specLine: "Vacuum-Tube HF/VHF Set • 42.8 MHz (fictionalized net label)",
     summary:
-      "Connected forward observation posts like OP-4 directly with Farmhouse Field HQs and tank columns miles away.",
+      "Connected fictionalized forward observation posts like OP-4 directly with Farmhouse Field HQs and tank columns miles away. The displayed 42.8 MHz “Easy Eight Net” callsign is a fictionalized training/museum reference label.",
     funFact: "Operators spoke clearly using the 1944 phonetic alphabet: Able, Baker, Charlie, Dog, Easy!",
   },
   {
@@ -202,7 +202,7 @@ export const FIELD_MANUAL_ENTRIES: FieldManualEntry[] = [
     title: "HQ Operations & Field Orders Board",
     specLine: "August 1944 Normandy • Bridge Ratings & Recon Orders",
     summary:
-      "Typewritten field dispatches covering hedgerow terrain, the 40-tonne East Stream Bridge clearance, and convoy hold orders pending recon intel from OP-4.",
+      "Typewritten field dispatches covering hedgerow terrain, the fictionalized 40-tonne East Timber Bridge clearance, and convoy hold orders pending recon intel from OP-4 (fictionalized sector post).",
     funFact: "Every bridge received a yellow circular sign listing the maximum safe vehicle weight class.",
   },
   {

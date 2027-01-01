@@ -156,7 +156,7 @@ export interface ManagedVehicle {
 
 /**
  * Unified "Fortnite-Style" Vehicle Sandbox Manager:
- * - Holds all parked/drivable vehicles (M4A3E8 Sherman, Willys Jeep, Supply Truck)
+ * - Holds all parked/drivable vehicles (M4A3(76)W Sherman, Willys Jeep, Supply Truck)
  * - Each vehicle persists wherever the player parked it
  * - Distinct handling, acceleration, turning circle, dust, tracks & chase camera
  * - Dynamic collision between player vehicles, terrain props, and each other

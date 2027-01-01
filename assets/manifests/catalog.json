@@ -5,23 +5,29 @@
     {
       "id": "m4_sherman",
       "role": "player_tank",
-      "displayName": "M4A3E8 Sherman \"Easy Eight\"",
+      "displayName": "M4A3(76)W Sherman",
+      "era": "August 1944 (Normandy Breakout)",
       "glbUrl": "/assets/tanks/m4_sherman.glb",
       "metaUrl": "/assets/tanks/m4_sherman.meta.json",
       "rawPath": "assets/raw/tanks/m4_sherman/model.glb",
       "targetLengthM": 7.54,
       "status": "active",
-      "notes": "Drop a separated-parts M4A3E8 .glb into rawPath and re-run tank_pipeline.py to enable independent turret yaw and barrel elevation."
+      "notes": "Playable August 1944 Normandy Breakout tank (VVSS, 76 mm M1A2). Early June 1944 landings used 75 mm M4/M4A1 Shermans. Drop a separated-parts .glb into rawPath and re-run tank_pipeline.py to enable independent turret yaw and barrel elevation.",
+      "archiveContextLaterVariant": {
+        "displayName": "M4A3E8 Sherman \"Easy Eight\"",
+        "era": "December 1944–1945 (HVSS archive reference; not the opening Normandy vehicle)",
+        "suspension": "HVSS (Horizontal Volute Spring Suspension)"
+      }
     },
     {
       "id": "heavy_truck",
       "role": "ground_vehicle",
-      "displayName": "WWII Heavy Cargo Truck",
+      "displayName": "WWII Heavy Cargo Truck (Legacy Fallback)",
       "glbUrl": "/assets/vehicles/heavy_truck.glb",
       "metaUrl": null,
       "rawPath": "assets/raw/vehicles/heavy_truck/model.glb",
       "targetLengthM": 6.8,
-      "status": "active",
+      "status": "legacy_fallback",
       "spawn": { "x": 40, "z": -36, "headingDeg": 135 }
     },
     {

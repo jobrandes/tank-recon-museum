@@ -1189,7 +1189,7 @@ async function bootstrap(): Promise<void> {
   radioPlayBtn.addEventListener("click", () => {
     sound.playRadioBroadcast();
     radioTranscript.innerHTML =
-      `<strong>[MORSE: . .- ... -.-- / ---.. ]</strong><br/>“Easy Eight Net, OP-4 weather update: Golden skies clearing, East Timber Bridge rated for 40 tonnes. Safe recon, over!”`;
+      `<strong>[MORSE: . .- ... -.-- / ---.. ]</strong><br/>“42.8 MHz (fictionalized net), OP-4 weather update: Golden skies clearing, East Timber Bridge (fictionalized crossing) rated for 40 tonnes. Safe recon, over!”`;
     if (radioTimer) window.clearInterval(radioTimer);
     let ticks = 0;
     radioTimer = window.setInterval(() => {

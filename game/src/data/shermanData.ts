@@ -12,6 +12,47 @@ export interface HotspotSpec {
   cameraOffset: [number, number, number];
 }
 
+export interface ShermanChronologyEntry {
+  id: "early-normandy-75mm" | "august-1944-m4a3-76w" | "archive-easy-eight";
+  label: string;
+  timeframe: string;
+  armament: string;
+  suspension: string;
+  roleInGame: string;
+}
+
+/**
+ * Separated Sherman chronology records so early-Normandy 75 mm landings,
+ * the active August 1944 M4A3(76)W playable vehicle, and December 1944
+ * M4A3E8 "Easy Eight" archive context are never conflated.
+ */
+export const SHERMAN_CHRONOLOGY: ShermanChronologyEntry[] = [
+  {
+    id: "early-normandy-75mm",
+    label: "M4 / M4A1 Sherman (75 mm)",
+    timeframe: "June 1944 — Opening Normandy Landings",
+    armament: "75 mm M3 gun",
+    suspension: "VVSS (16.5-inch tracks)",
+    roleInGame: "Historical baseline referenced in missions and Field Manual only.",
+  },
+  {
+    id: "august-1944-m4a3-76w",
+    label: "M4A3(76)W Sherman",
+    timeframe: "August 1944 — Normandy Breakout (post-Operation Cobra)",
+    armament: "76 mm M1A2 gun",
+    suspension: "VVSS (16.5-inch tracks)",
+    roleInGame: "Active in-game playable vehicle (32.3 tonnes).",
+  },
+  {
+    id: "archive-easy-eight",
+    label: "M4A3E8 Sherman “Easy Eight” (Archive Reference)",
+    timeframe: "December 1944–1945 — Late-War / Post-Normandy",
+    armament: "76 mm M1A2 gun",
+    suspension: "HVSS (23-inch tracks)",
+    roleInGame: "Archive/museum comparison only; NOT the opening Normandy vehicle.",
+  },
+];
+
 export const SHERMAN_HOTSPOTS: HotspotSpec[] = [
   {
     id: "main-gun",

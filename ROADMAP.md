@@ -145,6 +145,24 @@ Checkboxes are updated whenever a sprint is finished and pushed to `main`.
 
 ---
 
+## GDD Phase 0 — Baseline, Chronology & Rights Audit
+
+- [x] **World Footprint Locked:** Preserved the existing `700 × 700 m` playable Normandy terrain footprint (no geometry altered in Phase 0).
+- [x] **Asset & Rights Register Reconciled (`docs/asset_credits.md`):** Reconciled documented entries against actual shipped files in `game/public/assets/` and `assets/manifests/`; fixed local paths, added missing entries (`player_soldier.glb`, `ww2_player_animated.glb`, `scenery_lods.glb`), documented unreferenced/missing manifest slots, and explicitly flagged `ww2_tarp_supply` (`Free Standard`), the Smithsonian metadata-vs-media caveat, and legacy soldier/truck/jeep IP review status.
+- [x] **Chronology & Fictionalized Labeling Audit (`game/src/data/`, `assets/manifests/`, `game/index.html`, `game/src/main.ts`):** Separated early-Normandy June 1944 `75 mm` Sherman context, active August 1944 `M4A3(76)W` (`VVSS`, 32.3 t) data, and later December 1944 `M4A3E8` “Easy Eight” (`HVSS`) archive metadata (`SHERMAN_CHRONOLOGY` + manifest `early_normandy_reference` / `archive_reference_later_variant`). Added fictionalized/reference labels for `OP-4`, `East Timber Bridge`, and the `42.8 MHz` net.
+- [x] **Audio Deferred (No Code Touch):** Sprint 22.1 audio tuning/draft-synth review items remain **parked as deferred**; `game/src/audio/soundEngine.ts` was not modified and no Sketchfab searches were re-run.
+- [x] **Build Gate:** `cd game && npm run build` (`tsc && vite build`) — verified with 0 TypeScript errors.
+- [ ] **Next Desktop Baseline Check (to fill on next run):**
+  - Browser / OS / GPU: `[TBD]`
+  - Avg FPS / frame-spike notes (HQ exterior, interior, Village Crossroads, OP-4): `[TBD]`
+  - Visual/HUD notes (map pins, radio modal fictionalized label, Normandy lighting): `[TBD]`
+- [ ] **Next iPhone / Safari Baseline Check (to fill on next run):**
+  - Device / iOS / Safari version: `[TBD]`
+  - Initial load time & memory stability (thermal/crash check): `[TBD]`
+  - Touch controls, landscape guard, HQ auto-door transition, audio unlock: `[TBD]`
+
+---
+
 ## Paused Scenery Sprints (On Hold per PO Decision)
 
 - [ ] *(Paused)* Terrain Elevation & Road Network (hills, dirt piles, berms, shell craters, expanded roads)
