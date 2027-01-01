@@ -38,9 +38,10 @@ export function handlePlayerSpotted(
   let lostUnreadDispatch = false;
   let escapePos: { x: number; z: number; yaw: number } | null = null;
 
-  // Player found Frye / pouch, hasn't read the dispatch yet -> gets away but drops it
+  // Player found Frye / sealed pouch, hasn't reached HQ with it yet -> gets away but drops it
   const hasUnreadDispatch =
     hasStoryFlag(progress, "md.frye.found") &&
+    !hasStoryFlag(progress, "md.frye.at_hq") &&
     !hasStoryFlag(progress, "md.dispatch.read") &&
     !hasStoryFlag(progress, "md.dispatch.lost");
 

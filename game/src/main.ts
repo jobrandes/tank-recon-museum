@@ -2707,8 +2707,13 @@ async function bootstrap(): Promise<void> {
         }
         if (escortRes.arrivedHq) {
           sound.badgeUnlock();
-          applyPhase3Flags(["md.frye.at_hq"]);
-          showBeatBanner("FRYE SAFE AT HQ", "Report to Lt. Arthur Miller", 3800);
+          if (hasStoryFlag(progress, "md.dispatch.lost")) {
+            applyPhase3Flags(["md.frye.at_hq"]);
+            showBeatBanner("FRYE SAFE AT HQ", "Pouch was lost — report to Lt. Arthur Miller", 4200);
+          } else {
+            applyPhase3Flags(["md.frye.at_hq", "md.dispatch.read"]);
+            showBeatBanner("FRYE SAFE AT HQ", "Dispatch unsealed — Class 24 bridge! Report to Lt. Miller", 4600);
+          }
           syncStoryTrackerUI();
         }
       }

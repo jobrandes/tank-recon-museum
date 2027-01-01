@@ -1152,14 +1152,21 @@
   },
   "fry_pouch": {
    "speaker": "T/5 Daniel Frye",
-   "text": "Under my good arm, seal and all. They never touched it. Go on, open it. Dusk's coming, and I'm not getting there first.",
+   "text": "Under my good arm, seal and all. They never touched it. It stays sealed until we reach Lt. Miller at HQ — get me there without getting caught.",
    "choices": [
     {
-     "text": "(Open the dispatch.)",
-     "to": "fry_read",
-     "set": [
-      "md.dispatch.read"
-     ]
+     "text": "Keep it dry. I'll get you to HQ.",
+     "to": null
+    }
+   ]
+  },
+  "fry_lost": {
+   "speaker": "T/5 Daniel Frye",
+   "text": "It slipped when we scrambled past the patrol. All I remember from overhearing the engineers is something about the East Timber Bridge abutment — I didn't see the number or the seal.",
+   "choices": [
+    {
+     "text": "Leave.",
+     "to": null
     }
    ]
   },
@@ -1196,7 +1203,18 @@
      "to": "fry_pouch",
      "when": {
       "none": [
-       "md.dispatch.read"
+       "md.dispatch.read",
+       "md.dispatch.lost",
+       "md.frye.at_hq"
+      ]
+     }
+    },
+    {
+     "text": "What do you remember about the dispatch?",
+     "to": "fry_lost",
+     "when": {
+      "all": [
+       "md.dispatch.lost"
       ]
      }
     },
