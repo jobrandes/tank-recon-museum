@@ -45,6 +45,8 @@ export interface StealthUpdateResult {
   totalTargets: number;
   nearestPatrolDist: number;
   inMissionZone: boolean;
+  detectionReason: "none" | "sight" | "sound";
+  concealedInCover: boolean;
 }
 
 const RIGGED_SOLDIER_GLB = "/assets/characters/player_soldier.glb?v=17";
@@ -66,10 +68,11 @@ export class StealthPatrolSystem {
   spottedTriggered = false;
   active = true;
 
-  private readonly sightRangeBase = 23;
-  private readonly sightHalfAngleCos = Math.cos(THREE.MathUtils.degToRad(56));
-  private readonly hearingQuiet = 4.6;
-  private readonly hearingLoud = 10.5;
+  private readonly sightRangeBase = 21;
+  private readonly sightHalfAngleRad = THREE.MathUtils.degToRad(48);
+  private readonly sightHalfAngleCos = Math.cos(THREE.MathUtils.degToRad(48));
+  private readonly hearingQuiet = 4.2;
+  private readonly hearingLoud = 9.8;
   private elapsed = 0;
 
   constructor(private readonly colliders: CircleCollider[]) {
@@ -466,7 +469,7 @@ export class StealthPatrolSystem {
       },
     ];
 
-    const coneGeo = this.createSightConeGeometry(19, THREE.MathUtils.degToRad(50));
+    const coneGeo = this.createSightConeGeometry(this.sightRangeBase, this.sightHalfAngleRad);
 
     for (const d of defs) {
       const root = new THREE.Group();
@@ -717,6 +720,7 @@ export class StealthPatrolSystem {
 
     let nearestDist = Infinity;
     let maxGainRate = 0;
+    let detectionReason: "none" | "sight" | "sound" = "none";
 
     for (const p of this.patrols) {
       const [wx, wz] = p.waypoints[p.wpIndex];
@@ -788,7 +792,10 @@ export class StealthPatrolSystem {
             seen = true;
             const closeness = 1 - pDist / Math.max(1, effSightRange);
             const rate = 28 + closeness * 72;
-            if (rate > maxGainRate) maxGainRate = rate;
+            if (rate > maxGainRate) {
+              maxGainRate = rate;
+              detectionReason = "sight";
+            }
           }
         }
 
@@ -798,7 +805,10 @@ export class StealthPatrolSystem {
         if (!seen && hearR > 0 && pDist <= hearR) {
           const closeness = 1 - pDist / Math.max(1, hearR);
           const rate = 22 + closeness * 46;
-          if (rate > maxGainRate) maxGainRate = rate;
+          if (rate > maxGainRate) {
+            maxGainRate = rate;
+            detectionReason = "sound";
+          }
         }
       }
     }
@@ -851,6 +861,8 @@ export class StealthPatrolSystem {
       totalTargets: this.targets.length,
       nearestPatrolDist: nearestDist,
       inMissionZone: nearestDist < 58,
+      detectionReason,
+      concealedInCover: playerCrouching && maxGainRate === 0 && this.alertState === "unseen",
     };
   }
 }

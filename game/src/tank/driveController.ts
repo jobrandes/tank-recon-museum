@@ -42,6 +42,8 @@ export class DriveController {
   private readonly maxForward = 11.6; // ~41.7 km/h (~42 km/h M4A3(76)W road top speed)
   private readonly maxReverse = 4.9;
   private readonly accel = 6.2;
+  private readonly brakeDecel = 16.0;
+  private readonly handbrakeDecel = 21.0;
 
   constructor(
     private tankGroup: THREE.Group,
@@ -86,18 +88,30 @@ export class DriveController {
       (keys.has("d") || keys.has("arrowright") ? 1 : 0);
     const fwdInput = Math.abs(stick?.y ?? 0) > 0.12 ? (stick?.y ?? 0) : keyFwd;
     const turnInput = Math.abs(stick?.x ?? 0) > 0.12 ? -(stick?.x ?? 0) : keyTurn;
+    const handbrake = keys.has(" ");
 
     this.surface = getSurfaceKind(this.pos.x, this.pos.z);
 
     // Extra rolling resistance in the mud test pit & shallow stream
     const surfaceMaxMult =
       this.surface === "mud" ? 0.54 : this.surface === "stream" ? 0.68 : this.surface === "road" ? 1.06 : 0.94;
-    const drag = this.surface === "mud" ? 4.2 : 2.3;
+    const drag = this.surface === "mud" ? 4.4 : 3.1;
 
-    if (fwdInput > 0) {
-      this.speed = Math.min(this.maxForward * surfaceMaxMult, this.speed + this.accel * dt);
+    if (handbrake) {
+      if (Math.abs(this.speed) <= this.handbrakeDecel * dt) this.speed = 0;
+      else this.speed -= Math.sign(this.speed) * this.handbrakeDecel * dt;
+    } else if (fwdInput > 0) {
+      if (this.speed < -0.15) {
+        this.speed = Math.min(0, this.speed + this.brakeDecel * dt);
+      } else {
+        this.speed = Math.min(this.maxForward * surfaceMaxMult, this.speed + this.accel * dt);
+      }
     } else if (fwdInput < 0) {
-      this.speed = Math.max(-this.maxReverse * surfaceMaxMult, this.speed - this.accel * 0.85 * dt);
+      if (this.speed > 0.15) {
+        this.speed = Math.max(0, this.speed - this.brakeDecel * dt);
+      } else {
+        this.speed = Math.max(-this.maxReverse * surfaceMaxMult, this.speed - this.accel * 0.85 * dt);
+      }
     } else {
       // Natural coasting drag
       if (Math.abs(this.speed) < drag * dt) this.speed = 0;

@@ -62,11 +62,11 @@ export const VEHICLE_PROFILES: Record<VehicleId, VehicleProfile> = {
     colorHex: "#f1c764",
     maxForward: 20.5, // ~74 km/h — primary everyday transport, fast & nimble!
     maxReverse: 8.6,
-    accel: 12.8,
-    brakeDecel: 22.0,
-    handbrakeDecel: 28.0,
-    coastDrag: 4.4,
-    turnRate: 2.25,
+    accel: 13.4,
+    brakeDecel: 26.0,
+    handbrakeDecel: 34.0,
+    coastDrag: 5.0,
+    turnRate: 2.3,
     pivotInPlace: false,
     pivotTurnRate: 0,
     halfLen: 1.45,
@@ -488,7 +488,7 @@ export class VehicleManager {
     // Steering feel: Sherman neutral-pivots; Jeep & Truck turn proportionally to speed
     // Faster steering self-return on the Willys MB Jeep when centering the wheel
     const steerLerpRate =
-      p.id === "jeep" ? (Math.abs(turnInput) < 0.05 ? 14.5 : 10.5) : 9;
+      p.id === "jeep" ? (Math.abs(turnInput) < 0.05 ? 16.5 : 11.5) : 9.5;
     const smoothSteer = THREE.MathUtils.lerp(
       v.steerAngle,
       turnInput,
@@ -524,6 +524,11 @@ export class VehicleManager {
         const climbFloor = p.id === "truck" ? 4.4 : p.id === "sherman" ? 3.8 : 5.4;
         v.speed = Math.max(v.speed, Math.min(maxFwdTarget, climbFloor));
       }
+    } else if (fwdInput === 0 && Math.abs(v.speed) > 0.05 && Math.abs(slopeAhead) > 0.06) {
+      // Gentle hill-hold deceleration so parked/coasting vehicles don't feel floaty on slopes
+      const holdDecel = p.id === "jeep" ? 9.5 : 7.5;
+      if (Math.abs(v.speed) <= holdDecel * dt) v.speed = 0;
+      else v.speed -= Math.sign(v.speed) * holdDecel * dt;
     } else if (fwdInput < 0 && slopeAhead > 0.22 && v.speed < 0) {
       // Smooth downhill reverse recovery off steep embankments
       v.speed = Math.min(v.speed, -Math.min(maxRevTarget, 4.2));

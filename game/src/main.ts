@@ -995,7 +995,10 @@ async function bootstrap(): Promise<void> {
     if (!binoSpotted.has(bt.id)) {
       binoSpotted.add(bt.id);
       binoPinMap.get(bt.id)?.classList.add("spotted");
-      if (bt.isStealth) stealth.tagTarget(bt.id);
+      if (bt.isStealth) {
+        stealth.tagTarget(bt.id);
+        unlockEntries(["jrn-recon-by-stealth"]);
+      }
       sound.shutter();
       const opCount = binoTargets.filter((x) => !x.isStealth && binoSpotted.has(x.id)).length;
       const stealthCount = stealth.taggedCount;
@@ -1994,6 +1997,10 @@ async function bootstrap(): Promise<void> {
         mapModal.classList.add("hidden");
       } else if (!radioModal.classList.contains("hidden")) {
         radioModal.classList.add("hidden");
+      } else if (!dialogueModal.classList.contains("hidden")) {
+        dialogueModal.classList.add("hidden");
+      } else if (!debriefModal.classList.contains("hidden")) {
+        debriefModal.classList.add("hidden");
       } else if (!manualModal.classList.contains("hidden")) {
         manualModal.classList.add("hidden");
       } else if (!settingsModal.classList.contains("hidden")) {
@@ -2338,9 +2345,14 @@ async function bootstrap(): Promise<void> {
         }
         if (reticleTarget) {
           const isTagged = binoSpotted.has(reticleTarget.id);
+          const tPos = reticleTarget.getPos();
+          const bearingRad = Math.atan2(tPos.x - originX, tPos.z - originZ);
+          const bearingDeg = ((Math.round((THREE.MathUtils.radToDeg(Math.PI - bearingRad)) % 360) + 360) % 360);
+          const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+          const cardinal = dirs[Math.round(bearingDeg / 45) % 8];
           binoReadoutName.textContent = reticleTarget.label;
-          binoReadoutDist.textContent = `${reticleDistM} m`;
-          binoReadoutState.textContent = isTagged ? "✓ TAGGED" : "SNAP TO TAG";
+          binoReadoutDist.textContent = `${reticleDistM} m • ${cardinal} ${String(bearingDeg).padStart(3, "0")}°`;
+          binoReadoutState.textContent = isTagged ? "✓ TAGGED" : "LOCKED • SNAP";
           binoReticleReadout.classList.toggle("tagged", isTagged);
           binoReticleReadout.classList.remove("hidden");
           binoOverlay.classList.add("reticle-locked");
@@ -2550,8 +2562,23 @@ async function bootstrap(): Promise<void> {
           (stealthRes.inMissionZone || foot.crouching || stealthRes.alertLevel > 1);
         stealthHud.classList.toggle("hidden", !showStealthHud);
         if (showStealthHud) {
-          stealthStateLabel.textContent = stealthRes.alertState.toUpperCase();
+          const stateText =
+            stealthRes.alertState === "spotted"
+              ? "SPOTTED"
+              : stealthRes.alertState === "suspicious"
+                ? stealthRes.detectionReason === "sound"
+                  ? "HEARD"
+                  : stealthRes.detectionReason === "sight"
+                    ? "SEEN"
+                    : "SUSPICIOUS"
+                : stealthRes.concealedInCover
+                  ? "CONCEALED"
+                  : "UNSEEN";
+          stealthStateLabel.textContent = stateText;
           stealthStateLabel.className = `stealth-state ${stealthRes.alertState}`;
+          stealthHud.classList.toggle("state-suspicious", stealthRes.alertState === "suspicious");
+          stealthHud.classList.toggle("state-spotted", stealthRes.alertState === "spotted");
+          stealthHud.classList.toggle("concealed", stealthRes.concealedInCover);
           stealthFill.style.width = `${Math.round(stealthRes.alertLevel)}%`;
           stealthFill.className = `stealth-fill ${stealthRes.alertState}`;
           stealthPosturePill.textContent = foot.crouching ? "CROUCH" : "STAND";
